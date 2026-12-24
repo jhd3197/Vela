@@ -159,6 +159,9 @@
 /* The column the settings kit lays its groups into. A tint one step off the
    cards, so each group reads as a card rather than as lines on a page. */
 .settings-content {
+  /* Keep the offscreen file inputs in this scroller. Otherwise focusing one
+     can scroll the entire dialog and hide Back and Close on a phone. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;

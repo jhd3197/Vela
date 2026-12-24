@@ -516,6 +516,12 @@ try {
             .click();
           await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
           await page.screenshot({ path: path.join(shots, `phone-${width}-${theme}.png`) });
+          // Focusing the wallpaper picker should scroll only the content pane.
+          await dialog.getByLabel('Choose a wallpaper image', { exact: true }).focus();
+          const headerTop = await dialog
+            .locator('.settings-header')
+            .evaluate((header) => header.getBoundingClientRect().top);
+          assert.ok(headerTop >= 0, `Appearance header moved above the screen at ${width}px`);
         }
         if (section === 'Security')
           await page.screenshot({ path: path.join(shots, `phone-security-${width}-${theme}.png`) });

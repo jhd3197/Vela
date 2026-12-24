@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Back and Close stay visible in Appearance on phones** when keyboard
+  focus moves to the wallpaper or theme file picker.
+
 - **Closing the last desk window** no longer triggers an error if the
   dashboard finishes resizing just after the window closes.
 
