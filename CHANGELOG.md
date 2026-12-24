@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Desktop focus** stays on the remaining window when a delayed reply arrives
+  after you close another window or switch desktops.
+
 - **Menus with no available actions** close with Escape or Tab. Releasing a
   right-click over a disabled item no longer selects it.
 

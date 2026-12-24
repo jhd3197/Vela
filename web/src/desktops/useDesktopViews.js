@@ -127,8 +127,9 @@ export default function useDesktopViews(desktopId) {
         ...previous,
         layout: { ...previous.layout, selectedView: viewId },
       }));
-      const layout = await desktopsApi.selectView(desktopId, viewId).catch(() => null);
-      if (layout) setState((previous) => ({ ...previous, layout }));
+      // Selection only persists the focus already shown above. Its layout
+      // snapshot may predate a later click, close, or desktop switch.
+      await desktopsApi.selectView(desktopId, viewId).catch(() => null);
     },
     [desktopId],
   );

@@ -561,12 +561,31 @@ try {
     .locator('.window-frame', { has: page.locator('iframe') })
     .locator('.window-title')
     .click();
+  // Hold the server's selection response until closing Settings has loaded
+  // the remaining window. A late reply must not bring back the old focus.
+  const selection = page.waitForRequest('**/selected-view');
+  const ready = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  await page.route(
+    '**/selected-view',
+    async (route) => {
+      const response = await route.fetch();
+      ready.resolve(response.status());
+      await resume.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await page.keyboard.press('Alt+Backquote');
   await page.waitForFunction(() =>
     document.querySelector('.window-frame.is-selected .settings-window'),
   );
+  const request = await selection;
+  assert.equal(await ready.promise, 200);
   await page.keyboard.press('Alt+Shift+KeyW');
   await page.waitForFunction(() => document.querySelectorAll('.window-frame').length === 1);
+  resume.resolve();
+  await (await request.response()).finished();
 
   // The sheet lists what was just used, in its own group.
   await page.keyboard.press('Shift+Slash');
