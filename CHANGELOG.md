@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Switching desktops during a widget save** keeps the new desktop’s widgets
+  visible. A delayed save can no longer replace the board you switched to.
+
 - **Desktop focus** stays on the remaining window when a delayed reply arrives
   after you close another window or switch desktops.
 

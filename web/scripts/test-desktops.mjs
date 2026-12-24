@@ -177,10 +177,38 @@ try {
   await page.getByRole('dialog').waitFor();
   await page.getByRole('button', { name: /^Clock/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
+  // Let Taxes save on the server but switch back to the original desktop
+  // before that response is delivered. A save belongs to its own board.
+  const boardSaved = Promise.withResolvers();
+  const sendBoard = Promise.withResolvers();
+  const savingBoard = page.waitForRequest(
+    (r) => r.url().endsWith('/boards') && r.method() === 'PUT',
+  );
+  await page.route(
+    '**/boards',
+    async (route) => {
+      const response = await route.fetch();
+      boardSaved.resolve(response.status());
+      await sendBoard.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Done' }).click();
   await page.locator('.desk-frame[aria-label="Clock"]').waitFor();
 
+  const boardRequest = await savingBoard;
+  assert.equal(await boardSaved.promise, 200);
+  const otherBoard = page.waitForResponse(
+    (r) => r.url().endsWith('/boards') && r.request().method() === 'GET',
+  );
   await choose(page, 'Desktop 1');
+  await (await otherBoard).finished();
+  await waitForLabels(page, firstBoard);
+
+  sendBoard.resolve();
+  await (await boardRequest.response()).finished();
+
   await waitForLabels(page, firstBoard).catch(async () => {
     assert.deepEqual(
       await labels(page),
