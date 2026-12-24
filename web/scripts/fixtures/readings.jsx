@@ -20,13 +20,14 @@ const surface = {
 export default function ReadingFixtures() {
   return ['light', 'dark'].map((base) => (
     <section key={base} data-theme={base} data-readings={base}>
-      <WidgetStat value={0} unit="%" />
-      <WidgetStat value={null} unit="%" />
-      <div data-default-meter>
+      <div className="desk-frame" data-default-meter>
+        <WidgetStat value={0} unit="%" caption="Disk used" />
+        <WidgetStat value={null} unit="%" />
+        <WidgetBody layout="stat" summary={{ value: '12', unit: 'MB' }} />
         <WidgetMeter label="Untinted" percent={0} />
+        <WidgetBody layout="progress" summary={{ value: 'Waiting', caption: 'Measuring…' }} />
       </div>
       <WidgetBody layout="progress" summary={{ value: 'Sync', progress: 0 }} />
-      <WidgetBody layout="progress" summary={{ value: 'Waiting', caption: 'Measuring…' }} />
       <WidgetMeter label="Storage" percent={null} detail="Reading disk…" />
       <SurfaceView surface={surface} />
     </section>

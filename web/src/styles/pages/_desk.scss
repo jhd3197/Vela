@@ -272,6 +272,16 @@ body[data-desk] .rail-divider {
     0 12px 30px rgba(var(--scrim-rgb), 0.18);
 }
 
+// On dark wallpaper the translucent light card loses enough contrast for
+// small captions to fall below 4.5:1. Keep the theme's hue and lift the ink
+// only inside the desk, leaving opaque panels and the dark base alone.
+[data-theme='light']
+  body[data-desk]
+  .desk-frame
+  :is(.vela-stat-caption, .vela-stat-unit, .vela-meter-head, .vela-kv-label) {
+  color: color-mix(in srgb, var(--text-dim) 82%, var(--text));
+}
+
 .desk-frame-edit {
   cursor: grab;
 }

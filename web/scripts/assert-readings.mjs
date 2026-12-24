@@ -1,15 +1,55 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { contrast, flatten } from '../src/design/color.js';
 import bundledThemes from './fixtures/bundled-themes.js';
 
 const imported = JSON.parse(
   readFileSync(new URL('./fixtures/theme-valid.json', import.meta.url), 'utf8'),
 );
 
+// Wallpaper shows through the desk. Black is the darkest possible backing
+// for a light card, even with dimming turned off.
+async function checkDeskContrast(page, slug) {
+  const { background, inks } = await page
+    .locator('[data-readings="light"] .desk-frame')
+    .evaluate((frame) => {
+      document.body.dataset.desk = '';
+      try {
+        const context = document.createElement('canvas').getContext('2d');
+        const inks = [
+          '.vela-stat-caption',
+          '.vela-stat-unit',
+          '.vela-meter-label',
+          '.vela-kv-label',
+        ].map((selector) => {
+          // Resolve color-mix and other browser colour formats into sRGB bytes.
+          context.fillStyle = getComputedStyle(frame.querySelector(selector)).color;
+          context.fillRect(0, 0, 1, 1);
+          const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+          return { selector, color: 'rgb(' + [r, g, b].join(',') + ')' };
+        });
+        return { background: getComputedStyle(frame).backgroundColor, inks };
+      } finally {
+        delete document.body.dataset.desk;
+      }
+    });
+  for (const { selector, color } of inks) {
+    const ratio = contrast(color, flatten(background, '#000000'));
+    assert.ok(
+      ratio >= 4.5,
+      `${slug} ${selector} on the translucent desk measured ${ratio.toFixed(2)}:1`,
+    );
+  }
+}
+
 export async function checkReadings(page) {
   const readings = page.locator('[data-readings="dark"]');
-  assert.deepEqual(await readings.locator('.vela-stat-value').allTextContents(), ['0%', '—']);
-  assert.equal(await readings.locator('.vela-stat-unit').count(), 0);
+  assert.deepEqual(await readings.locator('.vela-stat-value').allTextContents(), [
+    '0%',
+    '—',
+    '12MB',
+  ]);
+  assert.deepEqual(await readings.locator('.vela-stat-unit').allTextContents(), ['MB']);
   assert.equal(
     await readings.getByRole('progressbar', { name: 'Sync' }).getAttribute('aria-valuenow'),
     '0',
@@ -69,6 +109,7 @@ export async function checkReadings(page) {
         const ground = theme.tokens[row.base]?.['--bg'];
         if (ground) assert.equal(row.ground, ground, name);
       }
+      if (base === 'light' && theme !== imported) await checkDeskContrast(page, theme.slug);
     }
   }
   await page.evaluate(() => window.fixture.setThemeDocument(null, 'light'));

@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Small desk labels are easier to read over dark wallpaper.** Light
+  themes now use slightly darker text for widget labels, units and captions.
+
 - **Desk widgets distinguish missing progress from zero.** Until a reading
   arrives, the widget shows its text without reporting 0%. A measured zero
   still appears as an empty progress bar.
