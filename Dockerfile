@@ -1,6 +1,7 @@
 FROM node:22-bookworm-slim AS dashboard
 WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
+COPY web/vendor/cacao-ui/ ./vendor/cacao-ui/
 RUN npm ci
 COPY web/ ./
 RUN npm run build

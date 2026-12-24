@@ -6,3 +6,6 @@ package-lock.json
 # token ratchet compares against. Two formatters owning one file is a
 # drift source; the generator owns this one.
 src/styles/_tokens.scss
+
+# Pinned upstream source distributed by Cacao.
+vendor/cacao-ui/
