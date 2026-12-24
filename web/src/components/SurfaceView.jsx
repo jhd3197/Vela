@@ -24,7 +24,7 @@ import {
   Square,
   StackSimple,
 } from '@phosphor-icons/react';
-import { Bars, Card, Meter, Sparkline, Stat, Tag } from './ds/index.js';
+import { Bars, Card, KeyValue, Meter, Sparkline, Stat, Tag } from './ds/index.js';
 import { formatSurfaceValue } from './surface-format.js';
 
 // The contract's tones onto the design system's. Nothing maps to accent: an
@@ -347,20 +347,14 @@ function List({ node, style }) {
 
 /** The desk's key/value drawing, again without the widget cap. */
 function KeyValueNode({ node, style }) {
-  const rows = (node.rows || []).filter((row) => row && typeof row === 'object');
-  if (!rows.length) return null;
-  return (
-    <dl className="vela-kv vela-surface-kv" style={style}>
-      {rows.map((row, index) => (
-        <div className="vela-kv-row" key={`${row.label}-${index}`}>
-          <dt className="vela-kv-label">{row.label}</dt>
-          <dd className="vela-kv-value" data-tone={toneOf(row.tone)}>
-            {formatSurfaceValue(row.value, row.format)}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  const rows = (node.rows || [])
+    .filter((row) => row && typeof row === 'object')
+    .map((row) => ({
+      label: row.label,
+      value: formatSurfaceValue(row.value, row.format),
+      tone: toneOf(row.tone),
+    }));
+  return <KeyValue uncapped rows={rows} className="vela-surface-kv" style={style} />;
 }
 
 function Chart({ node, style }) {

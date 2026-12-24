@@ -169,6 +169,22 @@ test("a desktop draws windows and a dock; a missing window makes an inert item",
   assert.match(dock, /<span class="vela-synth-task">[\s\S]*?ghost/);
 });
 
+test("surface key-value pairs keep rows past the desk limit and format locally", () => {
+  const rows = Array.from({ length: 9 }, (_, index) => ({
+    label: "Storage",
+    value: index * 1024,
+    format: "bytes",
+    tone: index === 8 ? "warn" : "good",
+  }));
+  const markup = render({ surface: 1, root: { type: "keyvalue", rows } });
+  assert.match(markup, /<dl class="vela-kv vela-surface-kv">/);
+  assert.equal(markup.match(/class="vela-kv-row"/g).length, 9);
+  assert.equal(markup.match(/<dt class="vela-kv-label">Storage<\/dt>/g).length, 9);
+  assert.match(markup, /<dd class="vela-kv-value" data-tone="green">0 B<\/dd>/);
+  assert.match(markup, /<dd class="vela-kv-value" data-tone="amber">8 KB<\/dd>/);
+  assert.doesNotMatch(render({ surface: 1, root: { type: "keyvalue", rows: [] } }), /<dl/);
+});
+
 test("values are formatted by the host, following the node's format", () => {
   const markup = render({
     surface: 1,

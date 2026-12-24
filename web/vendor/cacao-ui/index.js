@@ -1,10 +1,20 @@
-import { createElement as h } from 'react';
+import { createElement as h, Fragment } from 'react';
 
 // Hosts using their own CSS supply the existing classes instead of combining skins.
 export function Badge({ dot = false, dotClassName = 'cacao-dot', children, ...root }) {
   return h('span', { className: 'cacao-badge', ...root },
     dot ? h('span', { className: dotClassName, 'aria-hidden': true }) : null,
     children);
+}
+
+// Each pair stays adjacent. A host can opt into a grouping div for a grid.
+export function KeyValue({ rows = [], slots = {}, ...root }) {
+  return h('dl', root, rows.map(({ id, label, value, tone }, index) => {
+    const key = id ?? index;
+    return h(slots.row ? 'div' : Fragment, slots.row ? { key, className: slots.row } : { key },
+      h('dt', { className: slots.label }, label),
+      h('dd', { className: slots.value, 'data-tone': tone }, value));
+  }));
 }
 
 export function Stat({ label, value, unit, delta, caption, slots = {}, ...root }) {

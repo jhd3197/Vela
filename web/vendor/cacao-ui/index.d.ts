@@ -2,6 +2,10 @@ import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
 export function Badge(props: HTMLAttributes<HTMLSpanElement> & {
   dot?: boolean; dotClassName?: string;
 }): ReactElement;
+export function KeyValue(props: Omit<HTMLAttributes<HTMLDListElement>, 'children'> & {
+  rows?: readonly { id?: string | number; label: ReactNode; value: ReactNode; tone?: string }[];
+  slots?: { row?: string; label?: string; value?: string };
+}): ReactElement;
 export function Stat(props: HTMLAttributes<HTMLDivElement> & {
   value: ReactNode; label?: ReactNode; unit?: ReactNode; delta?: ReactNode; caption?: ReactNode;
   slots?: { tag?: 'div' | 'span'; label?: string; value?: string; unit?: string;
