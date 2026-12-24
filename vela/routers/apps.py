@@ -7,6 +7,7 @@ websites and companion apps. Each answers for its own ids.
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, Response
 
+from ..app_artwork import artwork as checked_artwork
 from ..errors_http import NotFound
 
 
@@ -50,7 +51,21 @@ def router(registry, connected_apps, lifecycle, usage, snooze, managed, companio
         return description
 
     @api.get("/apps/{app_id}/icon")
-    def get_icon(app_id: str) -> FileResponse:
+    def get_icon(app_id: str, artwork: str | None = None) -> Response:
+        if artwork is not None:
+            if managed.owns(app_id):
+                record = managed.store.require(app_id)
+                root = managed.store.paths(app_id).release(record["release_id"]) / "package"
+                icon = managed.manifest(app_id).icon
+            else:
+                manifest = get_manifest_or_404(app_id)
+                root, icon = manifest.path, manifest.icon
+            checked = checked_artwork(root, icon)
+            if not checked or checked[0] != artwork:
+                raise NotFound("Artwork no longer available", code="apps.icon_missing")
+            return Response(checked[1], media_type="image/png", headers={
+                "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff",
+            })
         if managed.owns(app_id):
             return managed_icon(app_id)
         if companions.owns(app_id):

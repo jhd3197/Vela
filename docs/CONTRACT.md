@@ -1125,6 +1125,36 @@ and log clearing, each with `actor=local` or `actor=remote`), and one
 `<app-id>.log` per process app. `httpx` and `httpcore` log at `WARNING`, so a
 request line no longer appears for every poll.
 
+### Service discovery and local file preview
+
+An embedded SDK app can use `await Vela.system.info()` after the handshake.
+The result describes the current frame. A version 1 response lists
+`storage.read`, `storage.write`, `widgets.publish`, `topbar.publish` and
+`surfaces.open` under `services`. Each entry has its own version,
+`granted` for the session capability and `available` for view support.
+For example, an agent window can lack a surface opener even when the app has
+the surfaces capability. Check both fields. Each operation still checks the
+session, request and required approvals when it runs.
+
+The SDK announces `system.info` in the protocol 1 ready message. An older
+host omitting the descriptor yields version 0 with an empty service map.
+When the SDK itself is older, check for the method before calling it.
+
+`Vela.files.readText(file)` decodes one file selected in the app's own
+browser file input. No selection returns null. A file larger than 100,000
+bytes, invalid UTF-8 or a NUL byte causes rejection. The helper sends
+nothing to the server. Preview as plain text and let the user decide
+whether to persist it using the existing revisioned storage operation.
+
+### Dashboard artwork
+
+An installed SDK or managed app can name a PNG in its existing `icon`
+manifest field. Vela accepts a single frame up to 512 pixels on each side
+and 256 KiB, located inside the package. The summary's optional `iconUrl`
+identifies the checked bytes. An update that changes the file changes this
+URL. Built-in tile marks and category fallbacks remain available. The
+unversioned icon route continues to serve existing package assets.
+
 ## Data Directory
 
 Default: `~/.vela/` (overridable with env var `VELA_DATA_DIR`).

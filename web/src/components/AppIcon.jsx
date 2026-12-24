@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ID_MARKS } from '../appArtworkKey.js';
 import { tileColor, tileTones } from '../appTint.js';
 import { appArtwork } from './appArtwork.jsx';
 
@@ -41,9 +42,9 @@ export default function AppIcon({ app, size = 44, plain, badge }) {
     </span>
   ) : null;
 
-  // A companion app brings its own PNG, served by Vela after checking it. It
-  // is drawn as-is, on the tile's shape, rather than recoloured.
-  if (app?.iconUrl && app.iconUrl !== failedIcon && !plain) {
+  // Keep reviewed tile marks consistent with catalog listings. Other packages
+  // and companions can supply their own checked PNG through the server.
+  if (app?.iconUrl && !ID_MARKS.has(app.id) && app.iconUrl !== failedIcon && !plain) {
     return (
       <span className="appicon appicon-image" style={style} aria-hidden="true">
         {countBadge}

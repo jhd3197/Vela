@@ -23,6 +23,10 @@ until the release workflow prepares a tested server version.
 
 ### Added
 
+- Installed SDK and managed apps can show a packaged PNG on the dashboard.
+  Vela checks the file, refreshes it when its contents change and keeps a
+  fallback for missing or invalid artwork. Existing built-in marks stay in place.
+
 - SDK apps can check which services their current window supports and which
   capabilities were granted. They can also preview a user-selected UTF-8
   text file up to 100,000 bytes locally before asking to save it.
