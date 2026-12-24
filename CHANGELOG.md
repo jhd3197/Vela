@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Menus with no available actions** close with Escape or Tab. Releasing a
+  right-click over a disabled item no longer selects it.
+
 - **Confirming an action twice starts it only once.** If a confirmation is
   already open, Vela declines a second request. After an error, focus returns
   to Cancel so you can retry or dismiss the dialog with the keyboard.

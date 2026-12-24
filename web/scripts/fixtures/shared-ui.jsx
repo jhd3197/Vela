@@ -130,6 +130,7 @@ function OverlayFixture() {
   }, [confirm]);
   const trigger = React.useRef(null);
   const close = React.useRef(null);
+  const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [answer, setAnswer] = useState('');
@@ -144,7 +145,11 @@ function OverlayFixture() {
   };
   return (
     <section>
-      <input aria-label="Editor draft" />
+      <input
+        aria-label="Editor draft"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
       <Button ref={trigger} onClick={() => setMenu(true)}>
         Editor actions
       </Button>
@@ -156,9 +161,9 @@ function OverlayFixture() {
         returnFocusRef={trigger}
         onClose={() => setMenu(false)}
         items={[
-          { label: 'Details', onSelect: () => setDrawer(true) },
+          { label: 'Details', disabled: !draft, onSelect: () => setDrawer(true) },
           { label: 'Unavailable', disabled: true },
-          { label: 'Help' },
+          { label: 'Help', disabled: !draft },
         ]}
       />
       {drawer && (

@@ -434,7 +434,6 @@ try {
   // A menu opens a drawer over a draft. A nested confirmation must own
   // Escape, keep the scroll lock, and let the user retry a failed action.
   const draft = page.getByRole('textbox', { name: 'Editor draft' });
-  await draft.fill('Still editing');
   const trigger = page.getByRole('button', { name: 'Editor actions' });
   const menu = page.getByRole('menu', { name: 'Editor actions' });
   const drawer = page.getByRole('dialog', { name: 'Details', exact: true });
@@ -444,6 +443,26 @@ try {
   const apply = confirm.getByRole('button', { name: 'Apply', exact: true });
   const overflow = () => page.evaluate(() => document.documentElement.style.overflow);
   const original = await overflow();
+  // With no draft, the menu has no available action. Keyboard users
+  // still need to be able to leave it and return to the trigger.
+  for (const key of ['Escape', 'Tab']) {
+    await trigger.press('Enter');
+    await menu.waitFor();
+    assert.equal(await menu.locator('button:enabled').count(), 0);
+    if (key === 'Escape') {
+      // Simulate a right-button drag ending after the menu's 250ms
+      // opening guard. Disabled buttons can still receive pointerup.
+      await page.waitForTimeout(300);
+      await menu
+        .getByRole('menuitem', { name: 'Details' })
+        .dispatchEvent('pointerup', { button: 2 });
+      assert.ok(await menu.isVisible(), 'a disabled action was chosen on pointer release');
+    }
+    await page.keyboard.press(key);
+    await menu.waitFor({ state: 'hidden', timeout: 3000 });
+    assert.ok(await focused(trigger));
+  }
+  await draft.fill('Still editing');
   await trigger.press('Enter');
   await menu.waitFor();
   await page.keyboard.press('ArrowDown');
