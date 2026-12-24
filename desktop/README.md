@@ -11,6 +11,9 @@ to open a device after the developer build is ready.
   leaves its device running while Desktop stays open.
 - **Sleep** closes that device's window and stops its server. Save any edits
   first. **Wake and open** reopens the saved device.
+- **Restart** asks before closing and reopening one running device.
+  The library waits for that server to exit before starting another copy.
+  If it is still stopping, keep Desktop open and use **Check again**.
 - Quitting all Desktop windows stops the device servers. When you reopen
   Desktop, select the device you want to wake. Launching Desktop again while
   a device is open brings the library back.

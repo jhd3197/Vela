@@ -75,6 +75,14 @@
     <h2 id="title">New device</h2>
     <div id="modal"></div>
   </dialog>
+  <dialog id="restart" aria-labelledby="restart-title" aria-describedby="restart-note">
+    <h2 id="restart-title">Restart <bdi id="restart-name"></bdi>?</h2>
+    <p id="restart-note">Save your work first. This device will close and reopen. Other devices will keep running.</p>
+    <div class="actions">
+      <button id="keep-running" class="quiet" autofocus>Keep running</button>
+      <button id="confirm-restart" class="primary">Restart device</button>
+    </div>
+  </dialog>
   <template id="editor">
     <form>
       <label for="name">Device name</label>
@@ -91,6 +99,7 @@
       <svg class="screen" aria-hidden="true" viewBox="0 0 260 194"><use href="#screen"/></svg>
       <div class="details"><h2></h2><span></span></div>
       <div class="controls">
+        <button class="restart quiet">Restart</button>
         <button class="sleep">Sleep</button>
         <button class="open">Open</button>
       </div>

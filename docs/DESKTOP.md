@@ -24,6 +24,11 @@ Windows PC. Each set is called a device. You can have several open at once.
 - Save your work and select **Sleep** to stop a device. **Wake and open**
   starts it again with its apps and files. Closing all Desktop windows stops
   the device servers.
+- To restart just one device, save your work, select **Restart** beside
+  its name and choose **Restart device**. Other devices stay open. Choose
+  **Keep running** to cancel. If you see **Stopping…**, let the device
+  finish saving and select **Check again**. If reopening fails, **Try again**
+  opens the same saved device.
 - To update, close all devices and run the newest Desktop installer.
   Uninstalling Desktop leaves device data in your Windows account. To back
   it up, close Desktop and copy the whole folder

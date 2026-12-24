@@ -24,6 +24,10 @@ window.addEventListener("DOMContentLoaded", async () => {
         buttons: [...buttons.keys()],
         color: getComputedStyle(document.body).color,
         count: document.querySelectorAll("#list article").length,
+        restart: find("#restart").open
+          ? find("#restart-title").innerText
+          : null,
+        focus: document.activeElement.id,
         error: find("#message").hidden ? "" : find("#message").innerText,
         problem: find("#problem")?.textContent,
         width: innerWidth,

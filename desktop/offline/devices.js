@@ -1,7 +1,8 @@
 "use strict";
 const byId = id => document.getElementById(id);
 const call = (action, value = "") => window.__TAURI_INTERNALS__.invoke("devices", { action, value });
-const dialog = document.querySelector("dialog");
+const dialog = byId("modal").closest("dialog");
+const restart = byId("restart");
 const form = byId("editor").content.querySelector("form").cloneNode(true);
 const input = form.querySelector("input");
 const space = document.createElement("span");
@@ -40,21 +41,33 @@ function render(devices) {
   const first = !devices.length;
   byId(first ? "first" : "modal").append(form);
   byId("cancel").hidden = first;
-  const rows = devices.map(({ name, id, running }) => {
+  const rows = devices.map(({ name, id, running, stopping }) => {
     const row = byId("card").content.querySelector("article").cloneNode(true);
     const label = name ?? "Device " + id.slice(0, 8);
-    row.classList.toggle("running", running);
+    row.classList.toggle("running", running && !stopping);
     row.querySelector(".screen").classList.add(["violet", "aqua", "amber"][parseInt(id.slice(0, 6), 16) % 3]);
     row.querySelector("h2").textContent = label;
-    const state = running ? "Running" : "Asleep";
+    const state = stopping ? "Stopping…" : running ? "Running" : "Asleep";
     row.querySelector("span").textContent = name ? state : state + " · Can’t read device name";
     const open = row.querySelector(".open");
     open.id = "open-" + id;
-    open.textContent = !name ? "Check again" : running ? "Open" : "Wake and open";
+    const unavailable = !name || stopping;
+    open.textContent = unavailable ? "Check again" : running ? "Open" : "Wake and open";
     open.setAttribute("aria-label", open.textContent + " " + label);
-    open.onclick = () => change(name ? "open" : "list", id);
+    open.onclick = () => change(unavailable ? "list" : "open", id);
+    const restartButton = row.querySelector(".restart");
+    restartButton.hidden = !running || unavailable;
+    restartButton.setAttribute("aria-label", "Restart " + label);
+    restartButton.onclick = () => {
+      byId("restart-name").textContent = label;
+      byId("confirm-restart").onclick = () => {
+        restart.close();
+        change("restart", id);
+      };
+      restart.showModal();
+    };
     const sleep = row.querySelector(".sleep");
-    sleep.hidden = !running;
+    sleep.hidden = !running || stopping;
     sleep.setAttribute("aria-label", "Sleep " + label);
     sleep.onclick = () => change("sleep", id);
     return row;
@@ -83,6 +96,7 @@ async function change(action, value = "") {
   const status = byId("status");
   status.textContent = {
     open: "Opening device…", create: "Creating device…", sleep: "Putting device to sleep…",
+    restart: "Restarting device…",
     finish: "Stopping devices… Keep this drive connected.", personal: "Opening server…", list: "Loading devices…"
   }[action];
   const focus = document.activeElement;
@@ -91,6 +105,11 @@ async function change(action, value = "") {
   let editing = action === "create";
   let completed = false;
   try {
+    if (action === "restart") {
+      await call("sleep", value);
+      // If startup fails, Try again only reopens the original saved ID.
+      action = "open";
+    }
     if (editing) {
       value = await call("create", value);
       editing = false;
@@ -110,6 +129,11 @@ async function change(action, value = "") {
       byId("problem").textContent = String(error);
       selected = input;
     } else {
+      // A failed wake can leave the device asleep. A slow shutdown can
+      // leave it stopping. Preserve the original error if storage is gone.
+      if (action === "open" || action === "restart" || action === "sleep") {
+        await refresh().catch(() => {});
+      }
       byId("message").hidden = false;
       byId("message").textContent = String(error);
       byId("retry").hidden = false;
@@ -129,6 +153,7 @@ async function change(action, value = "") {
 }
 
 byId("personal").onclick = () => change("personal");
+byId("keep-running").onclick = () => restart.close();
 byId("add").onclick = () => {
   form.reset();
   byId("problem").textContent = "";
@@ -142,6 +167,6 @@ form.onsubmit = event => {
   change("create", input.value);
 };
 window.addEventListener("focus", () => {
-  if (!busy && previous && !dialog.open) refresh().catch(() => {});
+  if (!busy && previous && !dialog.open && !restart.open) refresh().catch(() => {});
 });
 change("list");

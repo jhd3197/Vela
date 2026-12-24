@@ -69,7 +69,7 @@ article { background: #1b2330; border: 1px solid var(--line); padding: 21px 22px
   article, button, input { border: 1px solid ButtonText }
 }
 #portable { color: #d1cada; font-size: 14px; margin: 0 0 24px; border-left: 3px solid #e5b673; padding: 2px 14px }
-#portable strong { display: block; color: #ffdba5; font-weight: 600; margin-bottom: 2px }
+#portable strong { display: block; color: #ffdba5; font-weight: 600; margin-bottom: 2px; text-wrap: balance }
 @media (max-width: 500px) {
   .brand { font-size: 17px }
   #finish { font-size: 13px }

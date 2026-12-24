@@ -299,6 +299,70 @@ async function create(name) {
     );
 }
 
+async function restartStudio() {
+  const studio = directoryOf("Studio");
+  const port = path.join(studio, "port");
+  const peerPort = path.join(directoryOf("Travel"), "port");
+  const peerStamp = fs.statSync(peerPort).mtimeMs;
+  const first = fs.readFileSync(port);
+  await click("Restart Studio");
+  await button("Keep running").waitFor();
+  if (usePipe) {
+    assert.equal(state.restart, "Restart Studio?");
+    assert.equal(state.focus, "keep-running");
+  } else {
+    await page.getByRole("dialog", { name: "Restart Studio?" }).waitFor();
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "keep-running",
+    );
+  }
+  await shot("restart");
+  await click("Keep running");
+  assert.deepEqual(fs.readFileSync(port), first);
+  await checkFiles("Studio", false);
+
+  // Only a fresh child writes this file. Removing the preference while
+  // the fixture is running also proves Cancel did not schedule a restart.
+  fs.unlinkSync(port);
+  await click("Restart Studio");
+  await click("Restart device");
+  if (!usePipe)
+    await page.waitForFunction(
+      () => !document.querySelector("#status").textContent,
+    );
+  await button("Sleep Studio").waitFor();
+  assert.equal(directoryOf("Studio"), studio);
+  await checkFiles("Studio", false);
+  await checkFiles("Travel", false);
+  assert.equal(fs.statSync(peerPort).mtimeMs, peerStamp);
+
+  // Simulate a drive error during the wake half. Recovery must reopen the
+  // original device without replaying the stop or replacing its peer.
+  const saved = port + ".saved";
+  fs.renameSync(port, saved);
+  try {
+    fs.mkdirSync(port);
+    await click("Restart Studio");
+    await click("Restart device");
+    await button("Try again").waitFor();
+    await button("Wake and open Studio").waitFor();
+    assert(await button("Restart Studio").isHidden());
+    await checkFiles("Travel", false);
+  } finally {
+    fs.rmdirSync(port);
+    fs.renameSync(saved, port);
+  }
+  await click("Try again");
+  await button("Sleep Studio").waitFor();
+  assert.equal(directoryOf("Studio"), studio);
+  assert.equal(fs.statSync(peerPort).mtimeMs, peerStamp);
+  await checkFiles("Studio", false);
+  console.log(
+    "PASS cancel, restart and retry on one device while its peer stays running",
+  );
+}
+
 async function retryFailedWake() {
   const directory = directoryOf("Studio");
   // Only touch the sleeping fixture. An unavailable lock prevents this
@@ -405,6 +469,7 @@ async function reopenWithDamagedPeer() {
       );
     }
     await shot("narrow");
+    await restartStudio();
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
     await button("Sleep Travel").waitFor();

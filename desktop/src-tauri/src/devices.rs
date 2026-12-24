@@ -123,6 +123,29 @@ impl Runtime {
     fn running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
     }
+
+    fn stopping(&self) -> bool {
+        self.child.stdin.is_none()
+    }
+
+    // A manual sleep must finish flushing the old process before the same
+    // storage can be reopened. Retain ownership if the child is still busy.
+    fn sleep(&mut self, timeout: Duration) -> Result<()> {
+        drop(self.child.stdin.take());
+        let deadline = Instant::now() + timeout;
+        while self
+            .child
+            .try_wait()
+            .map_err(|_| "Could not verify device shutdown.")?
+            .is_none()
+        {
+            if Instant::now() >= deadline {
+                return Err("This device is still stopping. Wait a moment and check again.".into());
+            }
+            thread::sleep(Duration::from_millis(60));
+        }
+        Ok(())
+    }
     #[cfg(feature = "bundled-runtime")]
     fn command() -> Result<Command> {
         let executable = std::env::current_exe().map_err(|_| START)?;
@@ -361,7 +384,11 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
             return Ok(Value::Array(
                 records(&root)?
                     .into_iter()
-                    .map(|d| json!({"name":d.name,"id":d.id,"running":active.contains_key(&d.id)}))
+                    .map(|d| {
+                        let runtime = active.get(&d.id);
+                        json!({"name":d.name,"id":d.id,"running":runtime.is_some(),
+                               "stopping":runtime.is_some_and(Runtime::stopping)})
+                    })
                     .collect(),
             ));
         }
@@ -375,11 +402,17 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
                 view.destroy()
                     .map_err(|_| "Close the dashboard before sleeping this device.")?;
             }
-            active.remove(&device.id);
+            if let Some(runtime) = active.get_mut(&device.id) {
+                runtime.sleep(Duration::from_secs(20))?;
+                active.remove(&device.id);
+            }
             return Ok(Value::Null);
         }
         if action != "open" {
             return Err("Unknown action.".into());
+        }
+        if active.get(&device.id).is_some_and(Runtime::stopping) {
+            return Err("Wait for this device to finish stopping before opening it.".into());
         }
         let name = device
             .name
@@ -419,6 +452,39 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_slow_sleep_keeps_ownership_until_exit() {
+        // Use this test executable as a disposable delayed child, without
+        // relying on any platform-specific shell or an installed server.
+        if let Some(marker) = std::env::var_os("VELA_DELAYED_TEST_CHILD") {
+            let limit = Instant::now() + Duration::from_secs(30);
+            while Path::new(&marker).exists() {
+                assert!(Instant::now() < limit);
+                thread::sleep(Duration::from_millis(20));
+            }
+            return;
+        }
+        let marker = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&marker).unwrap();
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "devices::tests::a_slow_sleep_keeps_ownership_until_exit",
+            ])
+            .env("VELA_DELAYED_TEST_CHILD", &marker)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut runtime = Runtime { child, port: 0 };
+        assert!(!runtime.stopping());
+        let timeout = runtime.sleep(Duration::ZERO);
+        let still_stopping = runtime.stopping() && runtime.running();
+        fs::remove_dir(&marker).unwrap();
+        assert!(timeout.is_err() && still_stopping);
+        runtime.sleep(Duration::from_secs(10)).unwrap();
+        assert!(runtime.child.wait().unwrap().success());
+    }
     #[test]
     fn only_packaged_library_can_navigate() {
         assert!(library_url(
