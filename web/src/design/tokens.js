@@ -118,6 +118,11 @@ export const ALIASES = {
  * density rounded to whole pixels.
  */
 export const SCALES = {
+  wallpaper: {
+    '--surface-dawn-dark': 'rgba(216, 164, 86, 0.24)',
+    '--surface-ocean-dark': 'rgba(94, 196, 209, 0.2)',
+    '--surface-forest-dark': 'rgba(105, 190, 130, 0.18)',
+  },
   space: {
     '--space-1': '3px',
     '--space-2': '6px',

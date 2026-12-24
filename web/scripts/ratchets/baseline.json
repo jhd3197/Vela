@@ -4,7 +4,6 @@
   "inline-style": {
     "web/src/components/AppIcon.jsx": 1,
     "web/src/components/ds/Bars.jsx": 1,
-    "web/src/components/ds/Meter.jsx": 1,
     "web/src/components/ds/Sparkline.jsx": 1,
     "web/src/components/ui/ContextMenu.jsx": 1,
     "web/src/components/UpdatesSection.jsx": 1,

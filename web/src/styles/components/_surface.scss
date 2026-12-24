@@ -132,6 +132,12 @@
   grid-template-columns: repeat(var(--surface-cols, 2), minmax(0, 1fr));
   gap: var(--space-4);
   min-width: 0;
+
+  @for $columns from 1 through 6 {
+    &[data-columns='#{$columns}'] {
+      --surface-cols: #{$columns};
+    }
+  }
 }
 
 @media (max-width: 520px) {
@@ -317,10 +323,10 @@
   background: var(--bg-inset);
 }
 .vela-synth--dusk .vela-synth-wallpaper {
-  background: linear-gradient(160deg, var(--accent-900, #2f0077), var(--bg) 75%);
+  background: linear-gradient(160deg, var(--accent-900), var(--bg) 75%);
 }
 .vela-synth--dawn .vela-synth-wallpaper {
-  background: linear-gradient(160deg, var(--amber-soft, #f7e3c0), var(--bg) 75%);
+  background: linear-gradient(160deg, var(--amber-soft), var(--bg) 75%);
 }
 .vela-synth--grid .vela-synth-wallpaper {
   background:
@@ -328,21 +334,21 @@
     repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 26px), var(--bg-inset);
 }
 .vela-synth--ocean .vela-synth-wallpaper {
-  background: linear-gradient(160deg, var(--cyan-100, #d8f3f6), var(--bg) 75%);
+  background: linear-gradient(160deg, var(--cyan-100), var(--bg) 75%);
 }
 .vela-synth--forest .vela-synth-wallpaper {
-  background: linear-gradient(160deg, var(--green-soft, #d9efe0), var(--bg) 75%);
+  background: linear-gradient(160deg, var(--green-soft), var(--bg) 75%);
 }
 
 [data-theme='dark'] {
   .vela-synth--dawn .vela-synth-wallpaper {
-    background: linear-gradient(160deg, rgba(216, 164, 86, 0.24), var(--bg) 75%);
+    background: linear-gradient(160deg, var(--surface-dawn-dark), var(--bg) 75%);
   }
   .vela-synth--ocean .vela-synth-wallpaper {
-    background: linear-gradient(160deg, rgba(94, 196, 209, 0.2), var(--bg) 75%);
+    background: linear-gradient(160deg, var(--surface-ocean-dark), var(--bg) 75%);
   }
   .vela-synth--forest .vela-synth-wallpaper {
-    background: linear-gradient(160deg, rgba(105, 190, 130, 0.18), var(--bg) 75%);
+    background: linear-gradient(160deg, var(--surface-forest-dark), var(--bg) 75%);
   }
 }
 

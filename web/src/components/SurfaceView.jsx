@@ -116,7 +116,7 @@ function Stack({ node, ctx, style }) {
 function Grid({ node, ctx, style }) {
   const columns = Number.isInteger(node.columns) ? Math.max(1, Math.min(node.columns, 6)) : 2;
   return (
-    <div className="vela-surface-grid" style={{ ...style, '--surface-cols': columns }}>
+    <div className="vela-surface-grid" data-columns={columns} style={style}>
       <Children nodes={node.children} ctx={ctx} />
     </div>
   );
