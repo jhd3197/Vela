@@ -1,3 +1,4 @@
+import Button from '../components/ui/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useLocation, useBlocker } from 'react-router-dom';
 import { Link } from 'react-router-dom';
@@ -277,16 +278,16 @@ function Workspace({ id, retry }) {
     <div className={`appview appview-${mode}${hosted ? ' appview-hosted' : ''}`}>
       {mode === 'seamless' && (
         <div className="appview-exit" ref={exitControl}>
-          <button
+          <Button
             ref={menuButton}
-            className="btn appview-exit-button"
+            className="appview-exit-button"
             aria-label="Vela app menu"
             aria-expanded={menu}
             aria-controls="vela-app-menu"
             onClick={() => setMenu(!menu)}
           >
             Vela <span aria-hidden="true">⌄</span>
-          </button>
+          </Button>
           {menu && (
             <div id="vela-app-menu" className="appview-menu" ref={menuRef}>
               <strong>{app?.name || 'App'}</strong>
@@ -341,9 +342,7 @@ function Workspace({ id, retry }) {
           <Link className="btn btn-primary" to="/library">
             Open the Marketplace
           </Link>
-          <button className="btn" onClick={requestLeave}>
-            Back
-          </button>
+          <Button onClick={requestLeave}>Back</Button>
         </div>
       )}
       {app && !app.installed && (
@@ -351,26 +350,26 @@ function Workspace({ id, retry }) {
           <AppIcon app={app} size={64} />
           <h2>{app.name}</h2>
           <p>Install this app to open its workspace.</p>
-          <button
-            className="btn btn-primary"
+          <Button
+            variant="primary"
             disabled={busyIds.has(id)}
             onClick={() => runAction(id, 'install')}
           >
             Install {app.name}
-          </button>
+          </Button>
         </div>
       )}
       {app?.installed && !app.running && isProcessApp(app) && (
         <div className="appview-interstitial">
           <h2>{app.name} is not running</h2>
           <p>Opening it starts {app.name} on this computer.</p>
-          <button
-            className="btn btn-primary"
+          <Button
+            variant="primary"
             disabled={busyIds.has(id) || openingId === id}
             onClick={() => openApp(id, { returnTo: returnTo.current })}
           >
             {openingId === id ? `Opening ${app.name}…` : `Open ${app.name}`}
-          </button>
+          </Button>
         </div>
       )}
       {app?.installed && surface === 'external' && (
@@ -396,14 +395,10 @@ function Workspace({ id, retry }) {
               <h2>This app did not respond</h2>
               <p>{app?.name} has not finished loading.</p>
               <div className="appview-loading-actions">
-                <button className="btn btn-primary" onClick={retry}>
+                <Button variant="primary" onClick={retry}>
                   Reload
-                </button>
-                {canStop && (
-                  <button className="btn" onClick={() => runAction(id, 'stop')}>
-                    Stop
-                  </button>
-                )}
+                </Button>
+                {canStop && <Button onClick={() => runAction(id, 'stop')}>Stop</Button>}
               </div>
             </>
           ) : (
@@ -418,12 +413,8 @@ function Workspace({ id, retry }) {
         <div className="appview-failure" role="alert">
           <h2>Couldn’t open the app</h2>
           <p>{error}</p>
-          <button className="btn" onClick={retry}>
-            Retry
-          </button>
-          <button className="btn" onClick={requestLeave}>
-            Return to apps
-          </button>
+          <Button onClick={retry}>Retry</Button>
+          <Button onClick={requestLeave}>Return to apps</Button>
         </div>
       )}
       {running && (!isolated || session) && (
@@ -464,16 +455,16 @@ function Workspace({ id, retry }) {
         {saveError && <p role="alert">{saveError}</p>}
         <div className="appview-dialog-actions">
           {dirty.canSave && (
-            <button className="btn btn-primary" disabled={saving} onClick={saveAndLeave}>
+            <Button variant="primary" disabled={saving} onClick={saveAndLeave}>
               {saving ? 'Saving…' : 'Save and leave'}
-            </button>
+            </Button>
           )}
-          <button className="btn" disabled={saving} onClick={leave}>
+          <Button disabled={saving} onClick={leave}>
             Discard and leave
-          </button>
-          <button
+          </Button>
+          <Button
             ref={cancelButton}
-            className="btn"
+
             disabled={saving}
             onClick={() => {
               setConfirmLeave(false);
@@ -481,7 +472,7 @@ function Workspace({ id, retry }) {
             }}
           >
             Cancel
-          </button>
+          </Button>
         </div>
       </Dialog>
       {settingsOpen && app?.installed && (

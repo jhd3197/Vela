@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { useState } from 'react';
 import { api } from '../api.js';
 import { readJson, readLocal } from '../storage.js';
@@ -91,9 +92,9 @@ export default function AppDataMigration({ app }) {
           : 'Bring records from this browser or an exported file into your engine. Existing engine records stay intact; conflicting records become separate copies.'}
       </p>
       <div className="actions">
-        <button className="btn btn-small" onClick={loadBrowser}>
+        <Button size="small" onClick={loadBrowser}>
           Use this browser’s earlier data
-        </button>
+        </Button>
         <label className="btn btn-small">
           Choose recovery file
           <input
@@ -116,12 +117,12 @@ export default function AppDataMigration({ app }) {
       </div>
       {raw && (
         <div className="actions">
-          <button className="btn btn-small" onClick={download}>
+          <Button size="small" onClick={download}>
             Download recovery copy
-          </button>
-          <button className="btn btn-small" disabled={busy} onClick={inspect}>
+          </Button>
+          <Button size="small" disabled={busy} onClick={inspect}>
             Review import
-          </button>
+          </Button>
         </div>
       )}
       {preview && (
@@ -132,9 +133,9 @@ export default function AppDataMigration({ app }) {
         </p>
       )}
       {preview && !preview.alreadyImported && (
-        <button className="btn btn-primary" disabled={busy} onClick={migrate}>
+        <Button variant="primary" disabled={busy} onClick={migrate}>
           Import and keep both versions
-        </button>
+        </Button>
       )}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}

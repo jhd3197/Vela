@@ -110,9 +110,9 @@ function Overview({ apps, engine, engineError, onShowErrors }) {
         <section className="panel">
           <div className="panel-head">
             <h2>Recent errors</h2>
-            <button type="button" className="btn btn-small" onClick={onShowErrors}>
+            <Button type="button" size="small" onClick={onShowErrors}>
               See them
-            </button>
+            </Button>
           </div>
           <p className="panel-note">
             {errorStats.lastDay} error{errorStats.lastDay === 1 ? '' : 's'} in the last 24 hours
