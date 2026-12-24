@@ -82,13 +82,16 @@ export default function ContextMenu({
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => {
+      // Even an all-disabled menu has to release the keyboard.
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        event.preventDefault();
+        close();
+        return;
+      }
       const list = focusables(menuRef.current);
       if (list.length === 0) return;
       const index = list.indexOf(document.activeElement);
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      } else if (event.key === 'ArrowDown') {
+      if (event.key === 'ArrowDown') {
         event.preventDefault();
         list[(index + 1 + list.length) % list.length]?.focus();
       } else if (event.key === 'ArrowUp') {
@@ -100,10 +103,6 @@ export default function ContextMenu({
       } else if (event.key === 'End') {
         event.preventDefault();
         list[list.length - 1]?.focus();
-      } else if (event.key === 'Tab') {
-        // A menu is a trap while it is open; leaving it closes it.
-        event.preventDefault();
-        close();
       } else if (
         event.key.length === 1 &&
         event.key !== ' ' &&
@@ -181,7 +180,7 @@ export default function ContextMenu({
               // release that comes right after opening is the same press that
               // opened the menu on a platform that opens it on release, so it
               // is left alone.
-              if (pressed.current || event.button !== 2) return;
+              if (item.disabled || pressed.current || event.button !== 2) return;
               if (performance.now() - openedAt.current < 250) return;
               event.preventDefault();
               choose();

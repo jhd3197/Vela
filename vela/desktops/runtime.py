@@ -110,14 +110,15 @@ def provenance() -> dict:
         return {}
 
 
-def source_digest() -> str:
+def source_digest(worker: Path | None = None) -> str:
     """The digest of the worker sources as they are on this computer.
 
     The same walk `scripts/setup-browser-worker.py` does, in the same order, so
     the two numbers are comparable. Kept here rather than imported from the
     script because a packaged Vela ships this module and not that one.
     """
-    worker = REPO_ROOT / WORKER_DIR
+    if worker is None:
+        worker = REPO_ROOT / WORKER_DIR
     digest = hashlib.sha256()
     for path in sorted((worker / "src").rglob("*.mjs")):
         digest.update(path.relative_to(worker).as_posix().encode("utf-8"))

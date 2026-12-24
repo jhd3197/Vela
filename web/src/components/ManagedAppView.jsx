@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowClockwise, ArrowSquareOut, Gear, Stop } from '@phosphor-icons/react';
 import { api, managedState } from '../api.js';
@@ -104,40 +105,44 @@ export default function ManagedAppView({ app, onStatus }) {
         actions={
           <>
             <span className={`badge badge-managed badge-${state.tone}`}>{state.label}</span>
-            <button
-              className="btn btn-small btn-icon"
+            <Button
+              size="small"
+              className="btn-icon"
               onClick={() => setAttempt((value) => value + 1)}
               disabled={busy || external}
               aria-label={`Reload ${app.name}`}
             >
               <ArrowClockwise size={16} aria-hidden="true" />
-            </button>
-            <button
-              className="btn btn-small btn-compact"
+            </Button>
+            <Button
+              size="small"
+              className="btn-compact"
               onClick={openInBrowser}
               disabled={busy}
               aria-label="Open in browser"
             >
               <ArrowSquareOut size={16} aria-hidden="true" />
               <span className="btn-label">Open in browser</span>
-            </button>
-            <button
-              className="btn btn-small btn-compact"
+            </Button>
+            <Button
+              size="small"
+              className="btn-compact"
               onClick={stop}
               disabled={busy || state.tone !== 'good'}
               aria-label={`Stop ${app.name}`}
             >
               <Stop size={16} aria-hidden="true" />
               <span className="btn-label">Stop</span>
-            </button>
-            <button
-              className="btn btn-small btn-compact"
+            </Button>
+            <Button
+              size="small"
+              className="btn-compact"
               onClick={() => setSettingsOpen(true)}
               aria-label={`${app.name} settings`}
             >
               <Gear size={16} aria-hidden="true" />
               <span className="btn-label">Settings</span>
-            </button>
+            </Button>
           </>
         }
       >
@@ -154,12 +159,10 @@ export default function ManagedAppView({ app, onStatus }) {
               <h2>{app.name} is not open</h2>
               <p>{error}</p>
               <div className="actions">
-                <button className="btn btn-primary" onClick={start} disabled={busy}>
+                <Button variant="primary" onClick={start} disabled={busy}>
                   Start it
-                </button>
-                <button className="btn" onClick={() => setSettingsOpen(true)}>
-                  Open settings
-                </button>
+                </Button>
+                <Button onClick={() => setSettingsOpen(true)}>Open settings</Button>
               </div>
             </div>
           ) : external ? (
@@ -169,9 +172,9 @@ export default function ManagedAppView({ app, onStatus }) {
                 This app asks not to be shown inside another page, and Vela does not overrule it.
               </p>
               <div className="actions">
-                <button className="btn btn-primary" onClick={openInBrowser} disabled={busy}>
+                <Button variant="primary" onClick={openInBrowser} disabled={busy}>
                   Open in browser
-                </button>
+                </Button>
               </div>
             </div>
           ) : ticket ? (

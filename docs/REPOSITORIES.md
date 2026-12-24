@@ -7,7 +7,7 @@ The hub owns the Python engine and React interface. Its root has no `packages/`,
 
 | Repository | Owns | Local validation |
 | --- | --- | --- |
-| `vela` | Python engine, React hub, host bridge, compatibility tests | `python -m unittest discover -s tests`; `node --test tests/bridge.test.mjs`; `npm --prefix web run build` |
+| `vela` | Windows Desktop, Python engine, React hub, host bridge, compatibility tests | `python -m unittest discover -s tests`; `node --test tests/bridge.test.mjs`; `npm --prefix web run build` |
 | `vela-contracts` | Manifest v2 (SDK apps) and v3 (managed web apps) JSON Schemas, and the companion app registration schema and protocol; `@vela/contracts` 0.5.0 | `npm pack --dry-run` |
 | `vela-companion` | Rust crate a desktop app uses to connect to Vela as a companion app | `cargo test` |
 | `vela-sdk` | Public browser bridge client; `@vela/sdk` 0.5.0 | `npm pack --dry-run` |

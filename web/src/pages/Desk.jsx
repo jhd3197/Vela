@@ -66,6 +66,13 @@ const LONG_PRESS_SLOP = 8;
 // only ever draw data Vela actually has; the wallpaper is a real image the
 // user can replace, and the rail beside it is the same rail as everywhere else.
 export default function Desk() {
+  const { selectedId } = useDesktops();
+  // Scope the draft, undo history and in-flight saves to one desktop.
+  // A response from the previous board must never replace the current one.
+  return <DesktopBoard key={selectedId} />;
+}
+
+function DesktopBoard() {
   const { apps, pushToast } = useApps();
   const openApp = useOpenApp();
   const navigate = useNavigate();

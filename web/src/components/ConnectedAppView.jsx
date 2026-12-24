@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { useState } from 'react';
 import { ArrowSquareOut, ArrowClockwise, PencilSimple } from '@phosphor-icons/react';
 import { connectedAddress, connectedDocument } from '../connected-web.js';
@@ -30,22 +31,24 @@ export default function ConnectedAppView({ app }) {
         lead={<AppIcon app={app} size={26} />}
         actions={
           <>
-            <button
-              className="btn btn-small btn-compact"
+            <Button
+              size="small"
+              className="btn-compact"
               aria-label="Edit connection"
               onClick={() => setEditing(true)}
             >
               <PencilSimple size={16} aria-hidden="true" />
               <span className="btn-label">Edit connection</span>
-            </button>
-            <button
-              className="btn btn-small btn-icon"
+            </Button>
+            <Button
+              size="small"
+              className="btn-icon"
               onClick={() => setAttempt((value) => value + 1)}
               disabled={Boolean(error)}
               aria-label="Reload web app"
             >
               <ArrowClockwise size={16} aria-hidden="true" />
-            </button>
+            </Button>
             {address && (
               <a
                 className="btn btn-small btn-compact"

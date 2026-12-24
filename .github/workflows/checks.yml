@@ -44,6 +44,7 @@ jobs:
         run: python scripts/fetch-node-runtime.py
       - name: Build and verify Windows downloads before merge
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           python scripts/build-server.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -52,6 +53,22 @@ jobs:
           python scripts/build-windows-installer.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/test-windows-distribution.py
+
+      - name: Build and verify Vela Desktop for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./desktop/scripts/check-webview2.ps1 -ProvisionRunner
+          python desktop/scripts/build_devices.py .local/desktop-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases
+      - name: Offer the tested Desktop installer for preview
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vela-Desktop-Windows
+          path: .local/releases/Vela-Desktop-Setup.exe*
+          if-no-files-found: error
 
   computer-image:
     # Build the controller-mode image for one architecture and prove the

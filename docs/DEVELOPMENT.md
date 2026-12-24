@@ -2,6 +2,13 @@
 
 This setup is for changing Vela's source. Normal users run the packaged server.
 
+The separate [Windows portable preview](PORTABLE.md) starts one server per
+device. The launcher sets `VELA_DATA_DIR` before importing Vela and binds
+a loopback listener. The default app sources and Downloads folder follow
+the data directory. Explicit host paths, including additional file shares,
+can still point outside it. Test relocation with
+`python scripts/run-python-tests.py test_portable_workspace.py`.
+
 Requires Python 3.10+ and Node.js 22.13 or later in the 22.x line (or Node.js 24+).
 Clone the hub and prepare a Python virtual
 environment using your platform's activation command:
@@ -186,6 +193,28 @@ has slipped:
 The dashboard lives in `web/src/`. Reuse these foundations when adding a feature.
 How it is coloured, spaced and drawn — the tokens, the primitive layer and how a
 theme works — is in [the design system guide](DESIGN.md).
+
+The dashboard pins a source snapshot of `@cacao/ui` in `web/vendor/cacao-ui`.
+The adapters keep Vela's class names, labels, formatting and icon map.
+Cacao provides shared React controls, layout helpers, dialog behavior and
+notification timers. Vela supplies React and the product styles. A normal
+`npm ci` needs no Cacao checkout, Python UI server or registry publication.
+
+To review an update, run `npm ci`, `npm test`, then
+`node snapshot.mjs ../candidate` in the Cacao repository's `ui` directory.
+Compare that new directory with the pinned files, including the peer range
+and package exports. Adopt the complete snapshot together, update the web
+lockfile and verify a clean install. Compare both bases with the previous
+dashboard and run `node web/scripts/test-shared-ui.mjs` before merging.
+
+From the reviewed Cacao revision, run
+`node snapshot.mjs --check ../../vela/web/vendor/cacao-ui` in `Cacao/ui`
+when the repositories are siblings. This compares the complete runtime
+snapshot without editing it. It allows CRLF and LF line endings and reports
+unexpected files, including copied development tools. Other applications
+can stay on their own tested snapshots. To roll back a control family,
+restore the previous snapshot, lockfile and affected Vela adapters together,
+then repeat the clean install, build and browser checks.
 
 | Location | Responsibility |
 | --- | --- |
@@ -1455,12 +1484,12 @@ revision it needs, and a Vela without the browser says which command fetches it.
 The one thing a packaged Vela must never do is download "whatever Chromium is
 current" while somebody is waiting for a task.
 
-`provenance.json` also carries a SHA-256 over every `src/*.mjs` the worker runs.
-`availability()` recomputes it before the worker is started, because the two
-halves speak a versioned protocol and a download with mismatched halves fails
-somewhere that reads like a bug in whatever the agent was doing. A record with no
-digest — from before this existed — is accepted, so an upgrade is not broken for
-no safety gained.
+`provenance.json` carries a SHA-256 digest of the worker source files. Server
+and Desktop check that record against the exact files being packaged. Even a
+change in line endings can invalidate a record copied from another checkout.
+If the check fails, run `python scripts/setup-browser-worker.py --skip-browser`
+in the checkout you are packaging, then rebuild. The runtime still accepts
+older installations that predate the digest and checks it when present.
 
 Building without the runtime installed still produces a working download; it
 prints `This download cannot run agent desktops: …` and the feature reports the
@@ -1491,3 +1520,37 @@ is also what a rollback moves back. Source checkouts and containers are told to
 update the way they actually update. `VELA_UPDATE_API` points the checker at a
 local asset server, which is how both distribution checks exercise the path
 without touching a real release.
+
+## Build the Windows Desktop installer
+
+The first-party launcher, packaged UI, device runtime and installer live in
+`desktop/`. Use a clean Windows x64 checkout, current stable Rust with MSVC
+build tools, Microsoft Edge WebView2, Chrome, Python 3.12 and Inno Setup 6.
+Complete the server build preparation above, including the dashboard,
+both worker setups and pinned Node runtime. Run from the repository root.
+
+`./desktop/scripts/check-webview2.ps1` checks for the installed
+[WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution).
+On a GitHub-hosted Windows runner, the workflows use `-ProvisionRunner` to
+install a missing runtime after checking the Microsoft installer signature.
+Local builds leave the installed runtime alone.
+
+```powershell
+python desktop/scripts/build_devices.py .local/desktop-bundle
+python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases
+```
+
+Choose a fresh bundle directory. The first command tests a packaged two-device
+session with disposable profiles before producing the user executable. The
+second installs the payload in a temporary folder, checks every file, then
+verifies that reinstalling repairs a changed dashboard and README. It checks
+that uninstall removes all packaged files and preserves an unrelated file
+before creating the per-user installer and its checksum. The test build skips
+Start menu shortcuts, uninstall registration and application launch. Test a
+real upgrade and those integrations in a clean Windows account with Desktop
+closed.
+
+The Windows checks retain a preview artifact. Only the reviewed release
+workflow publishes the installer alongside all Server downloads. The fixed
+Desktop filename is distinct from the suffix used by existing server
+updaters. Keep Vault, Images and OS experiments out of the release assets.

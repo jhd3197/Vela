@@ -311,7 +311,17 @@ try {
     'a saved form is no longer dirty',
   );
   await win.getByRole('button', { name: 'Chat & privacy' }).click();
-  await win.getByRole('switch', { name: 'Remember chat on this device' }).click();
+  const historySwitch = win.getByRole('switch', { name: 'Remember chat on this device' });
+  assert.equal(await historySwitch.getAttribute('aria-checked'), 'true');
+  failSave = true;
+  await historySwitch.press('Space');
+  await win.getByRole('alert').getByText('Fixture save failure').waitFor();
+  assert.equal(await historySwitch.getAttribute('aria-checked'), 'true');
+  assert.equal(await historySwitch.isEnabled(), true);
+  failSave = false;
+  await historySwitch.press('Enter');
+  await win.getByRole('alert').getByText('Fixture save failure').waitFor({ state: 'detached' });
+  await historySwitch.and(page.locator('[aria-checked="false"]:enabled')).waitFor();
   await page.waitForFunction(() => !localStorage.getItem('vela-chat'));
   assert.equal(settings.chat_history, false);
   // Asking again brings the same window forward rather than opening a second.
@@ -370,7 +380,66 @@ try {
   // and the button stays disabled until something actually changed.
   const saveNames = win.getByRole('button', { name: 'Save names', exact: true });
   assert.equal(await saveNames.isDisabled(), true, 'nothing to save yet');
-  await win.getByLabel('Your name', { exact: true }).fill('Marco');
+  // Resize the floating window itself. The query uses the card's content box,
+  // independent of viewport width, sidebar, scrollbar and window chrome.
+  const card = win.locator('#settings-general .set-card').first();
+  const cardWidth = () => card.evaluate((element) => element.clientWidth);
+  const initialWidth = await cardWidth();
+  const resizeCard = async (width) => {
+    const current = await cardWidth();
+    const edge = win.locator('.window-grip-e');
+    await edge.hover();
+    const grip = await edge.boundingBox();
+    const x = grip.x + grip.width / 2;
+    const y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // Cross the drag threshold even when adjusting by a single pixel.
+    await page.mouse.move(x + 8, y);
+    await page.mouse.move(x + width - current, y);
+    await page.waitForFunction(
+      ([element, target]) => element.clientWidth === target,
+      [await card.elementHandle(), width],
+    );
+    await page.mouse.up();
+  };
+  const sectionButton = (name) =>
+    win.getByRole('navigation').getByRole('button', { name, exact: true });
+  const checkSection = async (id, width) => {
+    const section = win.locator('#settings-' + id);
+    await section.waitFor();
+    const sizes = await section
+      .locator('.set-card:visible')
+      .evaluateAll((cards) => cards.map((element) => [element.clientWidth, element.scrollWidth]));
+    assert.ok(sizes.length);
+    for (const size of sizes)
+      assert.deepEqual(size, [width, width], id + ' card width and overflow');
+  };
+  const nameInput = win.getByLabel('Your name', { exact: true });
+  await nameInput.fill('Draft');
+  for (const width of [521, 520, 519]) {
+    await resizeCard(width);
+    await checkSection('general', width);
+    const geometry = await nameInput.evaluate((input) => {
+      const title = input.labels[0].getBoundingClientRect();
+      const field = input.getBoundingClientRect();
+      return { stacked: field.top >= title.bottom, beside: field.left >= title.right };
+    });
+    assert.equal(geometry.stacked, width <= 520, `name field at ${width}px`);
+    assert.equal(geometry.beside, width > 520, `name label at ${width}px`);
+    await nameInput.press('Tab');
+    assert.ok(
+      await win.getByLabel('Server name', { exact: true }).evaluate((el) => el.matches(':focus')),
+    );
+    await sectionButton('Appearance').press('Enter');
+    await checkSection('appearance', width);
+    await sectionButton('Security').press('Enter');
+    await checkSection('security', width);
+    await sectionButton('General').press('Enter');
+    assert.equal(await nameInput.inputValue(), 'Draft');
+  }
+  await resizeCard(initialWidth);
+  await nameInput.fill('Marco');
   await win.getByLabel('Server name', { exact: true }).fill('vela.marco.house');
   assert.equal(await saveNames.isDisabled(), false);
   await saveNames.click();
@@ -399,6 +468,9 @@ try {
   // window the desk keeps — and another tab on the same origin follows.
   await page.reload();
   await win.waitFor();
+  await sectionButton('General').press('Enter');
+  await page.waitForFunction(() => document.querySelector('#identity-display')?.value === 'Marco');
+  assert.equal(await saveNames.isDisabled(), true);
   await win.getByRole('navigation').getByRole('button', { name: 'Developer tools' }).click();
   await win.getByText('/fixture/data', { exact: true }).waitFor();
   const second = await context.newPage();
@@ -506,6 +578,12 @@ try {
             .click();
           await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
           await page.screenshot({ path: path.join(shots, `phone-${width}-${theme}.png`) });
+          // Focusing the wallpaper picker should scroll only the content pane.
+          await dialog.getByLabel('Choose a wallpaper image', { exact: true }).focus();
+          const headerTop = await dialog
+            .locator('.settings-header')
+            .evaluate((header) => header.getBoundingClientRect().top);
+          assert.ok(headerTop >= 0, `Appearance header moved above the screen at ${width}px`);
         }
         if (section === 'Security')
           await page.screenshot({ path: path.join(shots, `phone-security-${width}-${theme}.png`) });

@@ -13,6 +13,8 @@ export const ID_MARKS = new Set([
   'system-info',
   'hello-vela',
   'ollama',
+  'serverkit',
+  'github',
 ]);
 
 export const CATEGORY_MARKS = new Set([

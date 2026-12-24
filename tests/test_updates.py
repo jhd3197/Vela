@@ -102,6 +102,12 @@ class VersionTests(unittest.TestCase):
 
 
 class AssetTests(unittest.TestCase):
+    def test_desktop_and_server_use_separate_installers(self):
+        assets = [{"name": "Vela-Desktop-Setup.exe", "browser_download_url": "https://x/desktop"}, *ASSETS]
+        with mock.patch("vela.updates.platform.machine", return_value="AMD64"):
+            self.assertEqual(platform_asset(assets, kind="installer")["url"], "https://x/setup")
+            self.assertIsNone(platform_asset(assets, kind="desktop"))
+
     def test_each_capability_asks_for_the_file_it_can_actually_use(self):
         with mock.patch("vela.updates.platform.machine", return_value="AMD64"):
             with mock.patch("vela.updates.sys.platform", "win32"):

@@ -1,0 +1,51 @@
+{
+  "online": {
+    "surface": 1,
+    "title": "Overview",
+    "root": {
+      "type": "panel",
+      "title": "Status",
+      "icon": "server",
+      "children": [
+        { "type": "badge", "label": "online", "tone": "good" },
+        { "type": "stat", "label": "CPU", "value": 23, "format": "percent", "delta": "-4", "tone": "good" },
+        { "type": "progress", "label": "Disk", "value": 61 }
+      ]
+    }
+  },
+  "stale": {
+    "surface": 1,
+    "title": "Overview",
+    "generatedAt": "2026-01-01T00:00:00Z",
+    "expiresAt": "2026-01-01T00:01:00Z",
+    "root": {
+      "type": "panel",
+      "title": "Status",
+      "icon": "server",
+      "children": [
+        { "type": "badge", "label": "last known", "tone": "neutral" },
+        { "type": "stat", "label": "CPU", "value": 0, "format": "percent" },
+        { "type": "progress", "label": "Disk", "value": 0 }
+      ]
+    }
+  },
+  "empty": {
+    "surface": 1,
+    "title": "Overview",
+    "root": { "type": "empty", "icon": "server", "message": "No measurements yet" }
+  },
+  "degraded": {
+    "surface": 1,
+    "title": "Overview",
+    "root": {
+      "type": "panel",
+      "title": "Status",
+      "icon": "server",
+      "children": [
+        { "type": "badge", "label": "degraded", "tone": "warn" },
+        { "type": "stat", "label": "CPU", "value": "Unavailable" },
+        { "type": "progress", "label": "Disk", "value": 92.75, "tone": "bad" }
+      ]
+    }
+  }
+}

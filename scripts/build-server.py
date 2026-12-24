@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from vela import __version__
+from vela.desktops.runtime import source_digest
 from vela.router_registry import ROUTERS
 from vela.updates import platform_architecture
 import importlib.util
@@ -40,6 +41,21 @@ def automation_assets():
     return options, notes
 
 
+def verify_browser_sources(worker):
+    """Validate the exact worker folder selected for Server or Desktop."""
+    try:
+        record = json.loads((worker / 'provenance.json').read_text(encoding='utf-8'))
+        sources = record['sources']
+        if (sources['algorithm'] == 'sha256' and (worker / 'src/index.mjs').is_file()
+                and sources['digest'] == source_digest(worker)):
+            return
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    raise SystemExit('Browser worker files do not match their build record. '
+                     'Run python scripts/setup-browser-worker.py --skip-browser '
+                     'in the checkout being packaged, then rebuild.')
+
+
 def browser_assets():
     """The agent desktop runtime, or an explanation of why it is not shipping.
 
@@ -63,6 +79,7 @@ def browser_assets():
         notes.append('the runtime has no provenance record '
                      '(run python scripts/setup-browser-worker.py)')
         return options, notes
+    verify_browser_sources(worker)
     options += ['--add-data', f'{worker}:scripts/browser-worker']
     return options, notes
 

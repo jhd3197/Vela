@@ -25,10 +25,13 @@ runtime's behaviour against a provenance record that is manipulated on purpose.
 import ast
 import hashlib
 import json
+import runpy
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from vela.config import REPO_ROOT
 from vela.desktops import runtime
@@ -47,6 +50,26 @@ class BuildScriptTests(unittest.TestCase):
 
     def test_the_build_script_still_parses(self):
         self.assertTrue(self.tree.body)
+
+    def test_packager_checks_the_selected_sources_before_freezing(self):
+        with patch.object(sys, "path", sys.path.copy()):
+            verify = runpy.run_path(str(BUILD))["verify_browser_sources"]
+        with tempfile.TemporaryDirectory() as temporary:
+            worker = Path(temporary)
+            entry = worker / "src/index.mjs"
+            entry.parent.mkdir()
+            entry.write_bytes(b"export {};\n")
+            path = worker / "provenance.json"
+            for invalid in ("{", "{}", "null", '{"sources":[]}', '{"sources":{"algorithm":"x"}}'):
+                path.write_text(invalid, encoding="utf-8")
+                with self.assertRaisesRegex(SystemExit, "setup-browser-worker"):
+                    verify(worker)
+            sources = {"algorithm": "sha256", "digest": runtime.source_digest(worker)}
+            path.write_text(json.dumps({"sources": sources}), encoding="utf-8")
+            verify(worker)
+            entry.write_bytes(b"export {};\r\n")
+            with self.assertRaisesRegex(SystemExit, "setup-browser-worker"):
+                verify(worker)
 
     def test_the_worker_is_added_to_the_bundle(self):
         self.assertIn("scripts/browser-worker", self.source)

@@ -6,6 +6,118 @@ until the release workflow prepares a tested server version.
 
 ## Unreleased
 
+### Fixed
+
+- **Apps in agent windows** now see that the top bar is unavailable when
+  they check Vela services, even if they have permission to publish items.
+
+- **Switching desktops during a widget save** keeps the new desktop’s widgets
+  visible. A delayed save can no longer replace the board you switched to.
+
+- **Desktop focus** stays on the remaining window when a delayed reply arrives
+  after you close another window or switch desktops.
+
+- **Menus with no available actions** close with Escape or Tab. Releasing a
+  right-click over a disabled item no longer selects it.
+
+- **Confirming an action twice starts it only once.** If a confirmation is
+  already open, Vela declines a second request. After an error, focus returns
+  to Cancel so you can retry or dismiss the dialog with the keyboard.
+
+- **Back and Close stay visible in Appearance on phones** when keyboard
+  focus moves to the wallpaper or theme file picker.
+
+- **Closing the last desk window** no longer triggers an error if the
+  dashboard finishes resizing just after the window closes.
+
+- **Desk widgets recover on the next valid update** after receiving
+  malformed chart or list data. An invalid progress reading no longer
+  appears as a measured zero.
+
+- **Screen readers can find the Open button on app widgets.** The
+  button announces the app name while its artwork remains decorative.
+
+- **Desk charts keep their last valid reading** when an app sends a
+  number too large to display. Vela now reports which chart field needs
+  correction instead of returning a server error.
+
+- **Small desk labels are easier to read over dark wallpaper.** Light
+  themes now use slightly darker text for widget labels, units and captions.
+
+- **Desk widgets distinguish missing progress from zero.** Until a reading
+  arrives, the widget shows its text without reporting 0%. A measured zero
+  still appears as an empty progress bar.
+
+- **A window opened from inside an app stays in front.** Clicking Open
+  window in ServerKit now brings the selected server into view even when
+  that same click gave the server list focus.
+
+- **Surface windows flag out-of-date information.** If a document expires
+  or a refresh fails, the window labels the last update until fresh data
+  arrives. Minimizing pauses polling and keeps your view mode and nested
+  windows in place. Polling resumes on the next scheduled refresh after
+  you restore the window.
+
+- **Surface windows stay tied to the app installation that opened them.**
+  After reinstalling an app, open its surface again. Old windows can no
+  longer read from the replacement installation.
+
+### Added
+
+- [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by
+  name, each with its own apps, settings and files. Opening Desktop goes
+  straight to Devices. **Restart** closes and reopens just the selected
+  device. If startup fails, **Try again** reopens the saved
+  device. If one device’s name cannot be read, the others stay available.
+  Desktop warns you when a saved device’s settings are missing or damaged
+  so you can check the drive or restore a backup before reopening it.
+  **Storage** shows the device and dashboard sizes and free drive space
+  without waking the device.
+  To start directly on a configured server, use `--server`. Choose
+  `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
+  users can keep their current setup and update it separately.
+
+- The [Windows portable preview](docs/PORTABLE.md) shows free and total
+  drive space when you return to Devices. The guide explains how to move
+  your library, back up its unencrypted data and stop the devices before
+  removing the drive.
+
+- Installed SDK and managed apps can show a packaged PNG on the dashboard.
+  Vela checks the file, refreshes it when its contents change and keeps a
+  fallback for missing or invalid artwork. Existing built-in marks stay in place.
+
+- SDK apps can check which services their current window supports and which
+  capabilities were granted. They can also preview a user-selected UTF-8
+  text file up to 100,000 bytes locally before asking to save it.
+
+- Server windows and dock items now use distinct local icons. GitHub and
+  ServerKit have their own marks in the library and desktop. Companion tiles
+  fall back to their usual mark if an image fails to load.
+
+### Changed
+
+- **Windows Desktop builds** now check for WebView2 on GitHub-hosted
+  runners and install it there when missing. Local developers can check
+  their runtime with `desktop/scripts/check-webview2.ps1`. The two-device
+  check runs without a WebView2 debugging port by default. The installer
+  build checks that reinstalling repairs changed files and uninstalling
+  keeps unrelated files in a temporary test folder.
+
+- **Dashboard contributors** can verify the pinned Cacao UI files from the
+  reviewed Cacao checkout. The design guide covers shared controls, form
+  submission and notification behavior.
+
+- **Server and Desktop builds** stop if the browser worker files differ
+  from their build record. In the checkout being packaged, run
+  `python scripts/setup-browser-worker.py --skip-browser` and rebuild.
+
+- **Notifications** stay visible while you hover over them or focus them with
+  the keyboard. Use Enter or Space to dismiss one and move to the next.
+
+- The dashboard now includes pinned Cacao display components. Contributors
+  can build with the existing web install command. No additional checkout
+  or UI server is needed.
+
 ## 0.3.0 - 2026-11-24
 
 ### Added

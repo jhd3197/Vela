@@ -109,6 +109,7 @@ function scales() {
     ['type', 'The type scale. Headings sit at weight 500 and never past it.'],
     ['motion', 'Motion, zeroed under `prefers-reduced-motion` in `_base.scss`.'],
     ['layout', 'Fixed dimensions. Not rhythm, and not a theme’s business.'],
+    ['wallpaper', 'Dark desktop surface wallpaper tints.'],
   ]) {
     lines.push(`\n  /* ${note} */`);
     for (const [token, value] of Object.entries(SCALES[name])) lines.push(`  ${token}: ${value};`);

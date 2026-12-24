@@ -161,13 +161,15 @@ class SummaryTests(unittest.TestCase):
         # measurement nobody took.
         with self.assertRaises(WidgetError):
             validate_summary({"series": [True, False]})
-        for bad in (float("inf"), float("-inf"), float("nan")):
+        for bad in (float("inf"), float("-inf"), float("nan"), 10**320, -(10**320)):
             with self.assertRaises(WidgetError) as refused:
                 validate_summary({"series": [1, bad]})
+            self.assertEqual(refused.exception.status, 422)
             self.assertIn("finite", str(refused.exception))
 
     def test_a_domain_is_a_min_below_a_max(self):
-        for bad in ([5], [5, 5, 5], [5, 5], [9, 2], ["a", "b"], [1, float("nan")], 5):
+        for bad in ([5], [5, 5, 5], [5, 5], [9, 2], ["a", "b"], [1, float("nan")],
+                    [-(10**320), 1], [0, 10**320], 5):
             with self.assertRaises(WidgetError, msg=bad) as refused:
                 validate_summary({"domain": bad})
             self.assertEqual(refused.exception.status, 422)
@@ -336,6 +338,19 @@ class WidgetApiTests(unittest.TestCase):
         self.client.put("/api/app/widgets/sync", headers=app, json={"summary": {"value": "0"}})
         again = self.client.get("/api/apps/chat-fixture/widgets", headers=self.hub).json()
         self.assertEqual(again["widgets"][0]["summary"], {"value": "0"})
+
+    def test_unrepresentable_chart_values_leave_the_last_summary_intact(self):
+        app = self.session()
+        path = "/api/app/widgets/sync"
+        previous = {"series": [0, 2], "domain": [0, 3]}
+        self.assertEqual(self.client.put(path, headers=app, json={"summary": previous}).status_code, 200)
+        for field in ("series", "domain"):
+            invalid = {**previous, field: [0, 10**320]}
+            refused = self.client.put(path, headers=app, json={"summary": invalid})
+            self.assertEqual(refused.status_code, 422, refused.text)
+            self.assertIn(field, refused.json()["detail"])
+        listed = self.client.get("/api/apps/chat-fixture/widgets", headers=self.hub).json()
+        self.assertEqual(listed["widgets"][0]["summary"], previous)
 
     def test_the_capability_and_the_declaration_are_both_required(self):
         other = self.session("other-app")

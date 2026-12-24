@@ -41,6 +41,20 @@
   overflow: hidden;
 }
 
+// A document has interactive dock buttons along its bottom edge. Give the
+// warning its own row so those buttons stay visible and clickable.
+.surface-window-body:has(> .remote-stale) {
+  display: flex;
+  flex-direction: column;
+
+  > .remote-stale {
+    position: static;
+    flex-shrink: 0;
+    align-self: flex-start;
+    margin: var(--space-2);
+  }
+}
+
 .surface-screen {
   position: relative;
   display: flex;
@@ -132,6 +146,12 @@
   grid-template-columns: repeat(var(--surface-cols, 2), minmax(0, 1fr));
   gap: var(--space-4);
   min-width: 0;
+
+  @for $columns from 1 through 6 {
+    &[data-columns='#{$columns}'] {
+      --surface-cols: #{$columns};
+    }
+  }
 }
 
 @media (max-width: 520px) {
@@ -337,25 +357,13 @@
 /* On a dark ground the washes run stronger, still read from the theme. */
 [data-theme='dark'] {
   .vela-synth--dawn .vela-synth-wallpaper {
-    background: linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--amber) 24%, transparent),
-      var(--bg) 75%
-    );
+    background: linear-gradient(160deg, var(--surface-dawn-dark), var(--bg) 75%);
   }
   .vela-synth--ocean .vela-synth-wallpaper {
-    background: linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--cyan) 20%, transparent),
-      var(--bg) 75%
-    );
+    background: linear-gradient(160deg, var(--surface-ocean-dark), var(--bg) 75%);
   }
   .vela-synth--forest .vela-synth-wallpaper {
-    background: linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--green) 18%, transparent),
-      var(--bg) 75%
-    );
+    background: linear-gradient(160deg, var(--surface-forest-dark), var(--bg) 75%);
   }
 }
 

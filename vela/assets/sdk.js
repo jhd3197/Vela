@@ -5,7 +5,19 @@
   // host that does not know a feature simply never uses it, and a host that
   // knows one an older SDK lacks must not use it either — which is why this is
   // negotiated rather than assumed from the protocol number.
-  const features = ['approvals'];
+  const features = ['approvals', 'system.info'];
+  let system = { version: 0, services: {} };
+
+  // A browser File selected by the user. No path, handle or host call.
+  async function readText(file) {
+    if (!file) return null;
+    if (file.size > 100000) throw new Error('Choose a text file of at most 100000 bytes.');
+    const bytes = await file.arrayBuffer();
+    if (bytes.byteLength > 100000) throw new Error('File exceeds 100000 bytes.');
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    if (text.includes('\0')) throw new Error('Choose a UTF-8 text file.');
+    return text;
+  }
   const hostOrigin = new URL(document.currentScript?.src || location.href).origin;
   const pending = new Map();
   const subscribers = new Set();
@@ -64,6 +76,8 @@
       session = message.session;
       context = message.context;
       clearInterval(retry); clearTimeout(deadline);
+      if (message.system?.version === 1 && message.system.services)
+        system = message.system;
       readyResolve(context);
       return;
     }
@@ -107,6 +121,11 @@
     ready,
     get context() { return context; },
     onContext(callback) { subscribers.add(callback); return () => subscribers.delete(callback); },
+    system: Object.freeze({ info: async () => {
+      await ready;
+      return structuredClone(system);
+    } }),
+    files: Object.freeze({ readText }),
     storage: Object.freeze({
       read: () => invoke('storage.read'), write: (value, revision) => invoke('storage.write', { value, revision }),
       snapshots: () => invoke('storage.snapshots'), backup: () => invoke('storage.backup'),

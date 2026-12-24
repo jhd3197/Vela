@@ -1,4 +1,6 @@
 // tokens: spacing
+@use '../../../vendor/cacao-ui/layout' as layout;
+
 /* ---------- Settings kit ----------
 
    The only stylesheet for the inside of a settings section, rendered by
@@ -11,33 +13,24 @@
    fails the check if it does. To change how settings look, change this file. */
 
 .set-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  @include layout.stack(var(--space-8));
   min-width: 0;
 }
 
 /* ---- Groups ---- */
 
 .set-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  @include layout.stack(var(--space-4));
   min-width: 0;
 }
 
 .set-group-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-5);
+  @include layout.heading(var(--space-5));
   padding: 0 var(--space-1);
 }
 
 .set-group-heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  @include layout.stack(var(--space-1));
   min-width: 0;
   /* Headings stop at 500 (docs/DESIGN.md); the group title outranks a row
      title by size, not weight. */
@@ -74,8 +67,7 @@
    window, a narrow window and a phone screen without a viewport rule. */
 .set-card {
   container: set-card / inline-size;
-  display: flex;
-  flex-direction: column;
+  @include layout.stack();
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -83,9 +75,7 @@
 }
 
 .set-group-foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  @include layout.stack(var(--space-3));
   padding: 0 var(--space-1);
 }
 
@@ -96,10 +86,7 @@
 }
 
 .set-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  @include layout.actions(var(--space-3));
 }
 
 .set-note {
@@ -172,9 +159,7 @@
 
 .set-row-text {
   grid-area: text;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  @include layout.stack(2px);
   min-width: 0;
 }
 
@@ -195,19 +180,13 @@
 
 .set-row-control {
   grid-area: control;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
+  @include layout.actions(var(--space-3), $justify: flex-end);
   min-width: 0;
 }
 
 .set-row-body {
   grid-area: body;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  @include layout.stack(var(--space-4));
   min-width: 0;
   margin-top: var(--space-4);
 }

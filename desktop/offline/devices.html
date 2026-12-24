@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vela · Devices</title>
+  <link rel="stylesheet" href="devices.css">
+  <script defer src="devices.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1">
+        <stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--haze)"/>
+      </linearGradient>
+      <symbol id="land" viewBox="0 0 240 144">
+        <rect width="240" height="144" fill="url(#sky)"/>
+        <circle cx="160" cy="76" r="28" fill="#fff3db"/>
+        <path d="M0 50 30 60 41 58 79 84 113 76 145 92 208 64 240 66V144H0" fill="var(--far)"/>
+        <path d="M0 77 57 101 90 93 140 105 188 88 203 89 240 67V144H0" fill="var(--mid)"/>
+        <path d="M0 90 40 97 110 118 177 110 240 86V144H0" fill="var(--near)"/>
+        <path d="M0 106 62 118 110 133 202 114 240 111V144H0" fill="#15213a"/>
+        <path d="M36 36h1m27-16h1m8 18h1m135 3h1m-18-26h1m-65 12h1" stroke="#fff" stroke-linecap="round" stroke-width="2"/>
+      </symbol>
+      <symbol id="screen" viewBox="0 0 260 194">
+        <path d="M109 150h42l4 35H105z" fill="#66748d"/>
+        <rect x="80" y="184" width="100" height="6" rx="3" fill="#95a5c4"/>
+        <rect x="2" y="2" width="256" height="161" rx="14" fill="#101521" stroke="#8798b6" stroke-width="3"/>
+        <use href="#land" x="10" y="10" width="240" height="144"/>
+      </symbol>
+    </defs>
+  </svg>
+  <header><div>
+    <div class="brand"><img src="vela-mark.svg" alt="" width="36" height="36">Vela</div>
+    <button id="finish" class="quiet" hidden>
+      <svg viewBox="0 0 24 24"><path d="M3 14 12 4l9 10H3ZM3 19h18"/></svg>
+      Stop all &amp; close
+    </button>
+    <button id="personal" class="quiet" hidden>
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v6H4zM4 14h16v6H4zM7 7h1m-1 10h1"/></svg>
+      Open existing server
+    </button>
+  </div></header>
+  <main>
+    <div class="heading">
+      <h1>Devices</h1>
+      <button id="add" class="primary" hidden><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>New device</button>
+    </div>
+    <aside id="portable" hidden>
+      <strong>Unencrypted workspace</strong>
+      Anyone with this drive can read your devices. Save your work, stop all devices and eject the drive in Windows.
+    </aside>
+    <p id="message" role="alert" hidden></p>
+    <section id="empty" hidden>
+      <svg class="scene" viewBox="0 0 420 225" aria-hidden="true">
+        <ellipse cx="213" cy="202" rx="191" ry="10" fill="#080e17" opacity=".65"/>
+        <use href="#screen" width="260" height="194" x="48" y="12"/>
+        <g class="aqua">
+          <rect x="213" y="87" width="178" height="115" rx="9" fill="#111a27" stroke="#8a9dbb" stroke-width="2"/>
+          <use href="#land" x="219" y="94" width="166" height="100"/>
+          <path d="M198 197h207q-2 10-13 10H211q-11 0-13-10" fill="#a8b7d2"/>
+          <path d="M281 197h41l-3 4h-35z" fill="#536680"/>
+        </g>
+      </svg>
+      <h2>Create your first device</h2>
+      <p>Each device has its own Vela apps, files and settings on this computer.</p>
+      <div id="first"></div>
+    </section>
+    <div id="list"></div>
+    <p id="note" hidden>Local devices share this computer’s operating system. Sleep stops a device and keeps its data.</p>
+    <div id="status" role="status">Loading devices…</div>
+    <button id="retry" hidden>Try again</button>
+  </main>
+  <dialog aria-labelledby="title">
+    <h2 id="title">New device</h2>
+    <div id="modal"></div>
+  </dialog>
+  <dialog id="restart" aria-labelledby="restart-title" aria-describedby="restart-note">
+    <h2 id="restart-title">Restart <bdi id="restart-name"></bdi>?</h2>
+    <p id="restart-note">Save your work first. This device will close and reopen. Other devices will keep running.</p>
+    <div class="actions">
+      <button id="keep-running" class="quiet" autofocus>Keep running</button>
+      <button id="confirm-restart" class="primary">Restart device</button>
+    </div>
+  </dialog>
+  <dialog id="storage" aria-labelledby="storage-title">
+    <h2 id="storage-title">Storage for <bdi id="storage-name"></bdi></h2>
+    <div id="storage-info" role="status">
+      <dl>
+        <dt>Device folder</dt><dd id="device-size"></dd>
+        <dt>Dashboard profile</dt><dd id="profile-size"></dd>
+        <dt id="drive-label">This computer</dt><dd id="drive-space"></dd>
+      </dl>
+      <p id="storage-note"></p>
+    </div>
+    <details>
+      <summary>How to back up this library</summary>
+      <p id="backup-tip"></p>
+    </details>
+    <div class="actions">
+      <button id="measure" class="quiet">Refresh</button>
+      <button id="storage-done" class="primary" autofocus>Done</button>
+    </div>
+  </dialog>
+  <template id="editor">
+    <form>
+      <label for="name">Device name</label>
+      <input id="name" placeholder="e.g. Studio" required maxlength="48" autocomplete="off" spellcheck="false">
+      <div id="problem" role="alert"></div>
+      <div class="actions">
+        <button id="cancel" type="button">Cancel</button>
+        <button class="primary" type="submit">Create and open</button>
+      </div>
+    </form>
+  </template>
+  <template id="card">
+    <article>
+      <svg class="screen" aria-hidden="true" viewBox="0 0 260 194"><use href="#screen"/></svg>
+      <div class="details">
+        <h2></h2>
+        <div class="device-info"><span></span><button class="storage quiet">Storage</button></div>
+      </div>
+      <div class="controls">
+        <button class="restart quiet">Restart</button>
+        <button class="sleep">Sleep</button>
+        <button class="open">Open</button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

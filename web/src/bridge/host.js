@@ -202,7 +202,25 @@ export function createBridge({
         method: 'POST',
         body: JSON.stringify({ features: appFeatures }),
       }).catch(() => {});
-      send({ type: 'vela:init', context: currentContext });
+      const init = { type: 'vela:init', context: currentContext };
+      if (appFeatures.includes('system.info')) {
+        const service = (capability, available = true) => ({
+          version: 1,
+          granted: (session.capabilities || []).includes(capability),
+          available: Boolean(available),
+        });
+        init.system = {
+          version: 1,
+          services: {
+            'storage.read': service('storage'),
+            'storage.write': service('storage'),
+            'widgets.publish': service('widgets'),
+            'topbar.publish': service('topbar', Boolean(onTopBarItems)),
+            'surfaces.open': service('surfaces', Boolean(appId && onOpenSurface)),
+          },
+        };
+      }
+      send(init);
       onReady();
       return;
     }

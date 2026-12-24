@@ -1,5 +1,8 @@
+import { KeyValue as CacaoKeyValue } from '@cacao/ui';
+
 /**
- * Label left, value right. Up to eight rows.
+ * Label left, value right. The desk caps each widget at eight rows.
+ * Surface documents need every pair, even on a small screen.
  *
  * The plainest thing on the board and the one that carries the most. A row may
  * carry a tone, which tints its value only -- a wrong number should read as
@@ -7,20 +10,16 @@
  */
 const MAX_ROWS = 8;
 
-export default function KeyValue({ rows = [], className = '', ...rest }) {
-  const shown = rows.slice(0, MAX_ROWS);
+export default function KeyValue({ rows = [], uncapped = false, className = '', ...rest }) {
+  const shown = uncapped ? rows : rows.slice(0, MAX_ROWS);
   if (shown.length === 0) return null;
   const classes = ['vela-kv', className].filter(Boolean).join(' ');
   return (
-    <dl className={classes} {...rest}>
-      {shown.map((row, index) => (
-        <div className="vela-kv-row" key={`${row.label}-${index}`}>
-          <dt className="vela-kv-label">{row.label}</dt>
-          <dd className="vela-kv-value" data-tone={row.tone}>
-            {row.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <CacaoKeyValue
+      className={classes}
+      {...rest}
+      rows={shown}
+      slots={{ row: 'vela-kv-row', label: 'vela-kv-label', value: 'vela-kv-value' }}
+    />
   );
 }

@@ -38,8 +38,8 @@ export default function useAppFrame({
   onReady,
   onError,
   // What this app has published to the top bar, and the empty list the bridge
-  // sends when it closes. A window view passes this; the full-screen page does
-  // not, because it has no window for an item to raise.
+  // sends when it closes. Dashboard windows and app pages provide this.
+  // The agent host has no top bar.
   onTopBarItems,
   // Open a surface window for `{ appId, source, title }`. Provided by the
   // dashboard's window, where the active desktop and an owner session are;
@@ -105,7 +105,9 @@ export default function useAppFrame({
         setError(message);
         handlers.current.onError?.(message);
       },
-      onTopBarItems: (items) => handlers.current.onTopBarItems?.(items),
+      onTopBarItems: handlers.current.onTopBarItems
+        ? (items) => handlers.current.onTopBarItems?.(items)
+        : undefined,
       onOpenSurface: handlers.current.onOpenSurface
         ? (request) => handlers.current.onOpenSurface?.(request)
         : undefined,

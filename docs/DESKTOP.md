@@ -1,0 +1,59 @@
+# Vela Desktop for Windows
+
+Use **Vela Desktop** to keep separate sets of apps and files on the same
+Windows PC. Each set is called a device. You can have several open at once.
+
+## Get started
+
+1. On the [Vela downloads page](https://github.com/jhd3197/Vela/releases/latest),
+   choose **Vela-Desktop-Setup.exe** under Assets. Older releases including
+   0.3.0 only offer the server. If the Desktop installer is missing, that
+   release predates Desktop.
+2. Run the installer and select **Open Vela Desktop**. Windows needs the
+   Microsoft Edge WebView2 Runtime. The installer is unsigned. Check that
+   it came from the Vela release page before running it.
+3. Give your device a name such as **Home** and select **Create and open**.
+   Vela starts it in a window. Open **Marketplace** to add your first app.
+4. Return to **Devices** and select **New device** to create another.
+   Open **Files** in each device to see its own documents.
+
+## Daily use
+
+- **Open** brings an active device to the front. Closing a dashboard window
+  leaves that device running while Desktop stays open.
+- Save your work and select **Sleep** to stop a device. **Wake and open**
+  starts it again with its apps and files. Closing all Desktop windows stops
+  the device servers.
+- To restart just one device, save your work, select **Restart** beside
+  its name and choose **Restart device**. Other devices stay open. Choose
+  **Keep running** to cancel. If you see **Stopping…**, let the device
+  finish saving and select **Check again**. If reopening fails, **Try again**
+  opens the same saved device.
+- Choose **Storage** beside a device’s status to see its folder size,
+  dashboard profile size and free space on the drive. **Refresh** checks
+  again without waking a sleeping device. **At least** means some files
+  could not be counted. Vela skips linked folders and inaccessible files.
+  Expand **How to back up this library** for instructions.
+- To update, close all devices and run the newest Desktop installer.
+  Uninstalling Desktop leaves device data in your Windows account. To back
+  it up, close Desktop and copy the whole folder
+  `%LOCALAPPDATA%\app.vela.desktop` to a trusted location.
+- If you already run Vela Server, **Open existing server** connects to the
+  local tray server. Start it from the tray if the window says it is waiting.
+  Your existing server and its files stay separate from named devices.
+- If a device says **Can’t read device name**, the other devices remain
+  available. Check that the device folder is accessible, then select
+  **Check again**. The eight characters beside **Device** identify the
+  start of its folder name under `devices`. If you need to restore a
+  missing `name` file, close Desktop first and use that same device’s backup.
+- If Vela **can’t read the saved settings**, check that the drive is
+  available and choose **Try again**. Your other devices can stay open.
+  If you need to restore files, close Desktop first. Keep a separate copy
+  of the current library, then restore the affected device’s complete
+  `data` folder from its own backup. Reopen Desktop and choose **Wake and
+  open**. An older backup may be missing recent changes.
+
+Devices share Windows and your user permissions. They are for trusted apps
+and do not isolate untrusted programs. Anyone using your Windows account
+can open them. Local devices listen only on this computer. For a dashboard
+you can reach from your phone, use [Vela Server](SERVER.md).

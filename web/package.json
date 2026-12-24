@@ -17,6 +17,7 @@
     "shots": "node scripts/capture-screenshots.mjs"
   },
   "dependencies": {
+    "@cacao/ui": "file:vendor/cacao-ui",
     "@phosphor-icons/react": "^2.1.10",
     "@tramo/editor": "0.2.0",
     "@tramo/spec": "0.2.0",

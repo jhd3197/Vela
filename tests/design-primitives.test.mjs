@@ -28,6 +28,7 @@ writeFileSync(
   entry,
   [
     `export * from ${JSON.stringify(local("src/components/ds/index.js"))};`,
+    `export { default as StatusBadge } from ${JSON.stringify(local("src/components/StatusBadge.jsx"))};`,
     `export { createElement } from 'react';`,
     `export { renderToStaticMarkup } from 'react-dom/server';`,
   ].join("\n"),
@@ -67,6 +68,23 @@ const Stat = wrap(bundled.Stat);
 const Tag = wrap(bundled.Tag);
 
 const render = (element) => renderToStaticMarkup(element);
+
+test("app badges keep status precedence and only running apps have a decorative dot", () => {
+  const badge = (app) => render(createElement(bundled.StatusBadge, { app }));
+  const live = { installed: true, running: true, supported: true };
+  for (const [app, kind, text] of [
+    [{ ...live, kind: "connected-web", supported: false }, "installed", "Web app"],
+    [{ ...live, supported: false }, "unsupported", "Unsupported"],
+    [{ ...live, running: false }, "installed", "Installed"],
+    [{ supported: true }, "available", "Available"],
+  ]) {
+    assert.equal(badge(app), `<span class="badge badge-${kind}">${text}</span>`);
+  }
+  assert.equal(
+    badge(live),
+    '<span class="badge badge-running"><span class="pulse-dot" aria-hidden="true"></span>Running</span>',
+  );
+});
 
 test("a card draws the prototype recipe, and only the parts it was given", () => {
   const full = render(
@@ -237,6 +255,10 @@ test("a pill and a tag carry a tone as data, not as a colour", () => {
     /vela-pill-dot/,
   );
   assert.match(render(Tag({ children: "wellness" })), /class="vela-tag"/);
+  assert.equal(
+    render(Tag({ tone: "amber", className: "capacity", title: "Disk", children: 0 })),
+    '<span class="vela-tag capacity" data-tone="amber" title="Disk">0</span>',
+  );
   // Neither of them ever writes a colour into the markup.
   assert.doesNotMatch(
     render(Pill({ tone: "red", children: "x" })),

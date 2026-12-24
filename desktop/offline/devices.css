@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.48 "Segoe UI Variable", "Segoe UI", sans-serif;
+  color: #f6f8fb;
+  background: #131923;
+  --line: #303b4d;
+  --muted: #aab8cf;
+  --sky: #5447cb; --haze: #ffb8aa; --far: #8864bd; --mid: #5a4ba7; --near: #343871;
+}
+.aqua { --sky: #09577d; --haze: #8ff9e7; --far: #439eb7; --mid: #24688f; --near: #214572 }
+.amber { --sky: #ae455d; --haze: #ffe388; --far: #cb6846; --mid: #8e455b; --near: #4a334e }
+* { box-sizing: border-box }
+[hidden], .symbols { display: none !important }
+body, h1, h2, p { margin: 0 }
+header { background: #181f2b; border-bottom: 1px solid var(--line) }
+header > div, main { width: min(840px, 90%); margin: auto }
+header > div, .heading, .brand, button, .actions, .controls, article { display: flex; align-items: center; gap: 10px }
+header > div, .heading { justify-content: space-between }
+header > div { min-height: 68px }
+.brand { font-size: 21px; letter-spacing: -.65px; font-weight: 650; gap: 5px }
+main { padding: 32px 0 }
+.heading { margin-bottom: 22px }
+h1 { font: 650 29px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.8px }
+h2 { font-size: 18px; font-weight: 600; letter-spacing: -.25px; overflow-wrap: anywhere }
+button, input { font: inherit; border-radius: 9px; min-height: 40px; color: inherit; border: 1px solid #39465b }
+button { justify-content: center; background: #253042; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer }
+button svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+button:hover { background: #334055 }
+button:disabled { opacity: .62; cursor: wait }
+.quiet, .sleep { border-color: transparent; background: none; color: #c0cde0 }
+.quiet { padding: 0 8px }
+.primary { background: #7041e5; border-color: #8b61f6; color: white }
+.primary:hover { background: #7b4df4 }
+:focus-visible { outline: 3px solid #c9b0ff; outline-offset: 3px }
+#empty { text-align: center; margin: 0 auto; max-width: 400px }
+.scene { display: block; width: min(78%, 46vh); margin: 0 auto 16px }
+#empty h2, dialog h2 { font-size: 23px; letter-spacing: -.55px }
+p, #status { color: var(--muted) }
+#empty p { margin: 8px auto 24px; max-width: 335px }
+form { text-align: left }
+label { display: block; margin: 0 0 7px; font-size: 14px; font-weight: 600 }
+input { background: #0f151f; width: 100%; padding: 10px 13px }
+input::placeholder { color: #92a0b8 }
+.actions { margin-top: 18px; justify-content: flex-end }
+#first button { width: 100%; min-height: 44px }
+dialog { background: #1b2432; color: inherit; border: 1px solid #38465a; border-radius: 18px; width: min(416px,92%); padding: 24px }
+dialog::backdrop { background: #070b14b8 }
+dialog h2 { margin-bottom: 18px }
+#message, #problem:not(:empty) { color: #ffb8b6; margin: 12px 0; overflow-wrap: anywhere }
+#list { display: grid; gap: 12px }
+article { background: #1b2330; border: 1px solid var(--line); padding: 21px 22px; gap: 20px; border-radius: 14px }
+.screen { width: 82px; flex: none }
+.details { flex: 1; min-width: 0 }
+.device-info, .details span { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--muted) }
+.device-info { flex-wrap: wrap; column-gap: 10px }
+.details span:before { content: ""; border-radius: 50%; background: #8390a5; height: 7px; width: 7px; flex: none }
+.device-info .storage { min-height: 28px; padding: 0 5px; color: #c9b0ff; border-radius: 5px }
+#storage dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; font-size: 14px }
+#storage dt { color: var(--muted) }
+#storage dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
+#storage p { font-size: 14px; overflow-wrap: anywhere }
+#storage details { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px }
+#storage summary { cursor: pointer; color: #c9b0ff; font-size: 14px; font-weight: 600 }
+#backup-tip { margin-top: 8px; user-select: text }
+.running span:before { background: #2fd3f6 }
+#note, #status { margin-top: 18px; font-size: 14px }
+#status { color: #c9b0ff }
+@media (max-width: 560px) {
+  header > div { min-height: 58px }
+  main { padding-top: 22px }
+  article { padding: 16px; flex-wrap: wrap; gap: 12px }
+  .controls { width: 100% }
+  .controls button { flex: 1 }
+  .screen { width: 66px }
+  .quiet { padding: 0 3px }
+}
+@media (forced-colors: active) {
+  article, button, input { border: 1px solid ButtonText }
+}
+#portable { color: #d1cada; font-size: 14px; margin: 0 0 24px; border-left: 3px solid #e5b673; padding: 2px 14px }
+#portable strong { display: block; color: #ffdba5; font-weight: 600; margin-bottom: 2px; text-wrap: balance }
+@media (max-width: 500px) {
+  .brand { font-size: 17px }
+  #finish { font-size: 13px }
+}

@@ -1,0 +1,249 @@
+{
+  "surface": 1,
+  "id": "web-01",
+  "title": "web-01",
+  "icon": "server",
+  "lang": "en",
+  "generatedAt": "2026-09-29T12:00:00Z",
+  "expiresAt": "2026-09-29T12:01:00Z",
+  "refresh": {
+    "every": 4
+  },
+  "subtitle": "Ubuntu 24.04 · x86_64",
+  "root": {
+    "type": "desktop",
+    "title": "web-01",
+    "wallpaper": "dusk",
+    "windows": [
+      {
+        "type": "window",
+        "id": "system",
+        "title": "System",
+        "icon": "monitor",
+        "children": [
+          {
+            "type": "keyvalue",
+            "rows": [
+              {
+                "label": "OS",
+                "value": "Ubuntu 24.04"
+              },
+              {
+                "label": "Kernel",
+                "value": "6.8.0"
+              },
+              {
+                "label": "CPU",
+                "value": "AMD EPYC"
+              },
+              {
+                "label": "Cores",
+                "value": 8,
+                "format": "number"
+              },
+              {
+                "label": "Memory",
+                "value": 17179869184,
+                "format": "bytes"
+              },
+              {
+                "label": "Uptime",
+                "value": 86400,
+                "format": "duration"
+              }
+            ]
+          },
+          {
+            "type": "grid",
+            "columns": 2,
+            "children": [
+              {
+                "type": "stat",
+                "label": "CPU",
+                "value": 23.4,
+                "format": "percent",
+                "tone": "neutral"
+              },
+              {
+                "type": "stat",
+                "label": "Memory",
+                "value": 81.2,
+                "format": "percent",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "type": "chart",
+            "kind": "line",
+            "label": "CPU, recent",
+            "series": [10.0, 20.0, 30.0],
+            "domain": [0, 100]
+          }
+        ]
+      },
+      {
+        "type": "window",
+        "id": "services",
+        "title": "Services (1 running, 1 failed)",
+        "icon": "boxes",
+        "size": "tall",
+        "tone": "bad",
+        "children": [
+          {
+            "type": "list",
+            "rows": [
+              {
+                "label": "backup.service",
+                "detail": "Backups",
+                "badge": "failed",
+                "tone": "bad"
+              },
+              {
+                "label": "nginx.service",
+                "detail": "nginx",
+                "badge": "running",
+                "tone": "good"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "window",
+        "id": "containers",
+        "title": "Containers (1/2)",
+        "icon": "container",
+        "size": "wide",
+        "tone": "warn",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Container"
+              },
+              {
+                "key": "image",
+                "label": "Image"
+              },
+              {
+                "key": "status",
+                "label": "Status"
+              }
+            ],
+            "rows": [
+              {
+                "name": "app",
+                "image": "app:1",
+                "status": "Up 2 hours"
+              },
+              {
+                "name": "worker",
+                "image": "app:1",
+                "status": "Exited (1)"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "window",
+        "id": "processes",
+        "title": "Top processes",
+        "icon": "activity",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "key": "name",
+                "label": "Process"
+              },
+              {
+                "key": "cpu",
+                "label": "CPU",
+                "align": "end",
+                "format": "percent"
+              },
+              {
+                "key": "mem",
+                "label": "Memory",
+                "align": "end",
+                "format": "percent"
+              }
+            ],
+            "rows": [
+              {
+                "name": "postgres",
+                "cpu": 12.5,
+                "mem": 8.1
+              },
+              {
+                "name": "nginx",
+                "cpu": 3.0,
+                "mem": 1.0
+              },
+              {
+                "name": "systemd",
+                "cpu": 0.1,
+                "mem": 0.2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "window",
+        "id": "storage",
+        "title": "Storage",
+        "icon": "hard-drive",
+        "size": "s",
+        "children": [
+          {
+            "type": "progress",
+            "label": "Disk",
+            "value": 93.0,
+            "tone": "bad",
+            "caption": "93.0 GB of 100.0 GB used"
+          }
+        ]
+      }
+    ],
+    "dock": [
+      {
+        "id": "system",
+        "label": "System",
+        "icon": "monitor",
+        "window": "system"
+      },
+      {
+        "id": "services",
+        "label": "Services",
+        "icon": "boxes",
+        "window": "services",
+        "tone": "bad"
+      },
+      {
+        "id": "containers",
+        "label": "Containers",
+        "icon": "container",
+        "window": "containers",
+        "tone": "warn"
+      },
+      {
+        "id": "processes",
+        "label": "Top processes",
+        "icon": "activity",
+        "window": "processes"
+      },
+      {
+        "id": "storage",
+        "label": "Storage",
+        "icon": "hard-drive",
+        "window": "storage"
+      }
+    ]
+  }
+}

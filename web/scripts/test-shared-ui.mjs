@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { checkFoundations } from './assert-foundations.mjs';
+import { checkReadings } from './assert-readings.mjs';
 import { TONES } from './fixtures/tones.js';
 import { CONTRAST_PAIRS, derive } from '../src/design/tokens.js';
 import { contrast, flatten } from '../src/design/color.js';
@@ -164,6 +165,7 @@ async function checkPrimitives(page) {
           // Marks: a shape the eye finds by position as much as by colour.
           marks: {
             icon: icon.color,
+            tagOutline: read('.vela-tag[data-tone]', 'border-top-color'),
             meterFill: read('.vela-meter-fill', 'background-color'),
             ringFill: read('.vela-ring-fill', 'stroke'),
             pillDot: read('.vela-pill-dot', 'background-color'),
@@ -174,6 +176,7 @@ async function checkPrimitives(page) {
           inks: {
             tintedValue: read('.vela-kv-row:last-child .vela-kv-value', 'color'),
             pillLabel: read('.vela-pill', 'color'),
+            tagLabel: read('.vela-tag[data-tone]', 'color'),
           },
         };
       });
@@ -226,6 +229,8 @@ const web = fileURLToPath(new URL('..', import.meta.url));
 const server = await createServer({
   configFile: false,
   root: web,
+  cacheDir: 'node_modules/.vite-shared-ui',
+  optimizeDeps: { entries: ['scripts/fixtures/shared-ui.html'] },
   plugins: [react()],
   css: { preprocessorOptions: { scss: { api: 'modern' } } },
   server: { host: '127.0.0.1', port: 0 },
@@ -241,17 +246,26 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${port}/scripts/fixtures/shared-ui.html`);
+  await page.goto(`http://127.0.0.1:${port}/scripts/fixtures/shared-ui.html`, { timeout: 120000 });
   await page.waitForFunction(() => window.fixture?.reads.length === 1);
 
-  await page.getByRole('button', { name: 'Ordinary button', exact: true }).click();
+  const ordinary = page.getByRole('button', { name: 'Ordinary button', exact: true });
+  assert.equal(
+    await ordinary.getAttribute('class'),
+    'btn btn-ghost btn-small btn-block fixture-button',
+  );
+  await ordinary.press('Space');
   assert.equal(await page.evaluate(() => fixture.submissions), 0);
-  await page.getByRole('button', { name: 'Submit form', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit form', exact: true }).press('Enter');
+  assert.ok(await ordinary.evaluate((button) => document.activeElement === button));
   assert.equal(await page.evaluate(() => fixture.submissions), 1);
   const field = page.getByLabel('Server', { exact: true });
   assert.equal(await field.getAttribute('aria-invalid'), 'true');
   const help = await field.getAttribute('aria-describedby');
-  assert.equal(help.split(' ').length, 3);
+  const serverId = await field.getAttribute('id');
+  assert.equal(help, `existing-hint ${serverId}-hint ${serverId}-error`);
+  await page.getByText('Server', { exact: true }).click();
+  assert.ok(await field.evaluate((input) => document.activeElement === input));
   for (const id of help.split(' '))
     assert.equal(await page.evaluate((id) => Boolean(document.getElementById(id)), id), true);
   assert.notEqual(
@@ -304,6 +318,8 @@ try {
   assert.equal(await runAction.isDisabled(), true);
   await page.evaluate(() => fixture.actions[0].reject(new Error('Action failed')));
   await page.getByRole('alert').filter({ hasText: 'Action failed' }).waitFor();
+  assert.equal(await runAction.getAttribute('aria-busy'), null);
+  assert.equal(await runAction.isEnabled(), true);
   await page.getByRole('button', { name: 'Run action', exact: true }).click();
   await page.waitForFunction(() => fixture.actions.length === 2);
   assert.equal(await page.getByRole('alert').filter({ hasText: 'Action failed' }).count(), 0);
@@ -365,9 +381,14 @@ try {
     'the field keeps the detail; the form keeps what the request itself said',
   );
   assert.equal(await page.getByTestId('hook-form-state').textContent(), 'dirty idle');
+  const errorId = await hookForm.getByRole('alert').getAttribute('id');
+  assert.ok(errorId);
+  assert.equal(await topic.getAttribute('aria-describedby'), errorId);
 
   // A message with no field is about the form.
   await topic.fill('alerts-2');
+  assert.equal(await topic.getAttribute('aria-describedby'), null);
+  assert.equal(await hookForm.getByRole('alert').count(), 0);
   await page.getByRole('button', { name: 'Save topic', exact: true }).click();
   await page.waitForFunction(() => fixture.saves.length === 2);
   await page.evaluate(() => fixture.saves[1].reject(new Error('Cannot reach the Vela backend.')));
@@ -410,11 +431,117 @@ try {
   await page.getByTestId('confirm-answer').filter({ hasText: 'no' }).waitFor();
   assert.equal(await focused(ask), true);
 
+  // A menu opens a drawer over a draft. A nested confirmation must own
+  // Escape, keep the scroll lock, and let the user retry a failed action.
+  const draft = page.getByRole('textbox', { name: 'Editor draft' });
+  const trigger = page.getByRole('button', { name: 'Editor actions' });
+  const menu = page.getByRole('menu', { name: 'Editor actions' });
+  const drawer = page.getByRole('dialog', { name: 'Details', exact: true });
+  const review = drawer.getByRole('button', { name: 'Review changes' });
+  const confirm = page.getByRole('dialog', { name: 'Apply changes?' });
+  const cancel = confirm.getByRole('button', { name: 'Cancel' });
+  const apply = confirm.getByRole('button', { name: 'Apply', exact: true });
+  const overflow = () => page.evaluate(() => document.documentElement.style.overflow);
+  const original = await overflow();
+  // With no draft, the menu has no available action. Keyboard users
+  // still need to be able to leave it and return to the trigger.
+  for (const key of ['Escape', 'Tab']) {
+    await trigger.press('Enter');
+    await menu.waitFor();
+    assert.equal(await menu.locator('button:enabled').count(), 0);
+    if (key === 'Escape') {
+      // Simulate a right-button drag ending after the menu's 250ms
+      // opening guard. Disabled buttons can still receive pointerup.
+      await page.waitForTimeout(300);
+      await menu
+        .getByRole('menuitem', { name: 'Details' })
+        .dispatchEvent('pointerup', { button: 2 });
+      assert.ok(await menu.isVisible(), 'a disabled action was chosen on pointer release');
+    }
+    await page.keyboard.press(key);
+    await menu.waitFor({ state: 'hidden', timeout: 3000 });
+    assert.ok(await focused(trigger));
+  }
+  await draft.fill('Still editing');
+  await trigger.press('Enter');
+  await menu.waitFor();
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await focused(menu.getByRole('menuitem', { name: 'Help' })));
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  assert.ok(await focused(trigger));
+  await trigger.press('Enter');
+  await menu.getByRole('menuitem', { name: 'Details' }).press('Enter');
+  await drawer.waitFor();
+  assert.ok(await focused(drawer.getByRole('button', { name: 'Close details' })));
+  await review.press('Enter');
+  await confirm.waitFor();
+  assert.ok(await focused(cancel));
+  await page.keyboard.press('Tab');
+  assert.ok(await focused(apply));
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await focused(cancel));
+  await page.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'hidden' });
+  assert.ok(await focused(review));
+  assert.equal(await overflow(), 'hidden');
+  await review.press('Enter');
+  await page.evaluate(() => {
+    fixture.confirm({ title: 'Another question' }).then((answer) => {
+      fixture.otherAnswer = answer;
+    });
+  });
+  await page.waitForFunction(() => fixture.otherAnswer === false);
+  await apply.focus();
+  await apply.evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await confirm.and(page.locator('[aria-busy="true"]')).waitFor();
+  assert.equal(await page.evaluate(() => fixture.attempts.length), 1);
+  await page.keyboard.press('Escape');
+  await confirm.evaluate((element) =>
+    element.dispatchEvent(new Event('cancel', { cancelable: true })),
+  );
+  assert.equal(await confirm.isVisible(), true);
+  await page.evaluate(() => fixture.attempts[0].reject(new Error('Try again')));
+  await confirm.getByRole('alert').filter({ hasText: 'Try again' }).waitFor();
+  assert.ok(await focused(cancel), 'recover keyboard focus after a failed confirmation');
+  await apply.press('Enter');
+  await page.waitForFunction(() => fixture.attempts.length === 2);
+  await page.evaluate(() => fixture.attempts[1].resolve());
+  await confirm.waitFor({ state: 'hidden' });
+  assert.ok(await focused(review));
+  assert.equal(await page.getByTestId('overlay-answer').textContent(), 'applied');
+  assert.equal(await overflow(), 'hidden');
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+  assert.ok(await focused(trigger));
+  assert.equal(await overflow(), original);
+  assert.equal(await draft.inputValue(), 'Still editing');
+
   await checkFoundations(page);
   await checkPrimitives(page);
+  await checkReadings(page);
   const pairs = await checkComputedContrast(page);
   await checkFocusVisible(page);
   await checkReducedMotion(page);
+
+  const notices = page.getByRole('status', { name: 'Notifications' });
+  assert.equal(await notices.getAttribute('aria-atomic'), 'false');
+  await page.getByRole('button', { name: 'Notify success' }).click();
+  const fail = page.getByRole('button', { name: 'Notify failure' });
+  await fail.click();
+  const saved = notices.getByRole('button', { name: 'Dismiss notification Saved' });
+  const failed = notices.getByRole('button', { name: 'Dismiss notification Save failed' });
+  await saved.focus();
+  await page.keyboard.press('Enter');
+  await saved.waitFor({ state: 'detached' });
+  assert.ok(await failed.evaluate((node) => node === document.activeElement));
+  await page.keyboard.press('Space');
+  await failed.waitFor({ state: 'detached' });
+  assert.ok(await fail.evaluate((node) => node === document.activeElement));
+  console.log('PASS: notification queue, keyboard dismissal and focus return');
   assert.deepEqual(errors, []);
   console.log(
     'PASS: native form behavior, accessible fields, strict-mode cleanup, stale reads, retry, duplicate actions and unmount safety',

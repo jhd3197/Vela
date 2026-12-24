@@ -242,3 +242,11 @@ test("the accent Vela writes text in clears 4.5:1 on the surface behind it", () 
   assert.ok(contrast("#1595b6", "#ffffff") >= 3, "light --cyan on a card");
   assert.ok(contrast("#2fd3f6", "#1d2939") >= 3, "dark --cyan on a card");
 });
+
+test("catalog and installed tiles use distinct developer marks", () => {
+  for (const id of ["github", "serverkit"]) {
+    for (const installed of [true, false]) {
+      assert.deepEqual(artworkKey({ id, category: "developer", installed }), { kind: "id", key: id });
+    }
+  }
+});

@@ -315,14 +315,14 @@ export default function ConversationPanel({
           {model || 'Local model'}
         </span>
         {!drawer && (
-          <button
+          <Button
             type="button"
-            className="btn btn-icon"
+            className="btn-icon"
             aria-label="Collapse conversations"
             onClick={onCollapse}
           >
             <SidebarSimple size={16} aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
 

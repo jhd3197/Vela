@@ -13,8 +13,19 @@
 // became Vela theme variables; and the desk's shared pieces (`components/ds/`)
 // draw the nodes the contract says should look like the desk's widgets.
 import { useEffect, useState } from 'react';
-import { Square } from '@phosphor-icons/react';
-import { Bars, Card, Meter, Sparkline, Stat, Tag } from './ds/index.js';
+import { DisplayTable } from '@cacao/ui';
+import { Icon } from '@cacao/ui/icons';
+import {
+  Cube,
+  HardDrive,
+  HardDrives,
+  Monitor,
+  PlugCharging,
+  Pulse,
+  Square,
+  StackSimple,
+} from '@phosphor-icons/react';
+import { Bars, Card, KeyValue, Meter, Rows, Sparkline, Stat, Tag } from './ds/index.js';
 import { formatSurfaceValue } from './surface-format.js';
 
 // The contract's tones onto the design system's. Nothing maps to accent: an
@@ -64,12 +75,27 @@ function Children({ nodes, ctx }) {
   ));
 }
 
-/** The generic mark for an icon name this host does not know (Lucide names;
- *  Vela draws Phosphor). Nothing is ever fetched for an icon. */
-function SurfaceIcon() {
+// Surface names are data. Only the local glyphs listed here can render.
+const SURFACE_ICONS = {
+  monitor: Monitor,
+  boxes: StackSimple,
+  container: Cube,
+  activity: Pulse,
+  'hard-drive': HardDrive,
+  server: HardDrives,
+  'plug-zap': PlugCharging,
+};
+
+function SurfaceIcon({ name }) {
   return (
     <span className="vela-surface-icon" aria-hidden="true">
-      <Square size={14} weight="duotone" />
+      <Icon
+        icons={SURFACE_ICONS}
+        name={typeof name === 'string' ? name : ''}
+        fallback={Square}
+        size={14}
+        weight="duotone"
+      />
     </span>
   );
 }
@@ -91,7 +117,7 @@ function Stack({ node, ctx, style }) {
 function Grid({ node, ctx, style }) {
   const columns = Number.isInteger(node.columns) ? Math.max(1, Math.min(node.columns, 6)) : 2;
   return (
-    <div className="vela-surface-grid" style={{ ...style, '--surface-cols': columns }}>
+    <div className="vela-surface-grid" data-columns={columns} style={style}>
       <Children nodes={node.children} ctx={ctx} />
     </div>
   );
@@ -100,7 +126,11 @@ function Grid({ node, ctx, style }) {
 function Panel({ node, ctx, style }) {
   return (
     <div className="vela-surface-panel" data-tone={toneOf(node.tone)} style={style}>
-      <Card plain title={node.title || null} icon={node.icon ? <SurfaceIcon /> : null}>
+      <Card
+        plain
+        title={node.title || null}
+        icon={node.icon ? <SurfaceIcon name={node.icon} /> : null}
+      >
         <div className="vela-surface-stack vela-surface-gap--m">
           <Children nodes={node.children} ctx={ctx} />
         </div>
@@ -161,7 +191,7 @@ function Desktop({ node, ctx, style }) {
             .join(' ');
           const content = (
             <>
-              {item.icon ? <SurfaceIcon /> : null}
+              {item.icon ? <SurfaceIcon name={item.icon} /> : null}
               <span className="vela-synth-task-label">{item.label}</span>
               {item.badge ? <Tag tone={toneOf(item.tone)}>{item.badge}</Tag> : null}
             </>
@@ -215,7 +245,7 @@ function SynthWindow({ node, ctx, focused, onFocus, onMinimize }) {
       onPointerDown={onFocus}
     >
       <div className="vela-synth-titlebar">
-        {node.icon ? <SurfaceIcon /> : null}
+        {node.icon ? <SurfaceIcon name={node.icon} /> : null}
         <span className="vela-synth-title">{node.title}</span>
         {onMinimize ? (
           <button
@@ -286,52 +316,38 @@ function Progress({ node, style }) {
  * is not a host's call to make.
  */
 function List({ node, style }) {
-  const rows = (node.rows || []).filter((row) => row && typeof row === 'object');
-  if (!rows.length) return null;
-  return (
-    <ul className="vela-rows vela-surface-list" style={style}>
-      {rows.map((row, index) => (
-        <li className="vela-row" key={row.id || index}>
-          {row.icon ? (
-            <SurfaceIcon />
-          ) : (
-            <span className="vela-row-dot" data-tone={toneOf(row.tone)} aria-hidden="true" />
-          )}
-          <span className="vela-row-text">
-            <span className="vela-row-label">{row.label}</span>
-            {row.detail ? <span className="vela-row-detail">{row.detail}</span> : null}
-          </span>
-          {typeof row.progress === 'number' ? (
-            <span className="vela-row-tail vela-surface-list-meter">
-              <Meter percent={row.progress} />
-            </span>
-          ) : row.badge ? (
-            <span className="vela-row-tail">
-              <Tag tone={toneOf(row.tone)}>{row.badge}</Tag>
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
+  const rows = (node.rows || [])
+    .filter((row) => row && typeof row === 'object')
+    .map((row, index) => {
+      const tone = toneOf(row.tone);
+      const progress = typeof row.progress === 'number';
+      return {
+        id: row.id || index,
+        label: row.label,
+        detail: row.detail,
+        tone,
+        lead: row.icon ? <SurfaceIcon name={row.icon} /> : null,
+        tailClassName: progress ? 'vela-surface-list-meter' : undefined,
+        tail: progress ? (
+          <Meter percent={row.progress} />
+        ) : row.badge ? (
+          <Tag tone={tone}>{row.badge}</Tag>
+        ) : null,
+      };
+    });
+  return <Rows rows={rows} uncapped className="vela-surface-list" style={style} />;
 }
 
 /** The desk's key/value drawing, again without the widget cap. */
 function KeyValueNode({ node, style }) {
-  const rows = (node.rows || []).filter((row) => row && typeof row === 'object');
-  if (!rows.length) return null;
-  return (
-    <dl className="vela-kv vela-surface-kv" style={style}>
-      {rows.map((row, index) => (
-        <div className="vela-kv-row" key={`${row.label}-${index}`}>
-          <dt className="vela-kv-label">{row.label}</dt>
-          <dd className="vela-kv-value" data-tone={toneOf(row.tone)}>
-            {formatSurfaceValue(row.value, row.format)}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  const rows = (node.rows || [])
+    .filter((row) => row && typeof row === 'object')
+    .map((row) => ({
+      label: row.label,
+      value: formatSurfaceValue(row.value, row.format),
+      tone: toneOf(row.tone),
+    }));
+  return <KeyValue uncapped rows={rows} className="vela-surface-kv" style={style} />;
 }
 
 function Chart({ node, style }) {
@@ -361,28 +377,16 @@ function Table({ node, style }) {
   if (!columns.length) return null;
   return (
     <div className="vela-surface-table-wrap" style={style}>
-      <table className="vela-surface-table">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key} className={`vela-surface-align--${column.align || 'start'}`}>
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(node.rows || []).map((row, index) => (
-            <tr key={index}>
-              {columns.map((column) => (
-                <td key={column.key} className={`vela-surface-align--${column.align || 'start'}`}>
-                  {formatSurfaceValue(row?.[column.key], column.format)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DisplayTable
+        className="vela-surface-table"
+        columns={columns.map((column) => ({
+          key: column.key,
+          label: column.label,
+          className: `vela-surface-align--${column.align || 'start'}`,
+          cell: (row) => formatSurfaceValue(row?.[column.key], column.format),
+        }))}
+        rows={node.rows || []}
+      />
     </div>
   );
 }
@@ -390,7 +394,7 @@ function Table({ node, style }) {
 function Badge({ node, style }) {
   return (
     <span className="vela-surface-badge" style={style}>
-      {node.icon ? <SurfaceIcon /> : null}
+      {node.icon ? <SurfaceIcon name={node.icon} /> : null}
       <Tag tone={toneOf(node.tone)}>{node.label}</Tag>
     </span>
   );
@@ -490,7 +494,7 @@ function Divider({ style }) {
 function Empty({ node, style }) {
   return (
     <div className="vela-surface-empty" style={style}>
-      {node.icon ? <SurfaceIcon /> : null}
+      {node.icon ? <SurfaceIcon name={node.icon} /> : null}
       {node.message}
     </div>
   );

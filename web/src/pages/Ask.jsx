@@ -1,3 +1,4 @@
+import Button from '../components/ui/Button.jsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -966,27 +967,28 @@ export default function Ask() {
             : `${activeBot?.name ?? 'Vela'} · ${activeBot?.model || model || 'Local model'}`
       }
       lead={
-        <button
+        <Button
           type="button"
-          className="btn btn-icon ask-panel-toggle"
+          className="btn-icon ask-panel-toggle"
           aria-label={panelOpen && !narrow ? 'Hide conversations' : 'Show conversations'}
           aria-haspopup={narrow ? 'dialog' : undefined}
           aria-expanded={narrow ? undefined : panelOpen}
           onClick={() => setPanelOpen((open) => !open)}
         >
           <SidebarSimple size={17} aria-hidden="true" />
-        </button>
+        </Button>
       }
       actions={
-        <button
+        <Button
           type="button"
-          className="btn btn-small btn-compact"
+          size="small"
+          className="btn-compact"
           aria-label="New conversation"
           onClick={startNew}
         >
           <Plus size={15} aria-hidden="true" />
           <span className="btn-label">New</span>
-        </button>
+        </Button>
       }
       panel={!narrow && panelOpen ? conversationPanel : null}
     >
@@ -1008,9 +1010,9 @@ export default function Ask() {
                 won't be answered until it's back.
               </p>
             </div>
-            <button className="btn" onClick={reconnect} disabled={reconnecting}>
+            <Button onClick={reconnect} disabled={reconnecting}>
               {reconnecting ? 'Checking…' : 'Reconnect'}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1019,9 +1021,7 @@ export default function Ask() {
             <div>
               <strong>{loadError}</strong>
             </div>
-            <button className="btn" onClick={startNew}>
-              Start a new conversation
-            </button>
+            <Button onClick={startNew}>Start a new conversation</Button>
           </div>
         )}
 
@@ -1034,9 +1034,7 @@ export default function Ask() {
                 another bot — Vela will not answer as a different one here.
               </p>
             </div>
-            <button className="btn" onClick={startNew}>
-              New chat
-            </button>
+            <Button onClick={startNew}>New chat</Button>
           </div>
         )}
 
@@ -1051,9 +1049,7 @@ export default function Ask() {
                 Change who is in the room before sending again.
               </p>
             </div>
-            <button className="btn" onClick={() => setRoomDialog(conversation)}>
-              Edit room
-            </button>
+            <Button onClick={() => setRoomDialog(conversation)}>Edit room</Button>
           </div>
         )}
 
@@ -1209,10 +1205,10 @@ export default function Ask() {
               {!busy && isRoom && failedBots.length > 0 && lastQuestionIndex >= 0 && (
                 <div className="room-retry" role="group" aria-label="Retry a bot">
                   {[...new Set(failedBots)].map((botId) => (
-                    <button
+                    <Button
                       key={botId}
                       type="button"
-                      className="btn btn-small"
+                      size="small"
                       disabled={busy || !canSend}
                       onClick={() =>
                         ask(messages[lastQuestionIndex].content, undefined, {
@@ -1223,7 +1219,7 @@ export default function Ask() {
                     >
                       <ArrowClockwise size={13} aria-hidden />
                       Retry {botName(botId)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -1232,15 +1228,15 @@ export default function Ask() {
                 <div className="chat-error" role="alert">
                   <span>{error}</span>
                   {lastQuestionIndex >= 0 && !isRoom && (
-                    <button
+                    <Button
                       type="button"
-                      className="btn"
+
                       disabled={busy || !canSend}
                       onClick={() => ask(messages[lastQuestionIndex].content, lastQuestionIndex)}
                     >
                       <ArrowClockwise size={14} aria-hidden />
                       Try again
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}

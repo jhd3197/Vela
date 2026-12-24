@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .app_artwork import artwork_fields
 from .config import Config
 from .manifest import DEFAULT_APP_COLOR, Manifest, ManifestError, load_manifest
 from .runners import current_platform
@@ -155,6 +156,8 @@ class Registry:
             "category": manifest.category,
             "author": manifest.author,
             "color": manifest.color or DEFAULT_APP_COLOR,
+            **(artwork_fields(manifest.id, manifest.path, manifest.icon)
+               if installed and manifest.schema_version == 2 else {}),
             "installed": installed,
             "running": running,
             "url": url,

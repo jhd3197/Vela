@@ -369,7 +369,7 @@ class Connections:
             return f"It would send a {method} request to {urlsplit(connection['baseUrl']).hostname}."
         return f"It would send “{operation}” to the service this app is connected to."
 
-    async def owner_get(self, app_id, path, query=None):
+    async def owner_get(self, app_id, path, query=None, *, installation_id):
         """A read over an app's http connection, for the owner rather than the app.
 
         The exact validation, caps and timeouts the app's own calls get — same
@@ -380,16 +380,27 @@ class Connections:
         manifest = self.registry.get(app_id)
         if not manifest or not self.registry.is_installed(app_id):
             raise AppServiceError(404, "App is not installed")
+
+        # A window belongs to one installation. Polling must neither activate
+        # a removed app nor switch to a replacement's connection.
+        def require_current_installation():
+            if not installation_id or self.storage.installation(app_id) != installation_id:
+                raise AppServiceError(404, "This app installation is no longer available.")
+
+        require_current_installation()
         connection = manifest.raw.get("connection") or {}
         if connection.get("provider") != "http":
             raise AppServiceError(409, "This app has no http connection to read through")
-        binding = self._binding(self.storage.activate(app_id))
-        return await self._http_request(
+        binding = self._binding(installation_id)
+        result = await self._http_request(
             connection,
             self._http_secret(connection, binding),
             {"method": "GET", "path": path, "query": query},
             endpoint=self._http_endpoint(connection, binding),
         )
+        # The installation may have changed while the producer answered.
+        require_current_installation()
+        return result
 
     async def invoke(self, session, operation, payload):
         manifest = self.registry.get(session["app_id"])

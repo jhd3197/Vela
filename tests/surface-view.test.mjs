@@ -48,6 +48,51 @@ const { createElement, renderToStaticMarkup, formatPercent, formatSurfaceTime, f
 const render = (surface, props = {}) =>
   renderToStaticMarkup(createElement(bundled.SurfaceView, { surface, ...props }));
 
+test("read-only status surfaces preserve zero, unavailable and fractional measurements", () => {
+  const cases = require("./fixtures/surface-v1/status.json");
+  const rendered = {};
+  for (const [name, doc] of Object.entries(cases)) {
+    const markup = render(doc);
+    assert.match(markup, /class="vela-surface-icon" aria-hidden="true"/);
+    assert.doesNotMatch(markup, /<button|<a |<script|<img|Cannot show this part/);
+    rendered[name] = markup;
+  }
+  assert.match(rendered.online, /data-tone="green">online</);
+  assert.match(rendered.online, />23%</);
+  assert.match(rendered.online, /aria-label="Disk"[^>]*aria-valuenow="61"/);
+  assert.match(rendered.stale, /data-tone="neutral">last known</);
+  assert.ok(rendered.stale.includes(`>${formatPercent(0)}<`));
+  assert.match(rendered.stale, /aria-valuenow="0"/);
+  assert.match(rendered.empty, /No measurements yet/);
+  assert.doesNotMatch(rendered.empty, /progressbar|vela-stat-value/);
+  assert.match(rendered.degraded, /data-tone="amber">degraded</);
+  assert.match(rendered.degraded, />Unavailable</);
+  assert.match(rendered.degraded, /aria-valuenow="93"/);
+  assert.match(rendered.degraded, /width:92\.75%/);
+});
+
+test("surface lists keep all valid rows and prefer a zero meter over a badge", () => {
+  const list = (rows) => render({ surface: 1, root: { type: "list", span: 2, rows } });
+  const html = list([
+    null,
+    "ignored",
+    { label: "CPU", progress: 0, badge: "hidden", icon: "monitor" },
+    { label: "State", detail: "Local", tone: "warn", badge: "Check" },
+    ...Array.from({ length: 9 }, (_, i) => ({ label: "Task " + i })),
+  ]);
+  assert.match(html, /<ul class="vela-rows vela-surface-list" style="grid-column:span 2">/);
+  assert.equal((html.match(/<li class="vela-row">/g) || []).length, 11);
+  assert.match(html, /vela-surface-icon/);
+  assert.match(html, /vela-row-tail vela-surface-list-meter/);
+  assert.match(html, /aria-valuenow="0"/);
+  assert.match(html, /vela-row-dot" data-tone="amber"/);
+  assert.match(html, /vela-row-detail">Local</);
+  assert.match(html, /data-tone="amber">Check</);
+  assert.match(html, />Task 8</);
+  assert.doesNotMatch(html, />hidden<|ignored/);
+  assert.doesNotMatch(list([null]), /<ul/);
+});
+
 test("a version this host does not know is refused whole, never drawn in part", () => {
   for (const surface of [null, { surface: 2, root: { type: "text", value: "secret" } }, {}]) {
     const markup = render(surface);
@@ -146,6 +191,43 @@ test("a desktop draws windows and a dock; a missing window makes an inert item",
   assert.match(dock, /<span class="vela-synth-task">[\s\S]*?ghost/);
 });
 
+test("surface key-value pairs keep rows past the desk limit and format locally", () => {
+  const rows = Array.from({ length: 9 }, (_, index) => ({
+    label: "Storage",
+    value: index * 1024,
+    format: "bytes",
+    tone: index === 8 ? "warn" : "good",
+  }));
+  const markup = render({ surface: 1, root: { type: "keyvalue", rows } });
+  assert.match(markup, /<dl class="vela-kv vela-surface-kv">/);
+  assert.equal(markup.match(/class="vela-kv-row"/g).length, 9);
+  assert.equal(markup.match(/<dt class="vela-kv-label">Storage<\/dt>/g).length, 9);
+  assert.match(markup, /<dd class="vela-kv-value" data-tone="green">0 B<\/dd>/);
+  assert.match(markup, /<dd class="vela-kv-value" data-tone="amber">8 KB<\/dd>/);
+  assert.doesNotMatch(render({ surface: 1, root: { type: "keyvalue", rows: [] } }), /<dl/);
+});
+
+test("surface tables keep aligned headers, local formatting and all supplied rows", () => {
+  const columns = [
+    null,
+    { key: "name", label: "File" },
+    { key: "size", label: "Size", align: "end", format: "bytes" },
+  ];
+  const rows = Array.from({ length: 12 }, (_, i) => ({ name: "<draft>", size: i * 1024 }));
+  rows[1] = null;
+  const draw = (columns, rows) => render({ surface: 1, root: { type: "table", columns, rows } });
+  const markup = draw(columns, rows);
+  assert.match(markup, /<table class="vela-surface-table"><thead><tr>/);
+  assert.match(markup, /<th class="vela-surface-align--end">Size<\/th>/);
+  assert.match(markup, /<td class="vela-surface-align--start">&lt;draft&gt;<\/td>/);
+  assert.equal(markup.match(/<tr>/g).length, 13);
+  for (const size of ["0 B", "—", "11 KB"]) {
+    assert.ok(markup.includes('<td class="vela-surface-align--end">' + size + "</td>"));
+  }
+  assert.match(draw(columns, []), /<tbody><\/tbody>/);
+  assert.doesNotMatch(draw([null, {}], rows), /<table/);
+});
+
 test("values are formatted by the host, following the node's format", () => {
   const markup = render({
     surface: 1,
@@ -194,4 +276,21 @@ test("the formatting helpers stand on their own", () => {
   const stamp = formatSurfaceTime("2026-02-03T10:20:00Z");
   assert.ok(stamp.length > 4 && stamp !== "—", `a real date formats: ${stamp}`);
   assert.equal(formatSurfaceTime("not a date"), "—");
+});
+
+test("surface icons resolve seven distinct local glyphs and an inert fallback", () => {
+  const icon = (name) => render({
+    surface: 1,
+    root: { type: "empty", message: "Ready", icon: name },
+  });
+  const names = ["monitor", "boxes", "container", "activity", "hard-drive", "server", "plug-zap"];
+  const glyphs = new Set(names.map(icon));
+  assert.equal(glyphs.size, names.length);
+  assert.ok(!glyphs.has(icon("unrecognized")));
+  assert.equal(icon("constructor"), icon("https://example.test/image.svg"));
+  assert.doesNotMatch(icon(undefined), /<svg/);
+  for (const markup of glyphs) {
+    assert.match(markup, /aria-hidden="true"/);
+    assert.match(markup, /width="14"/);
+  }
 });

@@ -1,9 +1,9 @@
+import { EmptyState as CacaoEmptyState } from '@cacao/ui';
+
 export default function EmptyState({ title, description, children }) {
   return (
-    <div className="state-block">
-      <h2>{title}</h2>
-      {description && <p>{description}</p>}
+    <CacaoEmptyState className="state-block" title={title} description={description}>
       {children}
-    </div>
+    </CacaoEmptyState>
   );
 }

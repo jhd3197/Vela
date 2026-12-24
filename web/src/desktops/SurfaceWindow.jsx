@@ -1,3 +1,4 @@
+import Button from '../components/ui/Button.jsx';
 // A surface window: a screen described as data, fetched by the hub through
 // the owning app's http connection and drawn with Vela's own components.
 //
@@ -32,14 +33,40 @@ function screenshotCapable(caps) {
   return true;
 }
 
-export default function SurfaceWindow({ view, desktopId }) {
+export default function SurfaceWindow({ view, desktopId, hidden = false }) {
+  if (!view.available) {
+    return (
+      <div className="window-state" role="status">
+        <p>
+          {view.unavailableReason === 'reinstalled'
+            ? 'This app was reinstalled. Open the surface again to use this window.'
+            : 'This app is no longer installed.'}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <AvailableSurface
+      key={desktopId + ':' + view.id}
+      view={view}
+      desktopId={desktopId}
+      paused={hidden || Boolean(view.window?.minimized)}
+    />
+  );
+}
+
+function AvailableSurface({ view, desktopId, paused }) {
   const [mode, setMode] = useState('auto');
   const [caps, setCaps] = useState(null);
   const [probeError, setProbeError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  // Don't contact a producer for a saved window until it is first shown.
+  const probe = !paused || Boolean(caps || probeError);
 
   // Probed once per mount: it drives auto mode and whether Screen is offered.
   useEffect(() => {
+    if (!probe) return;
     let cancelled = false;
     setCaps(null);
     setProbeError(null);
@@ -54,19 +81,7 @@ export default function SurfaceWindow({ view, desktopId }) {
     return () => {
       cancelled = true;
     };
-  }, [desktopId, view.id, attempt]);
-
-  if (!view.available) {
-    return (
-      <div className="window-state" role="status">
-        <p>
-          {view.unavailableReason === 'reinstalled'
-            ? 'This app was reinstalled. Open the surface again to use this window.'
-            : 'This app is no longer installed.'}
-        </p>
-      </div>
-    );
-  }
+  }, [desktopId, view.id, attempt, probe]);
 
   const capable = screenshotCapable(caps);
   const effective =
@@ -97,31 +112,65 @@ export default function SurfaceWindow({ view, desktopId }) {
         {probeError ? (
           <div className="window-state" role="alert">
             <p>{probeError.message}</p>
-            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+            <Button type="button" onClick={() => setAttempt((n) => n + 1)}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : effective === null ? (
           <div className="window-state" role="status">
             <p>Asking what this surface can do…</p>
           </div>
         ) : effective === 'screen' ? (
-          <ScreenMode view={view} desktopId={desktopId} />
+          <ScreenMode view={view} desktopId={desktopId} paused={paused} />
         ) : (
-          <DesktopMode view={view} desktopId={desktopId} />
+          <DesktopMode view={view} desktopId={desktopId} paused={paused} />
         )}
       </div>
     </div>
   );
 }
 
+// A move, minimize or title change must not restart the polling clock.
+function usePollState(paused, title) {
+  const current = useRef({ paused, title });
+  useEffect(() => {
+    current.current = { paused, title };
+  }, [paused, title]);
+  return current;
+}
+
+// Expiry can fall between polls. Age the existing document without fetching
+// early or replacing the user's open panels and scroll position.
+function SurfaceFreshness({ deadline, failed }) {
+  const [expired, setExpired] = useState(() => deadline <= Date.now());
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    let timer;
+    function check() {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) setExpired(true);
+      else timer = setTimeout(check, Math.min(remaining, 2147483647));
+    }
+    check();
+    return () => clearTimeout(timer);
+  }, [deadline]);
+
+  if (!failed && !expired) return null;
+  return (
+    <p className="remote-stale" role="status">
+      {failed ? 'Could not refresh. Showing the last update.' : 'This information is out of date.'}
+    </p>
+  );
+}
+
 /** The document, polled and drawn. `refresh.every` is a floor: the window
  *  may poll less often, never more. */
-function DesktopMode({ view, desktopId }) {
+function DesktopMode({ view, desktopId, paused }) {
   const [document_, setDocument] = useState(null);
   const [error, setError] = useState(null);
   const { views } = useDesktops();
   const titled = useRef(null);
+  const viewRef = usePollState(paused, view.title);
 
   useEffect(() => {
     let stopped = false;
@@ -129,21 +178,20 @@ function DesktopMode({ view, desktopId }) {
     let interval = DEFAULT_POLL_MS;
     const tick = async () => {
       if (stopped) return;
-      // A window nobody is looking at does not need a fresh document; the
-      // next visible moment polls again.
-      if (document.visibilityState === 'visible') {
+      if (!viewRef.current.paused && document.visibilityState === 'visible') {
         try {
           const next = await desktopsApi.surface(desktopId, view.id);
           if (stopped) return;
           setDocument(next);
           setError(null);
           // The surface names its own floor. Never faster than it asked for.
-          const every = Number(next?.refresh?.every);
-          interval = Number.isFinite(every) && every > 0 ? every * 1000 : DEFAULT_POLL_MS;
+          const every = next?.refresh?.every;
+          interval =
+            Number.isInteger(every) && every >= 1 && every <= 3600 ? every * 1000 : DEFAULT_POLL_MS;
           // The document's title is the hostname: it becomes the window's
           // title, once, when it differs.
           const title = typeof next?.title === 'string' ? next.title : '';
-          if (title && title !== view.title && titled.current !== title) {
+          if (title && title !== viewRef.current.title && titled.current !== title) {
             titled.current = title;
             desktopsApi
               .updateView(desktopId, view.id, { title })
@@ -151,7 +199,13 @@ function DesktopMode({ view, desktopId }) {
               .catch(() => {});
           }
         } catch (problem) {
-          if (!stopped) setError(problem);
+          if (stopped) return;
+          setError(problem);
+          // A missing view or installation is permanent. Drop its data.
+          if (problem.status === 404) {
+            setDocument(null);
+            return;
+          }
         }
       }
       if (!stopped) timer = setTimeout(tick, interval);
@@ -164,7 +218,7 @@ function DesktopMode({ view, desktopId }) {
     // `views` is read only for the refresh after a title change; depending on
     // it would restart the poll on every window move.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desktopId, view.id, view.title]);
+  }, [desktopId, view.id, viewRef]);
 
   if (error && !document_) {
     return (
@@ -180,19 +234,24 @@ function DesktopMode({ view, desktopId }) {
       </div>
     );
   }
+  const deadline = typeof document_.expiresAt === 'string' ? Date.parse(document_.expiresAt) : NaN;
   return (
-    <WidgetBoundary widgetType="surface">
-      <SurfaceView surface={document_} />
-    </WidgetBoundary>
+    <>
+      <WidgetBoundary widgetType="surface">
+        <SurfaceView surface={document_} />
+      </WidgetBoundary>
+      <SurfaceFreshness key={deadline} deadline={deadline} failed={!!error} />
+    </>
   );
 }
 
 /** A picture of the surface, once a second, with how old it is once that is
  *  worth saying — the same honesty the agent's remote view shows. */
-function ScreenMode({ view, desktopId }) {
+function ScreenMode({ view, desktopId, paused }) {
   const [frame, setFrame] = useState(null);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(() => Date.now());
+  const viewRef = usePollState(paused, view.title);
 
   useEffect(() => {
     let stopped = false;
@@ -200,7 +259,7 @@ function ScreenMode({ view, desktopId }) {
     let inFlight = false;
     const tick = async () => {
       if (stopped) return;
-      if (document.visibilityState === 'visible' && !inFlight) {
+      if (!viewRef.current.paused && document.visibilityState === 'visible' && !inFlight) {
         inFlight = true;
         try {
           const next = await desktopsApi.surfaceFrame(desktopId, view.id);
@@ -209,7 +268,12 @@ function ScreenMode({ view, desktopId }) {
           setError(null);
           setNow(Date.now());
         } catch (problem) {
-          if (!stopped) setError(problem);
+          if (stopped) return;
+          setError(problem);
+          if (problem.status === 404) {
+            setFrame(null);
+            return;
+          }
         } finally {
           inFlight = false;
         }
@@ -221,7 +285,7 @@ function ScreenMode({ view, desktopId }) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [desktopId, view.id]);
+  }, [desktopId, view.id, viewRef]);
 
   // The staleness note ages between frames even when the producer's clock
   // does not move.

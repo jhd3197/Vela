@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -140,19 +141,28 @@ class QuickUnlockTests(unittest.TestCase):
                                         headers={'X-Vela-Bootstrap': '1'}).status_code, 200)
         self.assertEqual(self.phone.get('/api/health').status_code, 200)
 
-    def test_inactivity_locks_and_only_real_activity_defers_it(self):
+    @patch('vela.auth.time', wraps=time)
+    def test_inactivity_locks_and_only_real_activity_defers_it(self, clock):
+        # Advance only the auth clock. Loading the app list on a busy runner
+        # can take several seconds after the server records the request.
+        start = time.monotonic()
+        clock.monotonic.return_value = start
         self.enroll()
-        self.phone.patch('/api/security', headers=self.headers,
-                         json={'password': PASSWORD, 'timeout': 60})
-        self.auth.quick[self.token]['activity'] = time.monotonic() - 30
+        updated = self.phone.patch('/api/security', headers=self.headers,
+                                   json={'password': PASSWORD, 'timeout': 60})
+        self.assertEqual(updated.json()['timeout'], 60)
+        clock.monotonic.return_value = start + 30
         # Polling must not count as activity, so the deadline does not move.
-        self.phone.get('/api/apps', headers=self.headers)
-        self.assertLess(self.auth.quick[self.token]['activity'], time.monotonic() - 20)
+        self.assertEqual(self.phone.get('/api/apps', headers=self.headers).status_code, 200)
+        self.assertEqual(self.auth.quick[self.token]['activity'], start)
         # A deliberate action does.
-        self.phone.get('/api/apps', headers={**self.headers, 'X-Vela-Activity': '1'})
-        self.assertGreater(self.auth.quick[self.token]['activity'], time.monotonic() - 5)
+        active = self.phone.get('/api/apps', headers={**self.headers, 'X-Vela-Activity': '1'})
+        self.assertEqual(active.status_code, 200)
+        self.assertEqual(self.auth.quick[self.token]['activity'], start + 30)
 
-        self.auth.quick[self.token]['activity'] = time.monotonic() - 61
+        clock.monotonic.return_value = start + 61
+        self.assertFalse(self.status()['locked'])
+        clock.monotonic.return_value = start + 91
         self.assertTrue(self.status()['locked'])
         self.assertEqual(self.phone.get('/api/apps', headers=self.headers).status_code, 423)
         # Returning from the background cannot reset the timer by itself.

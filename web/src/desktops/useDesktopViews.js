@@ -110,11 +110,15 @@ export default function useDesktopViews(desktopId) {
 
   const open = useCallback(
     async (request) => {
+      // The click inside an app can queue a raise for its own window just
+      // before it opens another. Write that raise first so the opener never
+      // jumps back in front of the window it just opened.
+      await flush();
       const view = await desktopsApi.openView(desktopId, request);
       await load();
       return view;
     },
-    [desktopId, load],
+    [desktopId, flush, load],
   );
 
   const select = useCallback(
@@ -123,8 +127,9 @@ export default function useDesktopViews(desktopId) {
         ...previous,
         layout: { ...previous.layout, selectedView: viewId },
       }));
-      const layout = await desktopsApi.selectView(desktopId, viewId).catch(() => null);
-      if (layout) setState((previous) => ({ ...previous, layout }));
+      // Selection only persists the focus already shown above. Its layout
+      // snapshot may predate a later click, close, or desktop switch.
+      await desktopsApi.selectView(desktopId, viewId).catch(() => null);
     },
     [desktopId],
   );

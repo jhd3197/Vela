@@ -33,6 +33,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from ..app_artwork import artwork_fields
 from ..config import dir_size
 from ..errors_http import Conflict, InvalidRequest, NotFound, Precondition, Unprocessable
 from ..logging_setup import audit
@@ -752,6 +753,8 @@ class ManagedApps:
             "category": manifest.category if manifest else "Apps",
             "author": manifest.author if manifest else "",
             "color": (manifest.color if manifest else None) or "#7b4dff",
+            **(artwork_fields(app_id, self.store.paths(app_id).release(record["release_id"]) / "package",
+                              manifest.icon) if manifest and manifest.icon else {}),
             "installed": True,
             "running": running,
             "supported": bool(manifest and manifest.supports(self.target)),

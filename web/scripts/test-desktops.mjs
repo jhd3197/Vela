@@ -135,6 +135,21 @@ try {
     }
   });
   const page = await context.newPage();
+  // Hold a resize delivery until the last window has closed. A detached
+  // desktop must not measure the missing host or update another workspace.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(callback) {
+        super(callback);
+        this.deliver = (target) => callback([{ target }], this);
+      }
+
+      observe(target, options) {
+        if (target.matches('.view-host')) window.deliverHostResize = () => this.deliver(target);
+        super.observe(target, options);
+      }
+    };
+  });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -162,10 +177,38 @@ try {
   await page.getByRole('dialog').waitFor();
   await page.getByRole('button', { name: /^Clock/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
+  // Let Taxes save on the server but switch back to the original desktop
+  // before that response is delivered. A save belongs to its own board.
+  const boardSaved = Promise.withResolvers();
+  const sendBoard = Promise.withResolvers();
+  const savingBoard = page.waitForRequest(
+    (r) => r.url().endsWith('/boards') && r.method() === 'PUT',
+  );
+  await page.route(
+    '**/boards',
+    async (route) => {
+      const response = await route.fetch();
+      boardSaved.resolve(response.status());
+      await sendBoard.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Done' }).click();
   await page.locator('.desk-frame[aria-label="Clock"]').waitFor();
 
+  const boardRequest = await savingBoard;
+  assert.equal(await boardSaved.promise, 200);
+  const otherBoard = page.waitForResponse(
+    (r) => r.url().endsWith('/boards') && r.request().method() === 'GET',
+  );
   await choose(page, 'Desktop 1');
+  await (await otherBoard).finished();
+  await waitForLabels(page, firstBoard);
+
+  sendBoard.resolve();
+  await (await boardRequest.response()).finished();
+
   await waitForLabels(page, firstBoard).catch(async () => {
     assert.deepEqual(
       await labels(page),
@@ -188,6 +231,8 @@ try {
   const settingsWindow = page.locator('.window-frame', { has: page.locator('.settings-window') });
   await settingsWindow.getByRole('button', { name: 'Close Settings', exact: true }).click();
   await settingsWindow.waitFor({ state: 'detached' });
+  await page.locator('.view-host').waitFor({ state: 'detached' });
+  await page.evaluate(() => window.deliverHostResize());
 
   await choose(page, 'Desktop 1');
   await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'choroni');
@@ -544,12 +589,31 @@ try {
     .locator('.window-frame', { has: page.locator('iframe') })
     .locator('.window-title')
     .click();
+  // Hold the server's selection response until closing Settings has loaded
+  // the remaining window. A late reply must not bring back the old focus.
+  const selection = page.waitForRequest('**/selected-view');
+  const ready = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  await page.route(
+    '**/selected-view',
+    async (route) => {
+      const response = await route.fetch();
+      ready.resolve(response.status());
+      await resume.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await page.keyboard.press('Alt+Backquote');
   await page.waitForFunction(() =>
     document.querySelector('.window-frame.is-selected .settings-window'),
   );
+  const request = await selection;
+  assert.equal(await ready.promise, 200);
   await page.keyboard.press('Alt+Shift+KeyW');
   await page.waitForFunction(() => document.querySelectorAll('.window-frame').length === 1);
+  resume.resolve();
+  await (await request.response()).finished();
 
   // The sheet lists what was just used, in its own group.
   await page.keyboard.press('Shift+Slash');

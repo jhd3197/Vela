@@ -17,12 +17,16 @@ def project(root):
     (root / 'vela/__init__.py').write_text('__version__ = "0.1.0"\n', encoding='utf-8')
     (root / 'web/package.json').write_text('{"name":"vela-web","version":"0.1.0"}', encoding='utf-8')
     (root / 'web/package-lock.json').write_text('{"version":"0.1.0","packages":{"":{"version":"0.1.0"}}}', encoding='utf-8')
-    (root / 'README.md').write_text('version-0.1.0-blue\n', encoding='utf-8')
+    (root / 'README.md').write_text('version-0.1.0-blue\n[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest)\n', encoding='utf-8')
     (root / 'CHANGELOG.md').write_text('# Changelog\n\n## Unreleased\n\n### Added\n\n- First server.\n', encoding='utf-8')
 
 
 def downloads(root, version='0.1.0'):
     root.mkdir()
+    desktop = root / 'Vela-Desktop-Setup.exe'
+    desktop.write_bytes(b'desktop')
+    desktop.with_suffix('.exe.sha256').write_text(
+        hashlib.sha256(desktop.read_bytes()).hexdigest() + '  ' + desktop.name + '\n')
     for platform in ('windows-x64.zip', 'windows-x64-setup.exe', 'linux-x64.tar.gz', 'macos-arm64.tar.gz'):
         path = root / f'vela-server-{version}-{platform}'
         path.write_bytes(platform.encode())
@@ -46,6 +50,7 @@ class ReleaseAutomationTests(unittest.TestCase):
             root = Path(temp)
             project(root)
             release.stamp(root, '0.1.0', '2026-09-14')
+            self.assertIn('/latest/download/Vela-Desktop-Setup.exe', (root / 'README.md').read_text())
             before = {name: (root / name).read_bytes() for name in release.RELEASE_FILES}
             release.stamp(root, '0.1.0', '2026-09-15')
             self.assertEqual(before, {name: (root / name).read_bytes() for name in release.RELEASE_FILES})
@@ -60,13 +65,25 @@ class ReleaseAutomationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             assets = Path(temp) / 'assets'
             downloads(assets)
-            self.assertEqual(len(release.validate_assets(assets, '0.1.0')), 8)
+            self.assertEqual(len(release.validate_assets(assets, '0.1.0')), 10)
             archive = assets / 'vela-server-0.1.0-windows-x64.zip'
             archive.write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'Checksum'):
                 release.validate_assets(assets, '0.1.0')
             archive.unlink()
             with self.assertRaisesRegex(ValueError, 'three'):
+                release.validate_assets(assets, '0.1.0')
+
+    def test_desktop_and_its_checksum_are_required(self):
+        with tempfile.TemporaryDirectory() as temp:
+            assets = Path(temp) / 'assets'
+            downloads(assets)
+            desktop = assets / 'Vela-Desktop-Setup.exe'
+            desktop.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'Checksum'):
+                release.validate_assets(assets, '0.1.0')
+            desktop.unlink()
+            with self.assertRaisesRegex(ValueError, 'both Windows installers'):
                 release.validate_assets(assets, '0.1.0')
 
     def test_retry_after_tag_push_does_not_bump_or_replace_published_assets(self):
@@ -97,6 +114,10 @@ class ReleaseAutomationTests(unittest.TestCase):
             with patch.object(release, 'ROOT', root), patch.dict(os.environ, {'GITHUB_REF': 'refs/heads/main', 'GITHUB_REPOSITORY': 'fixture/repo'}), patch.object(release, 'release_state', return_value=None), patch.object(release.subprocess, 'run', side_effect=fake_gh):
                 release.stamp(root, '0.1.0', '2026-09-14')
                 release.publish('0.1.0', source, assets)
+                notes = (root / '.local/release-notes.md').read_text(encoding='utf-8')
+                self.assertIn('/releases/download/v0.1.0/Vela-Desktop-Setup.exe', notes)
+                self.assertLess(notes.index('Vela-Desktop-Setup.exe'), notes.index('vela-server-'))
+                self.assertIn('vela-server-0.1.0-windows-x64-setup.exe', notes)
                 result = release.prepare()
                 self.assertEqual(result['version'], '0.1.0')
                 self.assertEqual(result['source'], source)

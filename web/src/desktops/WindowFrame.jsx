@@ -158,8 +158,6 @@ export default function WindowFrame({
     return () => removeEventListener('keydown', onKey);
   }, [onDragPoint, onMove]);
 
-  if (!bounds) return null;
-
   return (
     <section
       ref={frame}
@@ -170,11 +168,12 @@ export default function WindowFrame({
       className={`window-frame${selected ? ' is-selected' : ''}${placed ? ' is-placed' : ''}${
         travel ? ' is-travelling' : ''
       }`}
+      hidden={!bounds}
       style={{
-        left: `${bounds.x}px`,
-        top: `${bounds.y}px`,
-        width: `${bounds.width}px`,
-        height: `${bounds.height}px`,
+        left: bounds?.x,
+        top: bounds?.y,
+        width: bounds?.width,
+        height: bounds?.height,
         '--window-depth': depth,
         ...travel,
       }}
@@ -304,7 +303,7 @@ export default function WindowFrame({
           keyboard, a screen reader or a touch device is not a person who should
           be told to drag a title bar to the edge of the screen — the keyboard
           trigger above and the bar's right-click both open this. */}
-      {menu && actions?.length ? (
+      {bounds && menu && actions?.length ? (
         <ContextMenu
           open
           x={menu.x}

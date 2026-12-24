@@ -124,7 +124,7 @@ def platform_asset(assets: list[dict[str, Any]], *, kind: str | None = None) -> 
     `vela-server-<version>-<system>-<arch>[-setup].exe|.zip|.tar.gz`.
     """
     kind = kind or capability()
-    if kind in ("source", "container", "controller"):
+    if kind in ("source", "container", "controller", "desktop"):
         return None
     architecture = platform_architecture()
     if kind == "installer":
@@ -593,7 +593,7 @@ class UpdateJob:
         if not status["available"]:
             raise UpdateError("There is no newer version to install.")
         kind = status["capability"]
-        if kind in ("source", "container", "controller"):
+        if kind in ("source", "container", "controller", "desktop"):
             raise UpdateError(
                 "This copy of Vela updates a different way — see Settings › Updates."
             )
