@@ -55,6 +55,13 @@ try {
     await advance(4000);
   };
 
+  await page.evaluate(() => window.fixture.openFromApp());
+  await advance(250);
+  assert.deepEqual(await page.evaluate(() => window.fixture.events), [
+    ['patch', { bounds: { x: 10, y: 20, width: 900, height: 600 }, raise: true }],
+    ['open', 'surface'],
+  ]);
+
   // Updating the title after the first read must not bypass the refresh floor.
   await set(
     {

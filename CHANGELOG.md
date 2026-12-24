@@ -8,6 +8,10 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **A window opened from inside an app stays in front.** Clicking Open
+  window in ServerKit now brings the selected server into view even when
+  that same click gave the server list focus.
+
 - **Surface windows flag out-of-date information.** If a document expires
   or a refresh fails, the window labels the last update until fresh data
   arrives. Minimized windows pause polling and resume on the next scheduled

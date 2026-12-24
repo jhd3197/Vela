@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { desktopsApi } from '../../src/desktops/desktopsApi.js';
 import SurfaceWindow from '../../src/desktops/SurfaceWindow.jsx';
+import useDesktopViews from '../../src/desktops/useDesktopViews.js';
 import '../../src/styles/main.scss';
 
 // Keep the real window and renderer. Only the hub and tab visibility are simulated.
@@ -38,4 +40,26 @@ desktopsApi.surfaceFrame = async () => {
   fixture.frames++;
   return read();
 };
-desktopsApi.updateView = async (_desk, _id, patch) => fixture.render(patch);
+desktopsApi.updateView = async (_desk, id, patch) => {
+  if (id === 'opener') fixture.events.push(['patch', patch]);
+  else fixture.render(patch);
+};
+
+// Opening from a click inside the app must finish its pending focus change
+// before the server places the surface on top.
+function Opener() {
+  const views = useDesktopViews('desk');
+  useEffect(() => {
+    fixture.views = views;
+  }, [views]);
+  return null;
+}
+fixture.events = [];
+desktopsApi.views = async () => ({ views: [] });
+desktopsApi.openView = async (_desk, request) => fixture.events.push(['open', request.kind]);
+fixture.openFromApp = async () => {
+  flushSync(() => root.render(<Opener />));
+  fixture.views.patchView('opener', { bounds: { x: 10, y: 20, width: 900, height: 600 } });
+  fixture.views.patchView('opener', { raise: true });
+  await fixture.views.open({ kind: 'surface' });
+};
