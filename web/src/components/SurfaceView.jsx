@@ -13,7 +13,17 @@
 // became Vela theme variables; and the desk's shared pieces (`components/ds/`)
 // draw the nodes the contract says should look like the desk's widgets.
 import { useEffect, useState } from 'react';
-import { Square } from '@phosphor-icons/react';
+import { Icon } from '@cacao/ui/icons';
+import {
+  Cube,
+  HardDrive,
+  HardDrives,
+  Monitor,
+  PlugCharging,
+  Pulse,
+  Square,
+  StackSimple,
+} from '@phosphor-icons/react';
 import { Bars, Card, Meter, Sparkline, Stat, Tag } from './ds/index.js';
 import { formatSurfaceValue } from './surface-format.js';
 
@@ -64,12 +74,27 @@ function Children({ nodes, ctx }) {
   ));
 }
 
-/** The generic mark for an icon name this host does not know (Lucide names;
- *  Vela draws Phosphor). Nothing is ever fetched for an icon. */
-function SurfaceIcon() {
+// Surface names are data. Only the local glyphs listed here can render.
+const SURFACE_ICONS = {
+  monitor: Monitor,
+  boxes: StackSimple,
+  container: Cube,
+  activity: Pulse,
+  'hard-drive': HardDrive,
+  server: HardDrives,
+  'plug-zap': PlugCharging,
+};
+
+function SurfaceIcon({ name }) {
   return (
     <span className="vela-surface-icon" aria-hidden="true">
-      <Square size={14} weight="duotone" />
+      <Icon
+        icons={SURFACE_ICONS}
+        name={typeof name === 'string' ? name : ''}
+        fallback={Square}
+        size={14}
+        weight="duotone"
+      />
     </span>
   );
 }
@@ -100,7 +125,11 @@ function Grid({ node, ctx, style }) {
 function Panel({ node, ctx, style }) {
   return (
     <div className="vela-surface-panel" data-tone={toneOf(node.tone)} style={style}>
-      <Card plain title={node.title || null} icon={node.icon ? <SurfaceIcon /> : null}>
+      <Card
+        plain
+        title={node.title || null}
+        icon={node.icon ? <SurfaceIcon name={node.icon} /> : null}
+      >
         <div className="vela-surface-stack vela-surface-gap--m">
           <Children nodes={node.children} ctx={ctx} />
         </div>
@@ -161,7 +190,7 @@ function Desktop({ node, ctx, style }) {
             .join(' ');
           const content = (
             <>
-              {item.icon ? <SurfaceIcon /> : null}
+              {item.icon ? <SurfaceIcon name={item.icon} /> : null}
               <span className="vela-synth-task-label">{item.label}</span>
               {item.badge ? <Tag tone={toneOf(item.tone)}>{item.badge}</Tag> : null}
             </>
@@ -215,7 +244,7 @@ function SynthWindow({ node, ctx, focused, onFocus, onMinimize }) {
       onPointerDown={onFocus}
     >
       <div className="vela-synth-titlebar">
-        {node.icon ? <SurfaceIcon /> : null}
+        {node.icon ? <SurfaceIcon name={node.icon} /> : null}
         <span className="vela-synth-title">{node.title}</span>
         {onMinimize ? (
           <button
@@ -293,7 +322,7 @@ function List({ node, style }) {
       {rows.map((row, index) => (
         <li className="vela-row" key={row.id || index}>
           {row.icon ? (
-            <SurfaceIcon />
+            <SurfaceIcon name={row.icon} />
           ) : (
             <span className="vela-row-dot" data-tone={toneOf(row.tone)} aria-hidden="true" />
           )}
@@ -390,7 +419,7 @@ function Table({ node, style }) {
 function Badge({ node, style }) {
   return (
     <span className="vela-surface-badge" style={style}>
-      {node.icon ? <SurfaceIcon /> : null}
+      {node.icon ? <SurfaceIcon name={node.icon} /> : null}
       <Tag tone={toneOf(node.tone)}>{node.label}</Tag>
     </span>
   );
@@ -490,7 +519,7 @@ function Divider({ style }) {
 function Empty({ node, style }) {
   return (
     <div className="vela-surface-empty" style={style}>
-      {node.icon ? <SurfaceIcon /> : null}
+      {node.icon ? <SurfaceIcon name={node.icon} /> : null}
       {node.message}
     </div>
   );

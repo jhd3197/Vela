@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { tileColor, tileTones } from '../appTint.js';
 import { appArtwork } from './appArtwork.jsx';
 
@@ -7,6 +8,7 @@ import { appArtwork } from './appArtwork.jsx';
 // so the tile stays hidden from screen readers and every control that uses it
 // keeps its own accessible name.
 export default function AppIcon({ app, size = 44, plain, badge }) {
+  const [failedIcon, setFailedIcon] = useState(null);
   const art = appArtwork(app);
   const Glyph = app?.glyph || null;
   const mark = Math.round(size * art.scale);
@@ -41,11 +43,19 @@ export default function AppIcon({ app, size = 44, plain, badge }) {
 
   // A companion app brings its own PNG, served by Vela after checking it. It
   // is drawn as-is, on the tile's shape, rather than recoloured.
-  if (app?.iconUrl && !plain) {
+  if (app?.iconUrl && app.iconUrl !== failedIcon && !plain) {
     return (
       <span className="appicon appicon-image" style={style} aria-hidden="true">
         {countBadge}
-        <img src={app.iconUrl} alt="" width={size} height={size} draggable="false" />
+        <img
+          key={app.iconUrl}
+          onError={() => setFailedIcon(app.iconUrl)}
+          src={app.iconUrl}
+          alt=""
+          width={size}
+          height={size}
+          draggable="false"
+        />
       </span>
     );
   }

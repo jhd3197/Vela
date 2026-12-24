@@ -25,6 +25,30 @@ const THIN = { ...STROKE, strokeWidth: 6 };
 // `scale` is the optical size of the mark inside its tile. A wide mark needs
 // a smaller box than a compact one to look like the same weight beside it.
 const ART = {
+  // Reviewed local copies of the marks in serverkit/icon.svg and github/icon.svg.
+  // Keep the silhouette and let the tile supply its foreground colour.
+  serverkit: {
+    scale: 0.7,
+    draw: (
+      <g {...STROKE} strokeWidth="6">
+        {[16, 39, 62].map((y) => (
+          <g key={y} transform={`translate(0 ${y})`}>
+            <rect x="14" width="68" height="18" rx="4" />
+            <circle cx="26" cy="9" r="4" fill="currentColor" stroke="none" />
+            <path d="M62 9h10" strokeWidth="5" />
+          </g>
+        ))}
+      </g>
+    ),
+  },
+  github: {
+    scale: 0.58,
+    draw: (
+      <g transform="scale(6)" fill="currentColor" stroke="none">
+        <path d="M7.177 3.073 9.573.677A.25.25 0 0 1 10 .854v4.792a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm-2.25.75a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25ZM11 2.5h-1V4h1a1 1 0 0 1 1 1v5.628a2.251 2.251 0 1 0 1.5 0V5A2.5 2.5 0 0 0 11 2.5Zm1 10.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0ZM3.75 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" />
+      </g>
+    ),
+  },
   notes: {
     scale: 0.56,
     // Two binding rings rather than three: at rail size on a 1× display a

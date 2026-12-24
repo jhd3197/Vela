@@ -195,3 +195,20 @@ test("the formatting helpers stand on their own", () => {
   assert.ok(stamp.length > 4 && stamp !== "—", `a real date formats: ${stamp}`);
   assert.equal(formatSurfaceTime("not a date"), "—");
 });
+
+test("surface icons resolve seven distinct local glyphs and an inert fallback", () => {
+  const icon = (name) => render({
+    surface: 1,
+    root: { type: "empty", message: "Ready", icon: name },
+  });
+  const names = ["monitor", "boxes", "container", "activity", "hard-drive", "server", "plug-zap"];
+  const glyphs = new Set(names.map(icon));
+  assert.equal(glyphs.size, names.length);
+  assert.ok(!glyphs.has(icon("unrecognized")));
+  assert.equal(icon("constructor"), icon("https://example.test/image.svg"));
+  assert.doesNotMatch(icon(undefined), /<svg/);
+  for (const markup of glyphs) {
+    assert.match(markup, /aria-hidden="true"/);
+    assert.match(markup, /width="14"/);
+  }
+});

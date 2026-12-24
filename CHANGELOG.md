@@ -23,6 +23,10 @@ until the release workflow prepares a tested server version.
 
 ### Added
 
+- Server windows and dock items now use distinct local icons. GitHub and
+  ServerKit have their own marks in the library and desktop. Companion tiles
+  fall back to their usual mark if an image fails to load.
+
 - **Self-hosted services: the owner sets the connection address.** An app
   whose web connection declares `selfHosted` — for example a panel you run on
   your own network — no longer has its address fixed by the app. Set the
