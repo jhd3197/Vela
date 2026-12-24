@@ -93,7 +93,8 @@ until the release workflow prepares a tested server version.
 
 - **Windows Desktop builds** now check for WebView2 on GitHub-hosted
   runners and install it there when missing. Local developers can check
-  their runtime with `desktop/scripts/check-webview2.ps1`. The installer
+  their runtime with `desktop/scripts/check-webview2.ps1`. The two-device
+  check runs without a WebView2 debugging port by default. The installer
   build checks that reinstalling repairs changed files and uninstalling
   keeps unrelated files in a temporary test folder.
 

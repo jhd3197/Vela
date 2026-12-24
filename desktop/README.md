@@ -108,8 +108,12 @@ Run `cargo test` inside `src-tauri`. Run `python tests/runtime_test.py`
 from this desktop directory to check two real servers with disposable storage.
 After `cargo build --features smoke-test`, run `node tests/devices.cjs`
 and `python tests/windows_smoke.py` from this desktop directory. The library
-test uses the browser worker's playwright-core and a temporary WebView2
-profile. Run one instance of each smoke test at a time. Rebuild with
+test uses a temporary WebView2 profile. The test executable reports the
+visible library controls through its parent process pipes. Playwright
+checks Files in separate Chrome contexts. Setting `VELA_TEST_SHOTS` to a
+folder selects the WebView2 debugging connection for screenshots. The
+regular executable excludes the test driver.
+Run one instance of each smoke test at a time. Rebuild with
 `cargo build` afterward to restore the normal executable.
 
 ## Optional Work window

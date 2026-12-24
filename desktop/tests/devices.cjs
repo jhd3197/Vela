@@ -4,6 +4,7 @@ const fs = require("node:fs"),
   net = require("node:net"),
   assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
+const { createInterface } = require("node:readline");
 // Reuse the Vela dashboard's Playwright install. Only attach to the new,
 // disposable smoke-test instance created below.
 const { chromium } = require(
@@ -16,6 +17,9 @@ let exe =
   path.resolve(__dirname, "../src-tauri/target/debug/vela-desktop.exe");
 const disposable = fs.mkdtempSync(path.join(os.tmpdir(), "vela-library-test-"));
 const portable = process.env.VELA_PORTABLE_TEST === "1";
+// The installed variant exercises WebView2 without opening a debug port.
+// Screenshots and the separate Portable preview use Playwright directly.
+const usePipe = !portable && !process.env.VELA_TEST_SHOTS;
 let root = disposable;
 function stagePortable() {
   assert(process.env.VELA_DEVICE_TEST_EXE);
@@ -50,7 +54,44 @@ async function movePortable() {
 }
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 let proc, browser, page;
+let replies, state;
+
+async function step(action) {
+  if (action) proc.stdin.write(JSON.stringify(action) + "\n");
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(Error("Desktop did not report its library state")),
+      60000,
+    );
+  });
+  try {
+    for (;;) {
+      const { value, done } = await Promise.race([replies.next(), timeout]);
+      if (done) throw Error("Desktop closed the library test pipe");
+      if (!value.startsWith("VELA_TEST ")) continue;
+      state = JSON.parse(value.slice("VELA_TEST ".length));
+      assert(!state.failure, state.failure);
+      return;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function launch() {
+  if (usePipe) {
+    const env = { ...process.env, VELA_SMOKE_ROOT: root, VELA_TEST_PIPE: "1" };
+    delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS;
+    delete env.WEBVIEW2_USER_DATA_FOLDER;
+    proc = spawn(exe, ["--smoke-devices"], { env, windowsHide: true });
+    proc.stderr.pipe(process.stderr, { end: false });
+    replies = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
+    await step();
+    assert.equal(state.color, "rgb(246, 248, 251)");
+    console.log("PASS WebView2 library without a debugging port");
+    return;
+  }
   const sock = net.createServer();
   await new Promise((resolve) => sock.listen(0, "127.0.0.1", resolve));
   const port = sock.address().port;
@@ -61,6 +102,7 @@ async function launch() {
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + port,
   };
   delete env.WEBVIEW2_USER_DATA_FOLDER;
+  delete env.VELA_TEST_PIPE;
   if (portable) {
     env.VELA_PORT = "7700";
     env.VELA_WORK_PORT = "7801";
@@ -84,9 +126,12 @@ async function launch() {
     await wait(250);
   }
   if (!browser) {
-    throw new Error("Desktop started but WebView2 did not connect within 60 seconds", {
-      cause: lastError,
-    });
+    throw new Error(
+      "Desktop started but WebView2 did not connect within 60 seconds",
+      {
+        cause: lastError,
+      },
+    );
   }
   for (let i = 0; i < 50; i++) {
     page = browser
@@ -103,16 +148,27 @@ async function launch() {
   });
   page.setDefaultTimeout(24000);
   if (portable) {
-    await page.locator("#portable strong").filter({
-      hasText: /Unencrypted workspace · <?\d+(?:\.\d)? [GM]iB free of \d+(?:\.\d)? [GM]iB/,
-    }).waitFor();
+    await page
+      .locator("#portable strong")
+      .filter({
+        hasText:
+          /Unencrypted workspace · <?\d+(?:\.\d)? [GM]iB free of \d+(?:\.\d)? [GM]iB/,
+      })
+      .waitFor();
     assert.deepEqual(
       await page.evaluate(() =>
         [null, 0, 1, 42 * 2 ** 20].map((available) =>
-          spaceStatus(available === null ? null : { available, total: 2 ** 36 }),
+          spaceStatus(
+            available === null ? null : { available, total: 2 ** 36 },
+          ),
         ),
       ),
-      ["Space unavailable", "No space left", "<1 MiB free of 64.0 GiB", "42 MiB free of 64.0 GiB"],
+      [
+        "Space unavailable",
+        "No space left",
+        "<1 MiB free of 64.0 GiB",
+        "42 MiB free of 64.0 GiB",
+      ],
     );
   }
   await page.waitForTimeout(600);
@@ -129,8 +185,17 @@ async function stop() {
   page = null;
   await wait(1500);
 }
-const button = (name) => page.getByRole("button", { name, exact: true });
-const click = async (name) => button(name).click();
+const button = (name) =>
+  usePipe
+    ? {
+        waitFor: () =>
+          assert(state.buttons.includes(name), JSON.stringify({ name, state })),
+        isVisible: () => state.buttons.includes(name),
+        isHidden: () => !state.buttons.includes(name),
+      }
+    : page.getByRole("button", { name, exact: true });
+const click = async (name) =>
+  usePipe ? step({ click: name }) : button(name).click();
 const shot = async (name) =>
   process.env.VELA_TEST_SHOTS &&
   page.screenshot({
@@ -217,13 +282,21 @@ async function checkFiles(device, upload) {
   }
 }
 
-async function create(name) {
+async function submitName(name, viaButton = false) {
+  if (usePipe)
+    return step({ name, click: viaButton ? "Create and open" : undefined });
   await page.getByLabel("Device name").fill(name);
-  await page.getByLabel("Device name").press("Enter");
+  if (viaButton) await click("Create and open");
+  else await page.getByLabel("Device name").press("Enter");
+}
+
+async function create(name) {
+  await submitName(name);
   await button("Sleep " + name).waitFor();
-  await page.waitForFunction(
-    () => !document.querySelector("#personal").disabled,
-  );
+  if (!usePipe)
+    await page.waitForFunction(
+      () => !document.querySelector("#personal").disabled,
+    );
 }
 
 async function retryFailedWake() {
@@ -237,7 +310,7 @@ async function retryFailedWake() {
     fs.mkdirSync(lock);
     await click("Wake and open Studio");
     await button("Try again").waitFor();
-    assert(await page.locator("#message").isVisible());
+    assert(usePipe ? state.error : await page.locator("#message").isVisible());
     await checkFiles("Travel", false);
   } finally {
     fs.rmdirSync(lock);
@@ -246,7 +319,10 @@ async function retryFailedWake() {
   await click("Try again");
   await button("Sleep Studio").waitFor();
   assert.equal(directoryOf("Studio"), directory);
-  assert.equal(await page.locator("#list article").count(), 2);
+  assert.equal(
+    usePipe ? state.count : await page.locator("#list article").count(),
+    2,
+  );
   assert(await button("Try again").isHidden());
   console.log("PASS Try again wakes the original device after a failed start");
 }
@@ -274,7 +350,9 @@ async function reopenWithDamagedPeer() {
   await click("Check again " + label);
   await button("Wake and open Travel").waitFor();
   assert.equal(directoryOf("Travel"), directory);
-  console.log("PASS one unreadable name leaves the other device usable and recovers in place");
+  console.log(
+    "PASS one unreadable name leaves the other device usable and recovers in place",
+  );
 }
 (async () => {
   try {
@@ -302,9 +380,10 @@ async function reopenWithDamagedPeer() {
     await shot("empty");
     await create("Studio");
     await click("New device");
-    await page.getByLabel("Device name").fill(" studio ");
-    await click("Create and open");
-    await page.getByText("A device already has this name.").waitFor();
+    await submitName(" studio ", true);
+    const duplicate = "A device already has this name.";
+    if (usePipe) assert.equal(state.problem, duplicate);
+    else await page.getByText(duplicate).waitFor();
     await create("Travel");
     await shot("library");
     client = await chromium.launch({
@@ -312,12 +391,19 @@ async function reopenWithDamagedPeer() {
     });
     await checkFiles("Studio", true);
     await checkFiles("Travel", true);
-    await page.setViewportSize({ width: 410, height: 550 });
-    assert(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    );
+    if (usePipe) {
+      assert(
+        state.width > 0 && state.width <= 410 && state.fits,
+        JSON.stringify(state),
+      );
+    } else {
+      await page.setViewportSize({ width: 410, height: 550 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
     await shot("narrow");
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
@@ -390,6 +476,7 @@ async function reopenWithDamagedPeer() {
       "PASS two windows, duplicate, independent sleep, wake, persistent profiles, restart",
     );
   } catch (e) {
+    if (usePipe) console.log("Last library state", state);
     if (page) {
       console.log(
         (await page.locator("body").innerText({ timeout: 2000 })).slice(0, 420),

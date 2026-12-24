@@ -48,7 +48,7 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
         window.show()?;
         return window.set_focus();
     }
-    WebviewWindowBuilder::new(app, "library", WebviewUrl::App("devices.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "library", WebviewUrl::App("devices.html".into()))
         .title(if cfg!(feature = "vault") {
             "Vela Vault · Devices"
         } else if cfg!(feature = "portable") {
@@ -67,9 +67,38 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(410., 460.)
         .data_directory(crate::profile_root(app)?.join("library"))
         .on_navigation(library_url)
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .build()?;
+        .on_new_window(|_, _| NewWindowResponse::Deny);
+    #[cfg(feature = "smoke-test")]
+    let builder = if test_pipe() {
+        builder
+            .inner_size(410., 550.)
+            .initialization_script(include_str!("../../tests/library-driver.js"))
+    } else {
+        builder
+    };
+    builder.build()?;
     Ok(())
+}
+
+// Hosted Windows can render WebView2 without exposing its debugging port.
+// Only the disposable test launcher exchanges library observations and
+// form/button actions over pipes inherited from its parent test process.
+#[cfg(feature = "smoke-test")]
+fn test_pipe() -> bool {
+    !cfg!(feature = "portable")
+        && std::env::args().nth(1).as_deref() == Some("--smoke-devices")
+        && std::env::var("VELA_TEST_PIPE").as_deref() == Ok("1")
+}
+
+#[cfg(feature = "smoke-test")]
+fn test_step(snapshot: &str) -> Result<Value> {
+    use std::io::Write;
+    const CLOSED: &str = "Library test pipe closed.";
+    writeln!(std::io::stdout(), "VELA_TEST {snapshot}").map_err(|_| CLOSED)?;
+    std::io::stdout().flush().map_err(|_| CLOSED)?;
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).map_err(|_| CLOSED)?;
+    serde_json::from_str(&line).map_err(|_| CLOSED.into())
 }
 
 fn validated(raw: &str) -> Result<String> {
@@ -280,6 +309,10 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
         .map_err(|_| STORAGE)?
         .join("devices");
     tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(feature = "smoke-test")]
+        if action == "test-step" && test_pipe() {
+            return test_step(&value);
+        }
         if action == "personal" && !cfg!(feature = "portable") {
             crate::open_home(&app).map_err(|_| "Could not open the personal server.")?;
             return Ok(Value::Null);
