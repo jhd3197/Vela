@@ -262,7 +262,10 @@ try {
   const field = page.getByLabel('Server', { exact: true });
   assert.equal(await field.getAttribute('aria-invalid'), 'true');
   const help = await field.getAttribute('aria-describedby');
-  assert.equal(help.split(' ').length, 3);
+  const serverId = await field.getAttribute('id');
+  assert.equal(help, `existing-hint ${serverId}-hint ${serverId}-error`);
+  await page.getByText('Server', { exact: true }).click();
+  assert.ok(await field.evaluate((input) => document.activeElement === input));
   for (const id of help.split(' '))
     assert.equal(await page.evaluate((id) => Boolean(document.getElementById(id)), id), true);
   assert.notEqual(
@@ -378,9 +381,14 @@ try {
     'the field keeps the detail; the form keeps what the request itself said',
   );
   assert.equal(await page.getByTestId('hook-form-state').textContent(), 'dirty idle');
+  const errorId = await hookForm.getByRole('alert').getAttribute('id');
+  assert.ok(errorId);
+  assert.equal(await topic.getAttribute('aria-describedby'), errorId);
 
   // A message with no field is about the form.
   await topic.fill('alerts-2');
+  assert.equal(await topic.getAttribute('aria-describedby'), null);
+  assert.equal(await hookForm.getByRole('alert').count(), 0);
   await page.getByRole('button', { name: 'Save topic', exact: true }).click();
   await page.waitForFunction(() => fixture.saves.length === 2);
   await page.evaluate(() => fixture.saves[1].reject(new Error('Cannot reach the Vela backend.')));

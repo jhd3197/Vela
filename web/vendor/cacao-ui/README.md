@@ -1,7 +1,8 @@
 # Cacao UI
 
 React 18 components with optional CSS. The package has no mount, global
-styles, theme manager, server or WebSocket. Import Button, Badge, Stat, Meter and KeyValue from
+styles, theme manager, server or WebSocket. Import Button, Switch, FormField, LoadingState,
+EmptyState, Badge, Stat, Meter and KeyValue from
 `@cacao/ui`. Supply your own classes and slots or explicitly import
 `@cacao/ui/styles.css` and override the variables in `@cacao/ui/tokens` in a
 local theme scope. Import Icon from `@cacao/ui/icons` with a trusted map of
@@ -16,6 +17,26 @@ success or error. Use a link for navigation.
 ```jsx
 <Button type="submit" className="save" pending={saving}>Save</Button>
 ```
+
+Switch is a controlled, non-submitting button. Give it an accessible name with
+`aria-label` or `aria-labelledby`. Its ref points to the native button.
+The host receives the next boolean via `onChange` and owns persistence.
+
+FormField takes one input, select or textarea and places its label, hint and
+error alongside it. It preserves the input ref, ID and existing description
+references. Use `slots.label`, `slots.hint` or `slots.error` for class names.
+
+```jsx
+<Switch aria-label="Notifications" checked={enabled} onChange={setEnabled} />
+<FormField label="Folder" hint="Use a local path" error={error}>
+  <input ref={folder} name="folder" />
+</FormField>
+```
+
+LoadingState announces its children in a status region. Pass an optional
+decorative `indicator` with `aria-hidden`. EmptyState renders `title` as a
+level-two heading, then an optional `description` and any action children.
+Supply translated text and actions in the host. No component starts a request.
 
 KeyValue renders a description list. Pass formatted labels and values, an optional
 stable row ID and an optional tone applied to the value. Rows are uncapped.

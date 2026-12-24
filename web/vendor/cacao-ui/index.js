@@ -1,4 +1,4 @@
-import { createElement as h, forwardRef, Fragment } from 'react';
+import { Children, cloneElement, createElement as h, forwardRef, Fragment, useId } from 'react';
 
 // The host owns the action and its lifetime. A pending action is also disabled.
 export const Button = /* @__PURE__ */ forwardRef(function Button(
@@ -7,6 +7,39 @@ export const Button = /* @__PURE__ */ forwardRef(function Button(
   return h('button', { ...props, ref, type, disabled: disabled || pending,
     'aria-busy': pending || props['aria-busy'] });
 });
+
+// A controlled switch. The host owns its name, value and persistence.
+export const Switch = /* @__PURE__ */ forwardRef(function Switch(
+  { checked, onChange, ...props }, ref,
+) {
+  return h('button', { ...props, ref, type: 'button', role: 'switch',
+    'aria-checked': Boolean(checked), onClick: () => onChange?.(!checked) });
+});
+
+// Keep the label, control and messages as siblings in the host's layout.
+export function FormField({ label, hint, error, children, slots = {} }) {
+  const generatedId = useId();
+  const control = Children.only(children);
+  const id = control.props.id || generatedId;
+  const describedBy = [
+    control.props['aria-describedby'], hint && id + '-hint', error && id + '-error',
+  ].filter(Boolean).join(' ') || undefined;
+  return h(Fragment, null,
+    h('label', { htmlFor: id, className: slots.label }, label),
+    cloneElement(control, { id, 'aria-describedby': describedBy,
+      'aria-invalid': error ? true : control.props['aria-invalid'] }),
+    hint ? h('p', { id: id + '-hint', className: slots.hint }, hint) : null,
+    error ? h('p', { id: id + '-error', className: slots.error, role: 'alert' }, error) : null);
+}
+
+export function LoadingState({ indicator, children, ...root }) {
+  return h('div', { ...root, role: 'status' }, indicator, h('p', null, children));
+}
+
+export function EmptyState({ title, description, children, ...root }) {
+  return h('div', root, h('h2', null, title),
+    description ? h('p', null, description) : null, children);
+}
 
 // Hosts using their own CSS supply the existing classes instead of combining skins.
 export function Badge({ dot = false, dotClassName = 'cacao-dot', children, ...root }) {

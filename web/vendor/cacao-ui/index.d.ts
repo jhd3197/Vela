@@ -4,6 +4,20 @@ import type {
 export const Button: ForwardRefExoticComponent<
   ButtonHTMLAttributes<HTMLButtonElement> & RefAttributes<HTMLButtonElement> & { pending?: boolean }
 >;
+export const Switch: ForwardRefExoticComponent<
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'onClick' | 'type' | 'role' | 'aria-checked'>
+  & RefAttributes<HTMLButtonElement> & { checked: boolean; onChange?: (checked: boolean) => void }
+>;
+export function FormField(props: {
+  label: ReactNode; hint?: ReactNode; error?: ReactNode; children: ReactElement;
+  slots?: { label?: string; hint?: string; error?: string };
+}): ReactElement;
+export function LoadingState(props: Omit<HTMLAttributes<HTMLDivElement>, 'role'> & {
+  indicator?: ReactNode; children: ReactNode;
+}): ReactElement;
+export function EmptyState(props: Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
+  title: ReactNode; description?: ReactNode;
+}): ReactElement;
 export function Badge(props: HTMLAttributes<HTMLSpanElement> & {
   dot?: boolean; dotClassName?: string;
 }): ReactElement;

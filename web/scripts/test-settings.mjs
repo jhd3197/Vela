@@ -311,7 +311,17 @@ try {
     'a saved form is no longer dirty',
   );
   await win.getByRole('button', { name: 'Chat & privacy' }).click();
-  await win.getByRole('switch', { name: 'Remember chat on this device' }).click();
+  const historySwitch = win.getByRole('switch', { name: 'Remember chat on this device' });
+  assert.equal(await historySwitch.getAttribute('aria-checked'), 'true');
+  failSave = true;
+  await historySwitch.press('Space');
+  await win.getByRole('alert').getByText('Fixture save failure').waitFor();
+  assert.equal(await historySwitch.getAttribute('aria-checked'), 'true');
+  assert.equal(await historySwitch.isEnabled(), true);
+  failSave = false;
+  await historySwitch.press('Enter');
+  await win.getByRole('alert').getByText('Fixture save failure').waitFor({ state: 'detached' });
+  await historySwitch.and(page.locator('[aria-checked="false"]:enabled')).waitFor();
   await page.waitForFunction(() => !localStorage.getItem('vela-chat'));
   assert.equal(settings.chat_history, false);
   // Asking again brings the same window forward rather than opening a second.
