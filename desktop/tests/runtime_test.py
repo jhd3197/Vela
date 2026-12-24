@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 HUB = ROOT.parent
@@ -15,6 +15,20 @@ PYTHON = HUB / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/pyth
 
 
 class Devices(unittest.TestCase):
+    def dashboard(self, base):
+        # Each disposable dashboard bootstraps its own local session.
+        session = Request(base + "/api/session", headers={"X-Vela-Bootstrap": "1"})
+        with urlopen(session, timeout=10) as response:
+            token = json.load(response)["token"]
+
+        def request(path, method="GET", payload=None):
+            headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+            data = None if payload is None else json.dumps(payload).encode()
+            with urlopen(Request(base + path, data, headers, method=method), timeout=10) as response:
+                return json.load(response)
+
+        return request
+
     def launch(self, folder):
         directory = folder
         directory.mkdir(exist_ok=True)
@@ -83,6 +97,42 @@ class Devices(unittest.TestCase):
         self.assertEqual(marker.read_text(), "saved")
         self.assertFalse((root / "b" / "data" / "marker").exists())
         self.assertFalse((root / "personal").exists())
+
+    def test_layouts_and_preferences_survive_an_independent_restart(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        studio, first = self.launch(root / "Studio")
+        _, second = self.launch(root / "Travel")
+        home, travel = self.dashboard(first), self.dashboard(second)
+        home("/api/settings", "PATCH", {
+            "theme": "light", "desk": {"wallpaper": "canaima", "labels": False},
+            "rail": {"pinned": ["library"]},
+        })
+        extra = home("/api/desktops", "POST", {"name": "Sketches"})
+        travel("/api/settings", "PATCH", {
+            "theme": "dark", "desk": {"wallpaper": "choroni", "labels": True},
+            "rail": {"pinned": ["ask"]},
+        })
+
+        def check_device(api, name, theme, wallpaper, labels, pin):
+            prefs = api("/api/settings")
+            self.assertEqual(prefs["identity"]["serverName"], name)
+            self.assertEqual(prefs["theme"], theme)
+            self.assertEqual(prefs["rail"]["pinned"], [pin])
+            self.assertEqual(prefs["desk"]["wallpaper"], wallpaper)
+            self.assertIs(prefs["desk"]["labels"], labels)
+            return {item["id"]: item["name"] for item in api("/api/desktops")["desktops"]}
+
+        before = check_device(home, "Studio", "light", "canaima", False, "library")
+        self.assertEqual(before[extra["id"]], "Sketches")
+        self.sleep(studio)
+        peer = check_device(travel, "Travel", "dark", "choroni", True, "ask")
+        self.assertEqual(list(peer.values()), ["Desktop 1"])
+        _, reopened = self.launch(root / "Studio")
+        after = check_device(self.dashboard(reopened), "Studio", "light", "canaima", False, "library")
+        self.assertEqual(after, before)
+        self.assertEqual(check_device(travel, "Travel", "dark", "choroni", True, "ask"), peer)
 
 
 if __name__ == "__main__":
