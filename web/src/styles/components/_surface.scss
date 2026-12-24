@@ -354,6 +354,7 @@
   background: linear-gradient(160deg, var(--green-soft), var(--bg) 75%);
 }
 
+/* On a dark ground the washes run stronger, still read from the theme. */
 [data-theme='dark'] {
   .vela-synth--dawn .vela-synth-wallpaper {
     background: linear-gradient(160deg, var(--surface-dawn-dark), var(--bg) 75%);

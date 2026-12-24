@@ -59,19 +59,6 @@ until the release workflow prepares a tested server version.
   After reinstalling an app, open its surface again. Old windows can no
   longer read from the replacement installation.
 
-- **Opening any desktop window no longer fails on a database an older server
-  release also uses.** Adding the surface window's column changed the views
-  table's shape; writes now name their columns, so they land correctly on
-  both freshly created and in-place migrated databases. (Older releases
-  sharing the file still cannot write to the migrated table — run only one
-  server version against a data directory.)
-
-- **Container deployments honor `VELA_PORT` for the listener.** The
-  container entrypoint read `VELA_PORT` for its gateway configuration but
-  still bound uvicorn to 7700, so a second instance mapped to another host
-  port never answered. It now binds the configured port, and one host can
-  run several Vela containers side by side.
-
 ### Added
 
 - Installed SDK and managed apps can show a packaged PNG on the dashboard.
@@ -85,6 +72,189 @@ until the release workflow prepares a tested server version.
 - Server windows and dock items now use distinct local icons. GitHub and
   ServerKit have their own marks in the library and desktop. Companion tiles
   fall back to their usual mark if an image fails to load.
+
+### Changed
+
+- **Dashboard contributors** can verify the pinned Cacao UI files from the
+  reviewed Cacao checkout. The design guide covers shared controls, form
+  submission and notification behavior.
+
+- **Notifications** stay visible while you hover over them or focus them with
+  the keyboard. Use Enter or Space to dismiss one and move to the next.
+
+- The dashboard now includes pinned Cacao display components. Contributors
+  can build with the existing web install command. No additional checkout
+  or UI server is needed.
+
+## 0.3.0 - 2026-11-24
+
+### Added
+
+- **Controller mode: watchers, an activity line, richer take-over input, and
+  an opt-in desktop preview.** A watcher now says it is watching with
+  `POST /api/desktops/{id}/viewer/heartbeat` — a self-chosen viewer id, a
+  `person` or `controller` kind, a 20-second expiry — and
+  `GET /api/desktops/{id}/viewer` reports the current watchers as counts and
+  kinds only (never ids), so watching can keep a bot's computer awake; the
+  route works in every mode. The same read now carries `activity`: one short line derived
+  from the step actually running ("Running npm run dev", "Clicking 'Re-run
+  failed jobs'" from the observed control's own name), written by both the
+  driven-run protocol and Vela's own loop, shown only while the run is
+  working, expiring on its own, and mirrored as `desktop.activity` events.
+  Take-over input gains a right click (`button: "right"`, the long-press a
+  touch viewer sends) and wheel/drag scrolling (`kind: "scroll"` with the
+  wheel's own `dx`/`dy`, bounded at 4000 pixels) through the same one-writer
+  lease as every other person input; buttons outside `left`/`right`/`middle`
+  and scrolls with no direction are refused with `422` before they can reach
+  the browser, and terminals and editors keep refusing clicks and scrolls
+  with their plain sentences. And `GET /api/desktops/{id}/frame` answers one
+  PNG of the whole desktop — only in controller mode, only to the controller
+  token, and only when the controller set `VELA_CONTROLLER_DESKTOP_FRAME=1`
+  (off by default everywhere, the `computer` image included). It is a
+  composite of the existing per-window frames placed by the desktop's own
+  layout at 1280×800 — never a screen capture — so windows the per-view
+  frame route refuses (owner surfaces, the approval prompt) stay out of it
+  by construction; the answer carries a content `ETag` with `304` support
+  and a revision header, and composing is rate-limited and cached.
+  Discovery (`GET /api/controller`) now reports `protocol: 5` and advertises
+  `desktopFrame` only while the preview is switched on, and the `computer`
+  image label carries the same protocol. Everywhere outside controller mode
+  the never-capture-the-desktop rule stands exactly as before. See
+  [the controller mode guide](docs/CONTROLLER-MODE.md#who-is-watching-and-what-it-is-doing).
+
+- **Controller mode: workspace files and a plain-text editor.** A
+  controller-mode Vela (and only a controller-mode Vela) now serves its
+  workspace as a built-in **Workspace** share through the existing Files
+  app routes and rules — browsing, download and trash behave exactly as
+  they do for any share, and `..`, absolute paths, drive letters and
+  symlinks pointing out refuse with the same `403`. The driven-run tool
+  catalogue and Vela's own loop gain four controller-mode-only tools on the
+  same surface as the terminal's: `workspace_list`, `workspace_read`
+  (UTF-8 text with the file's content-hash revision, sliced by `offset`/
+  `limit`, capped with a head-and-tail marker), `workspace_write` (atomic,
+  1 MB cap, and a save naming the revision it expected is refused with a
+  `conflict` when somebody saved first) and `editor_open` (one workspace
+  file in a plain-text editor window, opened or focused). The editor is a
+  view: a watcher reads a text frame — the file's current content and
+  revision — from the existing frame route, and a person edits through the
+  same take-over lease as any other view, sending the file's whole new text
+  while they hold control; a driver's steps answer `person_driving` in that
+  time. For the controller itself, `POST /api/desktops/{id}/editor` opens
+  or focuses the editor window for a path, and `GET`/`PUT
+  /api/desktops/{id}/editor/content` read and atomically write a file's
+  content with its revision, the PUT refusing a stale `expectedRevision`
+  with `409`. Editor windows close with their desktop, on agent off, on
+  restore quiesce and on shutdown, keeping no process behind them. Outside
+  controller mode nothing changes: there is no share, the tools are not
+  listed and refuse as unknown, the routes answer `404`, and the no-paths
+  rule for agents stands exactly as before. Discovery (`GET /api/controller`)
+  now reports `protocol: 4` with `workspace` and `editor` features, and the
+  `computer` image label carries the same protocol. See
+  [the controller mode guide](docs/CONTROLLER-MODE.md#workspace-files-and-a-plain-text-editor).
+
+- **Controller mode: a terminal inside the bot's computer.** A controller-mode
+  Vela (and only a controller-mode Vela) now offers its agent a real shell
+  through five tools on the driven-run surface and Vela's own loop:
+  `terminal_open` (a window, a `bash`-or-`sh` shell on a pseudo-terminal, and
+  an environment rooted at the workspace — `cwd` in `/workspace`,
+  `HOME=/workspace/.home`, npm prefix, `PYTHONUSERBASE` and PIP user installs
+  under `/workspace/.local`, `PATH` starting at its `bin` — built fresh so no
+  Vela secret reaches it), `terminal_run` (one command line, capped timeout,
+  `waitFor: exit|output|none`, returning the real exit code when finished and
+  capped head/tail output), `terminal_read` (incremental, cursor-based),
+  `terminal_write` (text or one named key, Ctrl-C included) and
+  `terminal_close`. Terminals are views: a watcher reads a text frame from the
+  existing frame route, and a person's input goes through the same take-over
+  lease as any other view, so a person holding control still answers a
+  driver's steps with `person_driving`. Up to four terminals per desktop,
+  256 KB of scrollback each, everything killed with the desktop, on agent
+  off, on restore quiesce and on shutdown; cancelling a run kills only the
+  terminals that run started, while a finished run leaves its dev servers
+  running. Outside controller mode nothing changes: the tools are not listed
+  and refuse as unknown, the no-shell rule for agent desktops stands exactly
+  as before, and a controller-mode Vela without a POSIX pty reports no
+  `terminal` feature and refuses cleanly. Discovery (`GET /api/controller`)
+  now reports `protocol: 3` with a `terminal` feature, and the `computer`
+  image label carries the same protocol. See
+  [the controller mode guide](docs/CONTROLLER-MODE.md#a-terminal-inside-the-computer).
+
+### Fixed
+
+- **A retried driven-run step returns the recorded answer, budget included.**
+  `POST .../driven-runs/{runId}/steps` is idempotent on `clientStepId`, but
+  the replayed answer rebuilt the run's budget live, so a retry could report
+  different `activeSeconds` than the answer it was repeating. The budget is
+  now recorded with the step's answer and returned unchanged on a retry; the
+  run record (`GET /api/desktops/{id}/tasks/{runId}`) remains the place for
+  the run's live counters.
+
+- **The desk's Flows widget counts runs by the local day across a clock
+  change.** The "today" counts and the week of bars behind
+  `GET /api/automations/status` carried today's UTC offset across the whole
+  week, so right after a clock change a run from the first hour of a day was
+  charted on the day before. Each day's boundary is now that date's own
+  local midnight.
+
+## 0.2.0 - 2026-11-24
+
+### Added
+
+- **Controller mode: a driver API for step-by-step agent runs.** A
+  controller application (such as CachiBot) can now drive an agent desktop
+  one tool call at a time while Vela keeps enforcing everything its own
+  model loop enforces: `POST /api/desktops/{id}/driven-runs` starts a
+  `driven` run (one per desktop, idempotent on `clientRequestId`, never
+  queued, never auto-resumed after a restart — reconcile marks it
+  interrupted like any other run), `POST .../driven-runs/{runId}/steps`
+  executes exactly one call through the existing tool surface — idempotent on
+  `clientStepId`, answered by `result`, `refusal`, `approval` or
+  `needsPerson` — and `POST .../finish` / `.../cancel` end it. A step needing
+  approval returns it, and reading the step back (`GET
+  .../steps/{clientStepId}`) settles it once the owner has answered through
+  the ordinary approvals route; `GET .../driven-runs/tools` exposes the tool
+  catalogue as JSON schemas for the controller to register. Approvals,
+  budgets, effects and unanswered-request outcomes, take-over (a step while
+  a person holds control answers a `person_driving` refusal), events,
+  retention and the run concurrency limits all behave as they do for Vela's
+  own loop. The routes exist only in controller mode and answer 404
+  everywhere else; discovery (`GET /api/controller`) now reports `protocol:
+  2` with a `driver` feature. See
+  [the controller mode guide](docs/CONTROLLER-MODE.md).
+
+- **Controller mode for a container one controller process owns.** A Vela
+  container can now start with `python -m vela.computer` in controller mode:
+  a controller application (such as CachiBot, running one Vela per bot)
+  publishes the port on the host's `127.0.0.1` only and drives Vela with a
+  per-container bearer token read once from the file named by
+  `VELA_CONTROLLER_TOKEN_FILE` — a token passed as an environment variable
+  is refused, so it never shows in `docker inspect`. Every `/api/` route
+  requires the token except `/api/health`, app icons, automation webhooks
+  with their own secret, and the per-app session routes, which keep their
+  scoped app and agent tokens. Person sign-in, app lock, phone access,
+  device pairing and self-update are refused (the update capability reports
+  `controller`; replacing the container is the controller's job), repeated
+  bad tokens are throttled like the login, and `GET /api/controller` with
+  the token reports the mode, version, protocol and controller features.
+  Dashboard pages answer a short plain-text explanation instead of the app,
+  while `/apps/` windows and the agent host keep working for agent desktops.
+  Local and remote modes are unchanged. See
+  [the controller mode guide](docs/CONTROLLER-MODE.md).
+
+- **A `computer` image target for controller mode.** The repository's
+  Dockerfile now also builds the image a controller application (such as
+  CachiBot) creates on the user's machine on first use and runs one
+  container of per bot: `docker build --target computer`. The image starts
+  `python -m vela.computer` as a fixed unprivileged uid/gid (10001), with the
+  pinned agent desktop browser runtime installed (playwright-core from the
+  lockfile, Chromium with its system libraries, a Node 22 runtime for the
+  worker) and no other toolchains — a bot installs its own tools into
+  `/workspace`. The token still comes only from the file
+  `VELA_CONTROLLER_TOKEN_FILE` names (defaulting to
+  `/run/secrets/vela-controller-token`): there is no token build argument and
+  no token environment variable. `/data` and `/workspace` are volumes, the
+  port is 7700, health is checked against `/api/health` with Python, and the
+  image builds for linux/amd64 and linux/arm64. The default image target is
+  unchanged. See [the controller mode guide](docs/CONTROLLER-MODE.md).
 
 - **Self-hosted services: the owner sets the connection address.** An app
   whose web connection declares `selfHosted` — for example a panel you run on
@@ -107,6 +277,66 @@ until the release workflow prepares a tested server version.
   again raises its window instead of opening a copy. Buttons the document
   shows are inert for now: the viewer is read-only. See
   [the app contract](docs/CONTRACT.md#app-served-surface-windows).
+
+### Changed
+
+- **Settings has one consistent layout.** Every section now uses the same
+  pattern: a heading, a card of settings, then that group's buttons and
+  messages. Each setting shows its name and a sentence on the left and its
+  control on the right. Every on/off choice is a switch. This replaces the
+  mix of On/Off buttons, checkboxes and chips. Facts like the version or the
+  data folder are rows in the same cards. A save error now appears under the
+  group it belongs to, not at the top or bottom of the window. Text fields,
+  dropdowns and text boxes look the same everywhere in the dashboard.
+  Notification events are switches with a line saying what each one sends.
+  For contributors, settings screens are built from
+  `components/settings/SettingsKit.jsx`, described in
+  [the design system](docs/DESIGN.md#settings-surfaces). Two new check-time
+  guards fail the build if a settings screen goes back to the old classes, or
+  if a stylesheet is never imported.
+
+- **Contributors branch off `dev` for each change.** Work now lands through a
+  short-lived feature branch and a pull request with green checks, merged
+  with a regular merge commit (never squash); only the reviewed `dev` →
+  `main` promotion releases.
+
+### Fixed
+
+- **Opening any desktop window no longer fails on a database an older server
+  release also uses.** Adding the surface window's column changed the views
+  table's shape; writes now name their columns, so they land correctly on
+  both freshly created and in-place migrated databases. (Older releases
+  sharing the file still cannot write to the migrated table — run only one
+  server version against a data directory.)
+
+- **Container deployments honor `VELA_PORT` for the listener.** The
+  container entrypoint read `VELA_PORT` for its gateway configuration but
+  still bound uvicorn to 7700, so a second instance mapped to another host
+  port never answered. It now binds the configured port, and one host can
+  run several Vela containers side by side.
+
+- **The name fields in Settings › General are styled again.** Their styles
+  were in a stylesheet nothing imported, so they showed as plain browser
+  boxes. Buttons in Settings were also drawn at body size instead of button
+  size.
+
+- **The test suite and the download smoke test run on the macOS 15 CI
+  runners.** The macOS image moved to macOS 15, where the system holds the
+  standard-library HTTP server's startup name lookup behind the
+  local-network privacy prompt; a test server that had bound its port then
+  sat unreachable for tens of seconds, so managed-app tests timed out
+  waiting for readiness. The loopback servers the tests stand up — the
+  managed-app fixture and the update and browser-gateway stand-ins — now
+  bind and listen in one step, like the real services they stand in for.
+  No engine or dashboard behavior changes.
+
+## 0.1.21 - 2026-10-01
+
+No additional release notes were provided.
+
+## 0.1.20 - 2026-09-30
+
+### Added
 
 - **Apps can use web APIs that need a key or token.** An app can now declare
   one public HTTPS service it talks to, such as `api.github.com`. The install
@@ -147,32 +377,6 @@ until the release workflow prepares a tested server version.
   in front, minimized, maximized or in one half.
 
 ### Changed
-
-- **Dashboard contributors** can verify the pinned Cacao UI files from the
-  reviewed Cacao checkout. The design guide covers shared controls, form
-  submission and notification behavior.
-
-- **Notifications** stay visible while you hover over them or focus them with
-  the keyboard. Use Enter or Space to dismiss one and move to the next.
-
-- The dashboard now includes pinned Cacao display components. Contributors
-  can build with the existing web install command. No additional checkout
-  or UI server is needed.
-
-- **Settings has one consistent layout.** Every section now uses the same
-  pattern: a heading, a card of settings, then that group's buttons and
-  messages. Each setting shows its name and a sentence on the left and its
-  control on the right. Every on/off choice is a switch. This replaces the
-  mix of On/Off buttons, checkboxes and chips. Facts like the version or the
-  data folder are rows in the same cards. A save error now appears under the
-  group it belongs to, not at the top or bottom of the window. Text fields,
-  dropdowns and text boxes look the same everywhere in the dashboard.
-  Notification events are switches with a line saying what each one sends.
-  For contributors, settings screens are built from
-  `components/settings/SettingsKit.jsx`, described in
-  [the design system](docs/DESIGN.md#settings-surfaces). Two new check-time
-  guards fail the build if a settings screen goes back to the old classes, or
-  if a stylesheet is never imported.
 
 - **The top bar sits beside the rail.** The rail now runs the full height of
   the window and the top bar starts beside it. The bar stays blank on an empty
@@ -218,11 +422,6 @@ until the release workflow prepares a tested server version.
   tests` still runs the same suite serially.
 
 ### Fixed
-
-- **The name fields in Settings › General are styled again.** Their styles
-  were in a stylesheet nothing imported, so they showed as plain browser
-  boxes. Buttons in Settings were also drawn at body size instead of button
-  size.
 
 - **Settings on a phone respects reduced motion.** With reduced motion turned
   on, the Settings screens no longer slide in.
