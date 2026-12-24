@@ -23,6 +23,10 @@ until the release workflow prepares a tested server version.
 
 ### Added
 
+- SDK apps can check which services their current window supports and which
+  capabilities were granted. They can also preview a user-selected UTF-8
+  text file up to 100,000 bytes locally before asking to save it.
+
 - Server windows and dock items now use distinct local icons. GitHub and
   ServerKit have their own marks in the library and desktop. Companion tiles
   fall back to their usual mark if an image fails to load.
