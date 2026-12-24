@@ -188,8 +188,9 @@ How it is coloured, spaced and drawn — the tokens, the primitive layer and how
 theme works — is in [the design system guide](DESIGN.md).
 
 The dashboard pins a source snapshot of `@cacao/ui` in `web/vendor/cacao-ui`.
-The dashboard's Pill, Stat and Meter adapters still own the Vela classes and
-formatting. Vela supplies React, styles and its local icon map. A normal
+The adapters keep Vela's class names, labels, formatting and icon map.
+Cacao provides shared React controls, layout helpers, dialog behavior and
+notification timers. Vela supplies React and the product styles. A normal
 `npm ci` needs no Cacao checkout, Python UI server or registry publication.
 
 To review an update, run `npm ci`, `npm test`, then
@@ -198,6 +199,15 @@ Compare that new directory with the pinned files, including the peer range
 and package exports. Adopt the complete snapshot together, update the web
 lockfile and verify a clean install. Compare both bases with the previous
 dashboard and run `node web/scripts/test-shared-ui.mjs` before merging.
+
+From the reviewed Cacao revision, run
+`node snapshot.mjs --check ../../vela/web/vendor/cacao-ui` in `Cacao/ui`
+when the repositories are siblings. This compares the complete runtime
+snapshot without editing it. It allows CRLF and LF line endings and reports
+unexpected files, including copied development tools. Other applications
+can stay on their own tested snapshots. To roll back a control family,
+restore the previous snapshot, lockfile and affected Vela adapters together,
+then repeat the clean install, build and browser checks.
 
 | Location | Responsibility |
 | --- | --- |

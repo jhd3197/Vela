@@ -148,6 +148,10 @@ until the release workflow prepares a tested server version.
 
 ### Changed
 
+- **Dashboard contributors** can verify the pinned Cacao UI files from the
+  reviewed Cacao checkout. The design guide covers shared controls, form
+  submission and notification behavior.
+
 - **Notifications** stay visible while you hover over them or focus them with
   the keyboard. Use Enter or Space to dismiss one and move to the next.
 

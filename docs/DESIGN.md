@@ -154,6 +154,26 @@ looks right under a theme written next year.
    A bar chart of nothing reads as a measurement of zero that was never taken.
 4. Keep the widget's default `w`/`h` so saved boards do not reflow.
 
+## Choosing shared controls
+
+Use the Vela adapters in `web/src/components/ui` and
+`web/src/components/ds`. Keep the visual choices in Vela. A product theme
+can change a token or a host class without modifying the pinned Cacao source.
+
+| Need | Use |
+| --- | --- |
+| Perform an action | `Button` defaults to `type="button"`. Set `type="submit"` for a form submission. Use `pending` while an action is busy. |
+| Navigate or choose a file | Keep the existing link or file input and its associated label. |
+| Display a labelled input or toggle | `FormField` associates help and errors with the control. Give each `Switch` an accessible name. |
+| Show an empty result or an active request | Use `EmptyState` or `LoadingState` and supply the page wording. |
+| Ask for a decision | Use the confirmation provider or a `Dialog`. Vela puts dialogs and drawers outside the clipped desktop. |
+| Report a completed action | Call `pushToast(message, 'success')` from `useApps()`. The shell owns the notification region. Keep errors that require correction beside the affected field. |
+
+For example, `<Button size="small" variant="primary" onClick={retry}>Retry</Button>`
+uses the current Vela button rules. Keep keyboard focus and disabled states
+visible in both themes. Chart geometry, the desktop window manager, app
+permissions and the choice of when to save remain in Vela.
+
 ## Settings surfaces
 
 Every settings screen — each section of Settings, and anything else that
