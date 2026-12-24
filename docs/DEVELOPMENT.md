@@ -1542,9 +1542,13 @@ python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases
 
 Choose a fresh bundle directory. The first command tests a packaged two-device
 session with disposable profiles before producing the user executable. The
-second checks the extracted payload before creating the per-user installer
-and its checksum. This test leaves the Start menu, registry and installed
-devices untouched. Close Desktop before testing an upgrade manually.
+second installs the payload in a temporary folder, checks every file, then
+verifies that reinstalling repairs a changed dashboard and README. It checks
+that uninstall removes all packaged files and preserves an unrelated file
+before creating the per-user installer and its checksum. The test build skips
+Start menu shortcuts, uninstall registration and application launch. Test a
+real upgrade and those integrations in a clean Windows account with Desktop
+closed.
 
 The Windows checks retain a preview artifact. Only the reviewed release
 workflow publishes the installer alongside all Server downloads. The fixed

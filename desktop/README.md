@@ -64,10 +64,11 @@ Windows user. The separate portable workspace uses its own folder. Uninstalling 
 For a developer build, install Inno Setup 6 or set `ISCC_PATH` to its
 compiler. After building and testing a portable folder, use Python 3.11+
 to run `python scripts/build_installer.py target/portable target/setup`.
-Choose a fresh output directory. A file-only test extracts the same payload
-into temporary storage and compares it with the portable folder before
-writing the preview installer and its SHA-256 file. This check does not
-exercise Start menu integration, upgrade or uninstall.
+Choose a fresh output directory. The builder installs a test copy in temporary
+storage, changes two files, then reinstalls and checks every file. It also
+checks that uninstall removes the payload and preserves an unrelated file.
+Test Start menu integration, Windows registration and upgrades from an
+earlier release separately in a clean Windows account.
 
 ## Developer build on Windows
 

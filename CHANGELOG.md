@@ -93,7 +93,9 @@ until the release workflow prepares a tested server version.
 
 - **Windows Desktop builds** now check for WebView2 on GitHub-hosted
   runners and install it there when missing. Local developers can check
-  their runtime with `desktop/scripts/check-webview2.ps1`.
+  their runtime with `desktop/scripts/check-webview2.ps1`. The installer
+  build checks that reinstalling repairs changed files and uninstalling
+  keeps unrelated files in a temporary test folder.
 
 - **Dashboard contributors** can verify the pinned Cacao UI files from the
   reviewed Cacao checkout. The design guide covers shared controls, form
