@@ -97,6 +97,10 @@ until the release workflow prepares a tested server version.
 
 ### Changed
 
+- The dashboard now includes pinned Cacao display components. Contributors
+  can build with the existing web install command. No additional checkout
+  or UI server is needed.
+
 - **Settings has one consistent layout.** Every section now uses the same
   pattern: a heading, a card of settings, then that group's buttons and
   messages. Each setting shows its name and a sentence on the left and its

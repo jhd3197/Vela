@@ -187,6 +187,18 @@ The dashboard lives in `web/src/`. Reuse these foundations when adding a feature
 How it is coloured, spaced and drawn — the tokens, the primitive layer and how a
 theme works — is in [the design system guide](DESIGN.md).
 
+The dashboard pins a source snapshot of `@cacao/ui` in `web/vendor/cacao-ui`.
+The dashboard's Pill, Stat and Meter adapters still own the Vela classes and
+formatting. Vela supplies React, styles and its local icon map. A normal
+`npm ci` needs no Cacao checkout, Python UI server or registry publication.
+
+To review an update, run `npm ci`, `npm test`, then
+`node snapshot.mjs ../candidate` in the Cacao repository's `ui` directory.
+Compare that new directory with the pinned files, including the peer range
+and package exports. Adopt the complete snapshot together, update the web
+lockfile and verify a clean install. Compare both bases with the previous
+dashboard and run `node web/scripts/test-shared-ui.mjs` before merging.
+
 | Location | Responsibility |
 | --- | --- |
 | `styles/main.scss` | Stylesheet entry point; ordered Sass `@use` modules |
