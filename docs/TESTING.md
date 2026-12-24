@@ -476,6 +476,7 @@ node web/scripts/test-connections.mjs
 node web/scripts/test-connected-apps.mjs
 node web/scripts/test-managed-apps.mjs
 node web/scripts/test-shared-ui.mjs
+node web/scripts/test-surface-window.mjs
 node web/scripts/test-launchpad.mjs
 node web/scripts/test-rail.mjs
 node web/scripts/test-dashboard.mjs
