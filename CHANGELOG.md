@@ -61,6 +61,10 @@ until the release workflow prepares a tested server version.
 
 ### Added
 
+- The [Windows portable preview guide](docs/PORTABLE.md) explains how to
+  move a library of devices, back up its unencrypted data and stop the
+  devices before removing the drive.
+
 - Installed SDK and managed apps can show a packaged PNG on the dashboard.
   Vela checks the file, refreshes it when its contents change and keeps a
   fallback for missing or invalid artwork. Existing built-in marks stay in place.

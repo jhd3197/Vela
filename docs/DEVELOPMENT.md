@@ -2,6 +2,13 @@
 
 This setup is for changing Vela's source. Normal users run the packaged server.
 
+The separate [Windows portable preview](PORTABLE.md) starts one server per
+device. The launcher sets `VELA_DATA_DIR` before importing Vela and binds
+a loopback listener. The default app sources and Downloads folder follow
+the data directory. Explicit host paths, including additional file shares,
+can still point outside it. Test relocation with
+`python scripts/run-python-tests.py test_portable_workspace.py`.
+
 Requires Python 3.10+ and Node.js 22.13 or later in the 22.x line (or Node.js 24+).
 Clone the hub and prepare a Python virtual
 environment using your platform's activation command:
