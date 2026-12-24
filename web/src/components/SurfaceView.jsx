@@ -24,7 +24,7 @@ import {
   Square,
   StackSimple,
 } from '@phosphor-icons/react';
-import { Bars, Card, KeyValue, Meter, Sparkline, Stat, Tag } from './ds/index.js';
+import { Bars, Card, KeyValue, Meter, Rows, Sparkline, Stat, Tag } from './ds/index.js';
 import { formatSurfaceValue } from './surface-format.js';
 
 // The contract's tones onto the design system's. Nothing maps to accent: an
@@ -315,34 +315,26 @@ function Progress({ node, style }) {
  * is not a host's call to make.
  */
 function List({ node, style }) {
-  const rows = (node.rows || []).filter((row) => row && typeof row === 'object');
-  if (!rows.length) return null;
-  return (
-    <ul className="vela-rows vela-surface-list" style={style}>
-      {rows.map((row, index) => (
-        <li className="vela-row" key={row.id || index}>
-          {row.icon ? (
-            <SurfaceIcon name={row.icon} />
-          ) : (
-            <span className="vela-row-dot" data-tone={toneOf(row.tone)} aria-hidden="true" />
-          )}
-          <span className="vela-row-text">
-            <span className="vela-row-label">{row.label}</span>
-            {row.detail ? <span className="vela-row-detail">{row.detail}</span> : null}
-          </span>
-          {typeof row.progress === 'number' ? (
-            <span className="vela-row-tail vela-surface-list-meter">
-              <Meter percent={row.progress} />
-            </span>
-          ) : row.badge ? (
-            <span className="vela-row-tail">
-              <Tag tone={toneOf(row.tone)}>{row.badge}</Tag>
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
+  const rows = (node.rows || [])
+    .filter((row) => row && typeof row === 'object')
+    .map((row, index) => {
+      const tone = toneOf(row.tone);
+      const progress = typeof row.progress === 'number';
+      return {
+        id: row.id || index,
+        label: row.label,
+        detail: row.detail,
+        tone,
+        lead: row.icon ? <SurfaceIcon name={row.icon} /> : null,
+        tailClassName: progress ? 'vela-surface-list-meter' : undefined,
+        tail: progress ? (
+          <Meter percent={row.progress} />
+        ) : row.badge ? (
+          <Tag tone={tone}>{row.badge}</Tag>
+        ) : null,
+      };
+    });
+  return <Rows rows={rows} uncapped className="vela-surface-list" style={style} />;
 }
 
 /** The desk's key/value drawing, again without the widget cap. */

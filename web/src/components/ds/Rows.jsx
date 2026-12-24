@@ -7,8 +7,8 @@
  */
 const MAX_ROWS = 8;
 
-export default function Rows({ rows = [], className = '', ...rest }) {
-  const shown = rows.slice(0, MAX_ROWS);
+export default function Rows({ rows = [], uncapped = false, className = '', ...rest }) {
+  const shown = uncapped ? rows : rows.slice(0, MAX_ROWS);
   if (shown.length === 0) return null;
   const classes = ['vela-rows', className].filter(Boolean).join(' ');
   return (
@@ -20,7 +20,11 @@ export default function Rows({ rows = [], className = '', ...rest }) {
             <span className="vela-row-label">{row.label}</span>
             {row.detail ? <span className="vela-row-detail">{row.detail}</span> : null}
           </span>
-          {row.tail ? <span className="vela-row-tail">{row.tail}</span> : null}
+          {row.tail ? (
+            <span className={['vela-row-tail', row.tailClassName].filter(Boolean).join(' ')}>
+              {row.tail}
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>

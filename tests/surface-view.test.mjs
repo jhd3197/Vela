@@ -71,6 +71,28 @@ test("read-only status surfaces preserve zero, unavailable and fractional measur
   assert.match(rendered.degraded, /width:92\.75%/);
 });
 
+test("surface lists keep all valid rows and prefer a zero meter over a badge", () => {
+  const list = (rows) => render({ surface: 1, root: { type: "list", span: 2, rows } });
+  const html = list([
+    null,
+    "ignored",
+    { label: "CPU", progress: 0, badge: "hidden", icon: "monitor" },
+    { label: "State", detail: "Local", tone: "warn", badge: "Check" },
+    ...Array.from({ length: 9 }, (_, i) => ({ label: "Task " + i })),
+  ]);
+  assert.match(html, /<ul class="vela-rows vela-surface-list" style="grid-column:span 2">/);
+  assert.equal((html.match(/<li class="vela-row">/g) || []).length, 11);
+  assert.match(html, /vela-surface-icon/);
+  assert.match(html, /vela-row-tail vela-surface-list-meter/);
+  assert.match(html, /aria-valuenow="0"/);
+  assert.match(html, /vela-row-dot" data-tone="amber"/);
+  assert.match(html, /vela-row-detail">Local</);
+  assert.match(html, /data-tone="amber">Check</);
+  assert.match(html, />Task 8</);
+  assert.doesNotMatch(html, />hidden<|ignored/);
+  assert.doesNotMatch(list([null]), /<ul/);
+});
+
 test("a version this host does not know is refused whole, never drawn in part", () => {
   for (const surface of [null, { surface: 2, root: { type: "text", value: "secret" } }, {}]) {
     const markup = render(surface);
