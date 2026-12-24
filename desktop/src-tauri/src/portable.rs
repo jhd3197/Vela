@@ -86,34 +86,6 @@ pub fn check_child(path: &Path, directory: bool) -> io::Result<()> {
     }
 }
 
-// Query the workspace volume. For a vault the launcher and the mounted
-// devices can be on different volumes with different space limits.
-#[cfg(windows)]
-pub fn capacity(root: &Path) -> Option<serde_json::Value> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetDiskFreeSpaceExW(
-            root: *const u16,
-            available: *mut u64,
-            total: *mut u64,
-            free: *mut u64,
-        ) -> i32;
-    }
-    let path: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
-    let (mut available, mut total) = (0, 0);
-    // The NUL-terminated path and both writable outputs live through this call.
-    let ok = unsafe {
-        GetDiskFreeSpaceExW(
-            path.as_ptr(),
-            &mut available,
-            &mut total,
-            std::ptr::null_mut(),
-        )
-    };
-    (ok != 0).then(|| serde_json::json!({"available":available,"total":total}))
-}
-
 #[cfg(all(windows, not(feature = "smoke-test"), not(feature = "vault")))]
 pub fn report() {
     #[link(name = "user32")]
@@ -131,18 +103,6 @@ pub fn report() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(windows)]
-    #[test]
-    fn capacity_needs_an_existing_workspace_path() {
-        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-        assert!(capacity(&root).is_none());
-        fs::create_dir(&root).unwrap();
-        let info = capacity(&root).unwrap();
-        let total = info["total"].as_u64().unwrap();
-        assert!(total > 0 && info["available"].as_u64().unwrap() <= total);
-        fs::remove_dir(root).unwrap();
-    }
-
     #[test]
     fn portable_requires_a_valid_writable_exclusive_workspace() {
         let base = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());

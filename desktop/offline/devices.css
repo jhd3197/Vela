@@ -51,8 +51,17 @@ dialog h2 { margin-bottom: 18px }
 article { background: #1b2330; border: 1px solid var(--line); padding: 21px 22px; gap: 20px; border-radius: 14px }
 .screen { width: 82px; flex: none }
 .details { flex: 1; min-width: 0 }
-.details span { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 14px; color: var(--muted) }
-.details span:before { content: ""; border-radius: 50%; background: #8390a5; height: 7px; width: 7px }
+.device-info, .details span { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--muted) }
+.device-info { flex-wrap: wrap; column-gap: 10px }
+.details span:before { content: ""; border-radius: 50%; background: #8390a5; height: 7px; width: 7px; flex: none }
+.device-info .storage { min-height: 28px; padding: 0 5px; color: #c9b0ff; border-radius: 5px }
+#storage dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; font-size: 14px }
+#storage dt { color: var(--muted) }
+#storage dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
+#storage p { font-size: 14px; overflow-wrap: anywhere }
+#storage details { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px }
+#storage summary { cursor: pointer; color: #c9b0ff; font-size: 14px; font-weight: 600 }
+#backup-tip { margin-top: 8px; user-select: text }
 .running span:before { background: #2fd3f6 }
 #note, #status { margin-top: 18px; font-size: 14px }
 #status { color: #c9b0ff }

@@ -3,6 +3,7 @@
 mod devices;
 #[cfg(feature = "portable")]
 mod portable;
+mod storage;
 #[cfg(feature = "vault")]
 mod vault;
 use std::{

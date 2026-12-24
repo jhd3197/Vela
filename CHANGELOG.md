@@ -69,6 +69,8 @@ until the release workflow prepares a tested server version.
   straight to Devices. **Restart** closes and reopens just the selected
   device. If startup fails, **Try again** reopens the saved
   device. If one device’s name cannot be read, the others stay available.
+  **Storage** shows the device and dashboard sizes and free drive space
+  without waking the device.
   To start directly on a configured server, use `--server`. Choose
   `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
   users can keep their current setup and update it separately.

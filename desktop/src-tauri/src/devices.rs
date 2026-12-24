@@ -284,8 +284,7 @@ fn records(root: &Path) -> Result<Vec<Device>> {
     for entry in fs::read_dir(root).map_err(|_| STORAGE)? {
         let entry = entry.map_err(|_| STORAGE)?;
         let id = entry.file_name().to_string_lossy().into_owned();
-        if id.len() != 32
-            || !id.bytes().all(|b| b.is_ascii_hexdigit())
+        if !crate::storage::valid_device_id(&id)
             || !entry.file_type().map_err(|_| STORAGE)?.is_dir()
         {
             continue;
@@ -340,6 +339,13 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
             crate::open_home(&app).map_err(|_| "Could not open the personal server.")?;
             return Ok(Value::Null);
         }
+        // Read-only estimates may involve many files. Never hold the runtime
+        // mutex while measuring a device or wake it just to show its size.
+        if action == "storage" {
+            return crate::storage::summary(&root, &value).ok_or_else(|| {
+                "Cannot read this device’s storage. Check the drive and refresh.".into()
+            });
+        }
         let library = app.state::<Library>();
         let mut active = library.0.lock().map_err(|_| STORAGE)?;
         active.retain(|_, runtime| runtime.running());
@@ -378,7 +384,7 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
         }
         #[cfg(all(windows, feature = "portable"))]
         if action == "capacity" {
-            return Ok(crate::portable::capacity(&root).unwrap_or(Value::Null));
+            return Ok(crate::storage::capacity(&root).unwrap_or(Value::Null));
         }
         if action == "list" {
             return Ok(Value::Array(

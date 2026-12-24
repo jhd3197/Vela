@@ -15,6 +15,8 @@ or other traces. Devices share the host operating system and permissions.
    to refresh it. If space is unavailable, check the drive in File Explorer.
    Enter a name and choose **Create and open**. Use **New device** for another.
 3. Use **Sleep** to stop one device. Choose **Wake and open** to resume it.
+   Choose **Storage** to check that device’s folder and dashboard profile
+   sizes without waking it. **Refresh** also checks free space on the drive.
    Your normal installed server stays separate.
 4. Save your changes and finish transfers. In Devices select **Stop all & close**.
    Wait for Vela to close. Use Windows **Safely Remove Hardware** and wait for

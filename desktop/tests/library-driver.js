@@ -9,7 +9,10 @@ window.addEventListener("DOMContentLoaded", async () => {
   const find = (selector) => document.querySelector(selector);
   try {
     for (;;) {
-      while (find("#status").textContent) {
+      while (
+        find("#status").textContent ||
+        (find("#storage").open && find("#measure").disabled)
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       const buttons = new Map();
@@ -24,6 +27,17 @@ window.addEventListener("DOMContentLoaded", async () => {
         buttons: [...buttons.keys()],
         color: getComputedStyle(document.body).color,
         count: document.querySelectorAll("#list article").length,
+        storage: find("#storage").open
+          ? {
+              title: find("#storage-title").innerText,
+              device: find("#device-size").innerText,
+              profile: find("#profile-size").innerText,
+              drive: find("#drive-space").innerText,
+              note: find("#storage-note").innerText,
+              fits:
+                find("#storage").scrollWidth <= find("#storage").clientWidth,
+            }
+          : null,
         restart: find("#restart").open
           ? find("#restart-title").innerText
           : null,

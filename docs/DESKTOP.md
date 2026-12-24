@@ -29,6 +29,11 @@ Windows PC. Each set is called a device. You can have several open at once.
   **Keep running** to cancel. If you see **Stopping…**, let the device
   finish saving and select **Check again**. If reopening fails, **Try again**
   opens the same saved device.
+- Choose **Storage** beside a device’s status to see its folder size,
+  dashboard profile size and free space on the drive. **Refresh** checks
+  again without waking a sleeping device. **At least** means some files
+  could not be counted. Vela skips linked folders and inaccessible files.
+  Expand **How to back up this library** for instructions.
 - To update, close all devices and run the newest Desktop installer.
   Uninstalling Desktop leaves device data in your Windows account. To back
   it up, close Desktop and copy the whole folder

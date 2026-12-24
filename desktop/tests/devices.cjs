@@ -299,6 +299,72 @@ async function create(name) {
     );
 }
 
+async function readStorage(name) {
+  await button("Refresh").waitFor();
+  let report;
+  if (usePipe) {
+    report = state.storage;
+  } else {
+    await page.locator("#measure:enabled").waitFor();
+    report = await page.locator("#storage").evaluate((dialog) => ({
+      title: dialog.querySelector("#storage-title").innerText,
+      device: dialog.querySelector("#device-size").innerText,
+      profile: dialog.querySelector("#profile-size").innerText,
+      drive: dialog.querySelector("#drive-space").innerText,
+      note: dialog.querySelector("#storage-note").innerText,
+      fits: dialog.scrollWidth <= dialog.clientWidth,
+    }));
+  }
+  assert.equal(report.title, "Storage for " + name);
+  assert.match(report.device, /[KMGT]?i?B$/);
+  assert.match(report.profile, /[KMGT]?i?B$/);
+  assert.match(report.drive, / free of /);
+  assert(report.fits);
+  return report;
+}
+
+async function checkStorage() {
+  // Both devices are asleep. A large file in Studio must not count toward
+  // Travel, even when a directory link points at the other device.
+  const marker = path.join(directoryOf("Studio"), "storage-test.bin");
+  const link = path.join(directoryOf("Travel"), "linked-studio");
+  await click("Storage for Travel");
+  const travel = await readStorage("Travel");
+  await click("Done");
+  await click("Storage for Studio");
+  const studio = await readStorage("Studio");
+  await shot("storage");
+  fs.writeFileSync(marker, "", { flag: "wx" });
+  try {
+    fs.truncateSync(marker, 32 * 1024 * 1024);
+    await click("Refresh");
+    const larger = await readStorage("Studio");
+    assert.notEqual(larger.device, studio.device);
+    await click("Done");
+    fs.symlinkSync(directoryOf("Studio"), link, "junction");
+    try {
+      await click("Storage for Travel");
+      const linked = await readStorage("Travel");
+      assert.equal(
+        linked.device.replace(/^At least /, ""),
+        travel.device.replace(/^At least /, ""),
+      );
+      assert.match(linked.note, /excluded/);
+      await click("Done");
+    } finally {
+      fs.unlinkSync(link);
+    }
+  } finally {
+    fs.unlinkSync(marker);
+  }
+  await button("Wake and open Studio").waitFor();
+  await button("Wake and open Travel").waitFor();
+  await Promise.all([assertStopped("Studio"), assertStopped("Travel")]);
+  console.log(
+    "PASS storage refresh excludes linked folders and leaves both devices asleep",
+  );
+}
+
 async function restartStudio() {
   const studio = directoryOf("Studio");
   const port = path.join(studio, "port");
@@ -479,6 +545,7 @@ async function reopenWithDamagedPeer() {
     await button("Wake and open Travel").waitFor();
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
+    await checkStorage();
     const entries = fs.readdirSync(path.join(root, "devices"));
     assert.equal(entries.length, 2);
     for (const id of entries) {

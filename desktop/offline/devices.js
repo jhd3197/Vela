@@ -3,6 +3,7 @@ const byId = id => document.getElementById(id);
 const call = (action, value = "") => window.__TAURI_INTERNALS__.invoke("devices", { action, value });
 const dialog = byId("modal").closest("dialog");
 const restart = byId("restart");
+const storage = byId("storage");
 const form = byId("editor").content.querySelector("form").cloneNode(true);
 const input = form.querySelector("input");
 const space = document.createElement("span");
@@ -24,15 +25,59 @@ if (window.velaPortable) {
 let busy = false;
 let previous = "";
 
+function formatSize(bytes) {
+  if (!bytes) return "0 B";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 2 ** 20) return Math.floor(bytes / 1024) + " KiB";
+  if (bytes < 2 ** 30) return Math.floor(bytes / 2 ** 20) + " MiB";
+  return (bytes / 2 ** 30).toFixed(1) + " GiB";
+}
+
 function spaceStatus(info) {
   if (!info || !info.total) return "Space unavailable";
   if (!info.available) return "No space left";
-  const format = bytes => {
-    if (bytes < 2 ** 20) return "<1 MiB";
-    if (bytes < 2 ** 30) return Math.floor(bytes / 2 ** 20) + " MiB";
-    return (bytes / 2 ** 30).toFixed(1) + " GiB";
-  };
+  const format = bytes => bytes < 2 ** 20 ? "<1 MiB" : formatSize(bytes);
   return format(info.available) + " free of " + format(info.total);
+}
+
+function showStorage(id, label) {
+  byId("storage-name").textContent = label;
+  byId("drive-label").textContent = window.velaVault ? "Vault" : window.velaPortable ? "Portable drive" : "This drive";
+  byId("backup-tip").textContent = window.velaVault
+    ? "Stop all devices and lock the vault. After the launcher confirms closure, copy Personal.vela to a separate drive."
+    : window.velaPortable
+      ? "Choose Stop all & close, then copy the entire Workspace folder beside Vela.exe to a trusted drive. The copy is unencrypted."
+      : "Close all Desktop windows. In File Explorer, enter %LOCALAPPDATA% and copy the entire app.vela.desktop folder to a trusted drive.";
+  storage.querySelector("details").open = false;
+  const refreshButton = byId("measure");
+  const note = byId("storage-note");
+  const size = item => {
+    if (!item) return "Not created";
+    if (item.partial && !item.bytes) return "Unavailable";
+    return (item.partial ? "At least " : "") + formatSize(item.bytes);
+  };
+  const measure = async () => {
+    refreshButton.disabled = true;
+    byId("device-size").textContent = byId("profile-size").textContent = byId("drive-space").textContent = "—";
+    note.textContent = "Checking storage…";
+    try {
+      const result = await call("storage", id);
+      if (!storage.open || refreshButton.onclick !== measure) return;
+      byId("device-size").textContent = size(result.device);
+      byId("profile-size").textContent = size(result.profile);
+      byId("drive-space").textContent = spaceStatus(result.drive);
+      note.textContent = result.device.partial || result.profile?.partial
+        ? "Some files could not be counted. Linked folders are excluded."
+        : "Sizes are estimates. The device folder includes your apps, files and settings.";
+    } catch (error) {
+      if (storage.open && refreshButton.onclick === measure) note.textContent = String(error);
+    } finally {
+      if (refreshButton.onclick === measure) refreshButton.disabled = false;
+    }
+  };
+  refreshButton.onclick = measure;
+  storage.showModal();
+  measure();
 }
 
 function render(devices) {
@@ -47,6 +92,9 @@ function render(devices) {
     row.classList.toggle("running", running && !stopping);
     row.querySelector(".screen").classList.add(["violet", "aqua", "amber"][parseInt(id.slice(0, 6), 16) % 3]);
     row.querySelector("h2").textContent = label;
+    const usage = row.querySelector(".storage");
+    usage.setAttribute("aria-label", "Storage for " + label);
+    usage.onclick = () => showStorage(id, label);
     const state = stopping ? "Stopping…" : running ? "Running" : "Asleep";
     row.querySelector("span").textContent = name ? state : state + " · Can’t read device name";
     const open = row.querySelector(".open");
@@ -154,6 +202,7 @@ async function change(action, value = "") {
 
 byId("personal").onclick = () => change("personal");
 byId("keep-running").onclick = () => restart.close();
+byId("storage-done").onclick = () => storage.close();
 byId("add").onclick = () => {
   form.reset();
   byId("problem").textContent = "";
@@ -167,6 +216,6 @@ form.onsubmit = event => {
   change("create", input.value);
 };
 window.addEventListener("focus", () => {
-  if (!busy && previous && !dialog.open && !restart.open) refresh().catch(() => {});
+  if (!busy && previous && !document.querySelector("dialog[open]")) refresh().catch(() => {});
 });
 change("list");

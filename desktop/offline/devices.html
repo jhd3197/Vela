@@ -83,6 +83,25 @@
       <button id="confirm-restart" class="primary">Restart device</button>
     </div>
   </dialog>
+  <dialog id="storage" aria-labelledby="storage-title">
+    <h2 id="storage-title">Storage for <bdi id="storage-name"></bdi></h2>
+    <div id="storage-info" role="status">
+      <dl>
+        <dt>Device folder</dt><dd id="device-size"></dd>
+        <dt>Dashboard profile</dt><dd id="profile-size"></dd>
+        <dt id="drive-label">This computer</dt><dd id="drive-space"></dd>
+      </dl>
+      <p id="storage-note"></p>
+    </div>
+    <details>
+      <summary>How to back up this library</summary>
+      <p id="backup-tip"></p>
+    </details>
+    <div class="actions">
+      <button id="measure" class="quiet">Refresh</button>
+      <button id="storage-done" class="primary" autofocus>Done</button>
+    </div>
+  </dialog>
   <template id="editor">
     <form>
       <label for="name">Device name</label>
@@ -97,7 +116,10 @@
   <template id="card">
     <article>
       <svg class="screen" aria-hidden="true" viewBox="0 0 260 194"><use href="#screen"/></svg>
-      <div class="details"><h2></h2><span></span></div>
+      <div class="details">
+        <h2></h2>
+        <div class="device-info"><span></span><button class="storage quiet">Storage</button></div>
+      </div>
       <div class="controls">
         <button class="restart quiet">Restart</button>
         <button class="sleep">Sleep</button>
