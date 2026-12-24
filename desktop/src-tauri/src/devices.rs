@@ -320,9 +320,9 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
             app.exit(0);
             return Ok(Value::Null);
         }
-        #[cfg(feature = "vault")]
+        #[cfg(all(windows, feature = "portable"))]
         if action == "capacity" {
-            return Ok(crate::vault::capacity(&root).unwrap_or(Value::Null));
+            return Ok(crate::portable::capacity(&root).unwrap_or(Value::Null));
         }
         if action == "list" {
             return Ok(Value::Array(

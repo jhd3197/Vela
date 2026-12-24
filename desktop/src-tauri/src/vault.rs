@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::{
     fs::{self, File},
     io::Write,
-    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
+    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
     process::Command,
     sync::Mutex,
@@ -36,30 +36,6 @@ extern "system" {
     ) -> i32;
     fn GetLogicalDrives() -> u32;
     fn QueryDosDeviceW(name: *const u16, buf: *mut u16, size: u32) -> u32;
-    fn GetDiskFreeSpaceExW(
-        root: *const u16,
-        available: *mut u64,
-        total: *mut u64,
-        free: *mut u64,
-    ) -> i32;
-}
-
-fn wide(path: &Path) -> Vec<u16> {
-    path.as_os_str().encode_wide().chain([0]).collect()
-}
-
-pub fn capacity(root: &Path) -> Option<Value> {
-    let (mut available, mut total) = (0, 0);
-    // Path lives through the synchronous call and both output pointers are writable.
-    let ok = unsafe {
-        GetDiskFreeSpaceExW(
-            wide(root).as_ptr(),
-            &mut available,
-            &mut total,
-            std::ptr::null_mut(),
-        )
-    };
-    (ok != 0).then(|| json!({"available":available,"total":total}))
 }
 
 // Read-only TC_IOCTL_GET_MOUNTED_VOLUMES, packed MOUNT_LIST_STRUCT.

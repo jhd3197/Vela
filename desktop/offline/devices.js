@@ -4,18 +4,16 @@ const call = (action, value = "") => window.__TAURI_INTERNALS__.invoke("devices"
 const dialog = document.querySelector("dialog");
 const form = byId("editor").content.querySelector("form").cloneNode(true);
 const input = form.querySelector("input");
+const space = document.createElement("span");
 if (window.velaPortable) {
   document.querySelector(".brand").append(window.velaVault ? " Vault" : " Portable");
+  const title = byId("portable").querySelector("strong");
   if (window.velaVault) {
     byId("finish").textContent = "Stop all & lock";
-    byId("portable").replaceChildren();
-    const title = document.createElement("strong");
     title.textContent = "Vault open";
-    byId("portable").append(title, "Save changes before locking. Wait for the launcher to confirm the volume is closed.");
-    call("capacity").then(info => {
-      if (info) title.textContent += " · " + (info.available / 1073741824).toFixed(1) + " GiB free";
-    }).catch(() => {});
+    byId("portable").replaceChildren(title, "Save changes before locking. Wait for the launcher to confirm the volume is closed.");
   }
+  title.append(space);
   document.querySelector("#empty p").textContent = "Each device keeps its apps, files and settings in the Workspace folder on this drive.";
   byId("finish").hidden = byId("portable").hidden = false;
   byId("finish").onclick = () => change("finish");
@@ -24,6 +22,17 @@ if (window.velaPortable) {
 }
 let busy = false;
 let previous = "";
+
+function spaceStatus(info) {
+  if (!info || !info.total) return "Space unavailable";
+  if (!info.available) return "No space left";
+  const format = bytes => {
+    if (bytes < 2 ** 20) return "<1 MiB";
+    if (bytes < 2 ** 30) return Math.floor(bytes / 2 ** 20) + " MiB";
+    return (bytes / 2 ** 30).toFixed(1) + " GiB";
+  };
+  return format(info.available) + " free of " + format(info.total);
+}
 
 function render(devices) {
   byId("empty").hidden = devices.length > 0;
@@ -54,6 +63,10 @@ function render(devices) {
 }
 
 async function refresh() {
+  if (window.velaPortable) {
+    const info = await call("capacity").catch(() => null);
+    space.textContent = " · " + spaceStatus(info);
+  }
   const devices = await call("list");
   const next = JSON.stringify(devices);
   if (next !== previous) {

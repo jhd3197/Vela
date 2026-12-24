@@ -16,7 +16,8 @@ launcher, and places device profiles inside the open volume.
 3. Close the wizard. Unlock using VeraCrypt's own prompt. On an empty
    container, choose **Set up an empty volume** if needed. Vela creates
    a fresh Workspace there. It does not move existing plaintext data.
-4. Create one or more named devices. Save edits before choosing **Stop all
+4. Create one or more named devices. The space shown in Devices is shared
+   by all devices inside the open volume. Save edits before choosing **Stop all
    & lock** in Devices. Keep the drive connected until Vela confirms closure.
    Close Vela Vault and use Windows **Safely Remove Hardware**.
 5. If locking fails, close programs using the drive, then retry. If Vela

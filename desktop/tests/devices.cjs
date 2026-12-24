@@ -102,6 +102,19 @@ async function launch() {
     if (m.type() === "error") console.log("error", m.text().slice(0, 180));
   });
   page.setDefaultTimeout(24000);
+  if (portable) {
+    await page.locator("#portable strong").filter({
+      hasText: /Unencrypted workspace · <?\d+(?:\.\d)? [GM]iB free of \d+(?:\.\d)? [GM]iB/,
+    }).waitFor();
+    assert.deepEqual(
+      await page.evaluate(() =>
+        [null, 0, 1, 42 * 2 ** 20].map((available) =>
+          spaceStatus(available === null ? null : { available, total: 2 ** 36 }),
+        ),
+      ),
+      ["Space unavailable", "No space left", "<1 MiB free of 64.0 GiB", "42 MiB free of 64.0 GiB"],
+    );
+  }
   await page.waitForTimeout(600);
   console.log("library", await page.locator("body").innerText());
   assert.equal(

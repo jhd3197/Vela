@@ -11,6 +11,8 @@ or other traces. Devices share the host operating system and permissions.
    `E:\Vela`. Leave other files on the drive outside that folder.
    Use Windows with Microsoft Edge WebView2 available.
 2. Open **Vela.exe**. Check for **Vela Portable** and **Unencrypted workspace**.
+   The space shown is shared by everything on the drive. Return to Devices
+   to refresh it. If space is unavailable, check the drive in File Explorer.
    Enter a name and choose **Create and open**. Use **New device** for another.
 3. Use **Sleep** to stop one device. Choose **Wake and open** to resume it.
    Your normal installed server stays separate.

@@ -72,9 +72,10 @@ until the release workflow prepares a tested server version.
   `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
   users can keep their current setup and update it separately.
 
-- The [Windows portable preview guide](docs/PORTABLE.md) explains how to
-  move a library of devices, back up its unencrypted data and stop the
-  devices before removing the drive.
+- The [Windows portable preview](docs/PORTABLE.md) shows free and total
+  drive space when you return to Devices. The guide explains how to move
+  your library, back up its unencrypted data and stop the devices before
+  removing the drive.
 
 - Installed SDK and managed apps can show a packaged PNG on the dashboard.
   Vela checks the file, refreshes it when its contents change and keeps a
