@@ -13,6 +13,7 @@
 // became Vela theme variables; and the desk's shared pieces (`components/ds/`)
 // draw the nodes the contract says should look like the desk's widgets.
 import { useEffect, useState } from 'react';
+import { DisplayTable } from '@cacao/ui';
 import { Icon } from '@cacao/ui/icons';
 import {
   Cube,
@@ -376,28 +377,16 @@ function Table({ node, style }) {
   if (!columns.length) return null;
   return (
     <div className="vela-surface-table-wrap" style={style}>
-      <table className="vela-surface-table">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key} className={`vela-surface-align--${column.align || 'start'}`}>
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(node.rows || []).map((row, index) => (
-            <tr key={index}>
-              {columns.map((column) => (
-                <td key={column.key} className={`vela-surface-align--${column.align || 'start'}`}>
-                  {formatSurfaceValue(row?.[column.key], column.format)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DisplayTable
+        className="vela-surface-table"
+        columns={columns.map((column) => ({
+          key: column.key,
+          label: column.label,
+          className: `vela-surface-align--${column.align || 'start'}`,
+          cell: (row) => formatSurfaceValue(row?.[column.key], column.format),
+        }))}
+        rows={node.rows || []}
+      />
     </div>
   );
 }

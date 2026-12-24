@@ -207,6 +207,27 @@ test("surface key-value pairs keep rows past the desk limit and format locally",
   assert.doesNotMatch(render({ surface: 1, root: { type: "keyvalue", rows: [] } }), /<dl/);
 });
 
+test("surface tables keep aligned headers, local formatting and all supplied rows", () => {
+  const columns = [
+    null,
+    { key: "name", label: "File" },
+    { key: "size", label: "Size", align: "end", format: "bytes" },
+  ];
+  const rows = Array.from({ length: 12 }, (_, i) => ({ name: "<draft>", size: i * 1024 }));
+  rows[1] = null;
+  const draw = (columns, rows) => render({ surface: 1, root: { type: "table", columns, rows } });
+  const markup = draw(columns, rows);
+  assert.match(markup, /<table class="vela-surface-table"><thead><tr>/);
+  assert.match(markup, /<th class="vela-surface-align--end">Size<\/th>/);
+  assert.match(markup, /<td class="vela-surface-align--start">&lt;draft&gt;<\/td>/);
+  assert.equal(markup.match(/<tr>/g).length, 13);
+  for (const size of ["0 B", "—", "11 KB"]) {
+    assert.ok(markup.includes('<td class="vela-surface-align--end">' + size + "</td>"));
+  }
+  assert.match(draw(columns, []), /<tbody><\/tbody>/);
+  assert.doesNotMatch(draw([null, {}], rows), /<table/);
+});
+
 test("values are formatted by the host, following the node's format", () => {
   const markup = render({
     surface: 1,

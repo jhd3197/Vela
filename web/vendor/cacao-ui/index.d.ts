@@ -21,6 +21,15 @@ export function EmptyState(props: Omit<HTMLAttributes<HTMLDivElement>, 'title'> 
 export function Badge(props: HTMLAttributes<HTMLSpanElement> & {
   dot?: boolean; dotClassName?: string;
 }): ReactElement;
+export function DisplayTable<Row>(props: Omit<HTMLAttributes<HTMLTableElement>, 'children'> & {
+  columns: readonly {
+    key: string | number; label: ReactNode; className?: string;
+    cell: (row: Row, index: number) => ReactNode;
+  }[];
+  rows: readonly Row[];
+  rowKey?: (row: Row, index: number) => string | number;
+}): ReactElement;
+
 export function KeyValue(props: Omit<HTMLAttributes<HTMLDListElement>, 'children'> & {
   rows?: readonly { id?: string | number; label: ReactNode; value: ReactNode; tone?: string }[];
   slots?: { row?: string; label?: string; value?: string };

@@ -38,6 +38,18 @@ decorative `indicator` with `aria-hidden`. EmptyState renders `title` as a
 level-two heading, then an optional `description` and any action children.
 Supply translated text and actions in the host. No component starts a request.
 
+DisplayTable renders one native header row and every supplied body row.
+Give each column a unique key, a label, a cell renderer and an optional
+class name shared by its header and cells. Supply rowKey for reorderable
+rows. The default uses position. Hosts provide formatting, overflow,
+empty states, sorting and pagination.
+
+~~~jsx
+<DisplayTable aria-label="Storage" rows={disks} rowKey={disk => disk.id}
+  columns={[{ key: 'size', label: 'Size', className: 'numeric',
+    cell: disk => formatBytes(disk.size) }]} />
+~~~
+
 KeyValue renders a description list. Pass formatted labels and values, an optional
 stable row ID and an optional tone applied to the value. Rows are uncapped.
 The host decides what to show for empty data. By default each `dt` and `dd`

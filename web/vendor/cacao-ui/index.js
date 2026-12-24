@@ -48,6 +48,17 @@ export function Badge({ dot = false, dotClassName = 'cacao-dot', children, ...ro
     children);
 }
 
+// Render native table structure. Hosts own formatting, sorting and pagination.
+export function DisplayTable({ columns, rows, rowKey, ...root }) {
+  return h('table', root,
+    h('thead', null, h('tr', null, columns.map(({ key, className, label }) =>
+      h('th', { key, className }, label)))),
+    h('tbody', null, rows.map((row, index) =>
+      h('tr', { key: rowKey ? rowKey(row, index) : index },
+        columns.map(({ key, className, cell }) =>
+          h('td', { key, className }, cell(row, index)))))));
+}
+
 // Each pair stays adjacent. A host can opt into a grouping div for a grid.
 export function KeyValue({ rows = [], slots = {}, ...root }) {
   return h('dl', root, rows.map(({ id, label, value, tone }, index) => {
