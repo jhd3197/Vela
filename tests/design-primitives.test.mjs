@@ -237,6 +237,10 @@ test("a pill and a tag carry a tone as data, not as a colour", () => {
     /vela-pill-dot/,
   );
   assert.match(render(Tag({ children: "wellness" })), /class="vela-tag"/);
+  assert.equal(
+    render(Tag({ tone: "amber", className: "capacity", title: "Disk", children: 0 })),
+    '<span class="vela-tag capacity" data-tone="amber" title="Disk">0</span>',
+  );
   // Neither of them ever writes a colour into the markup.
   assert.doesNotMatch(
     render(Pill({ tone: "red", children: "x" })),

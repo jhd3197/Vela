@@ -165,6 +165,7 @@ async function checkPrimitives(page) {
           // Marks: a shape the eye finds by position as much as by colour.
           marks: {
             icon: icon.color,
+            tagOutline: read('.vela-tag[data-tone]', 'border-top-color'),
             meterFill: read('.vela-meter-fill', 'background-color'),
             ringFill: read('.vela-ring-fill', 'stroke'),
             pillDot: read('.vela-pill-dot', 'background-color'),
@@ -175,6 +176,7 @@ async function checkPrimitives(page) {
           inks: {
             tintedValue: read('.vela-kv-row:last-child .vela-kv-value', 'color'),
             pillLabel: read('.vela-pill', 'color'),
+            tagLabel: read('.vela-tag[data-tone]', 'color'),
           },
         };
       });
