@@ -203,6 +203,31 @@ async function create(name) {
     () => !document.querySelector("#personal").disabled,
   );
 }
+
+async function retryFailedWake() {
+  const directory = directoryOf("Studio");
+  // Only touch the sleeping fixture. An unavailable lock prevents this
+  // runtime from starting while the second device continues serving.
+  const lock = path.join(directory, "active.lock");
+  const saved = lock + ".saved";
+  fs.renameSync(lock, saved);
+  try {
+    fs.mkdirSync(lock);
+    await click("Wake and open Studio");
+    await button("Try again").waitFor();
+    assert(await page.locator("#message").isVisible());
+    await checkFiles("Travel", false);
+  } finally {
+    fs.rmdirSync(lock);
+    fs.renameSync(saved, lock);
+  }
+  await click("Try again");
+  await button("Sleep Studio").waitFor();
+  assert.equal(directoryOf("Studio"), directory);
+  assert.equal(await page.locator("#list article").count(), 2);
+  assert(await button("Try again").isHidden());
+  console.log("PASS Try again wakes the original device after a failed start");
+}
 (async () => {
   try {
     if (portable) stagePortable();
@@ -249,9 +274,7 @@ async function create(name) {
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
     await button("Sleep Travel").waitFor();
-    await checkFiles("Travel", false);
-    await click("Wake and open Studio");
-    await button("Sleep Studio").waitFor();
+    await retryFailedWake();
     await checkFiles("Studio", false);
     await click("Sleep Travel");
     await button("Wake and open Travel").waitFor();

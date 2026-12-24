@@ -208,18 +208,18 @@ fn open_home(app: &tauri::AppHandle) -> tauri::Result<()> {
     open_dashboard(app, "home", "Vela", port)
 }
 
+// A plain launch always opens Devices, even when a server's environment
+// was inherited. The temporary preview deliberately starts on its server.
+fn wants_devices(argument: Option<&str>, preview: bool) -> bool {
+    matches!(argument, Some("--devices" | "--smoke-devices")) || (argument.is_none() && !preview)
+}
+
 fn library_mode() -> bool {
-    if cfg!(feature = "portable") {
-        return true;
-    }
-    std::env::args()
-        .nth(1)
-        .as_deref()
-        .is_some_and(|arg| matches!(arg, "--devices" | "--smoke-devices"))
-        || (!cfg!(feature = "smoke-test")
-            && std::env::args().nth(1).is_none()
-            && std::env::var_os("VELA_PORT").is_none()
-            && std::env::var_os("VELA_WORK_PORT").is_none())
+    cfg!(feature = "portable")
+        || wants_devices(
+            std::env::args().nth(1).as_deref(),
+            cfg!(feature = "smoke-test"),
+        )
 }
 
 fn main() {
@@ -279,7 +279,10 @@ fn main() {
             let _ = open_browser(app, &args);
             return;
         }
-        if args.get(1).is_some_and(|v| v == "--devices") || (args.len() == 1 && library_mode()) {
+        if wants_devices(
+            args.get(1).map(String::as_str),
+            cfg!(feature = "smoke-test"),
+        ) {
             let handle = app.clone();
             thread::spawn(move || {
                 let _ = devices::show(&handle);
@@ -336,6 +339,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normal_and_forwarded_launches_use_the_incoming_request() {
+        assert!(wants_devices(None, false));
+        assert!(wants_devices(Some("--devices"), false));
+        assert!(!wants_devices(Some("--server"), false));
+        assert!(!wants_devices(None, true));
+        assert!(wants_devices(Some("--smoke-devices"), true));
+        assert!(!wants_devices(Some("--smoke-test"), true));
+    }
 
     #[test]
     fn personal_browser_only_opens_web_pages() {

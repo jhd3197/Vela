@@ -66,6 +66,9 @@ def build(hub, destination, portable=False, vault=False):
     # Exercise the packaged path before writing the regular user-facing exe.
     smoke = compile_shell(feature + ",smoke-test", "test-devices.exe")
     try:
+        if not portable and not vault:
+            subprocess.run([sys.executable, str(ROOT / "tests/windows_smoke.py"), str(smoke)],
+                           cwd=ROOT, check=True)
         subprocess.run(["node", str(ROOT / ("tests/vault.cjs" if vault else "tests/devices.cjs"))],
                        cwd=ROOT, check=True,
                        env=dict(os.environ, VELA_DEVICE_TEST_EXE=str(smoke),

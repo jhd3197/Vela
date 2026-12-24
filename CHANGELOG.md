@@ -62,7 +62,9 @@ until the release workflow prepares a tested server version.
 ### Added
 
 - [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by
-  name, each with its own apps, settings and files. Choose
+  name, each with its own apps, settings and files. Opening Desktop goes
+  straight to Devices. If startup fails, **Try again** reopens the saved
+  device. To start directly on a configured server, use `--server`. Choose
   `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
   users can keep their current setup and update it separately.
 

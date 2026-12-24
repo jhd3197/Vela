@@ -78,8 +78,9 @@ compilation. With the Windows Tauri prerequisites installed, run
 A console window should never appear. The library runs from packaged
 assets. Only this window can invoke device controls.
 
-Set `VELA_PORT` to start on an existing server at a different port.
-The default is 7700. Use `--devices` to explicitly open the library.
+Use `--server` to start on an existing server. Set `VELA_PORT` to override
+port 7700. Opening Desktop without arguments always opens the library,
+even if you set a server port.
 The existing-server health check verifies compatibility only. Use a trusted
 port. Sign in through Vela as usual.
 
@@ -113,7 +114,7 @@ profile. Run one instance of each smoke test at a time. Rebuild with
 ## Optional Work window
 
 If you already run a second personal Vela server on another local port with its
-own data directory, set VELA_WORK_PORT before starting Desktop. The Home and
+own data directory, set `VELA_WORK_PORT` and start Desktop with `--server`. The Home and
 Work dashboards use separate WebView data directories keyed by role and port.
 The two ports must differ. Do not reuse a port for a different installation
 without first clearing its profile. Each window signs in to its own server.

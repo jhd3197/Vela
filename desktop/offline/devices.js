@@ -74,17 +74,19 @@ async function change(action, value = "") {
   document.querySelectorAll("button, input").forEach(el => el.disabled = true);
   let selected;
   let editing = action === "create";
+  let completed = false;
   try {
     if (editing) {
       value = await call("create", value);
       editing = false;
+      action = "open";
       if (dialog.open) dialog.close();
       form.reset();
       await refresh();
       status.textContent = "Opening device…";
-      action = "open";
     }
     if (action !== "list") await call(action, value);
+    completed = true;
     if (action === "finish") return;
     await refresh();
     selected = byId("open-" + value);
@@ -96,6 +98,11 @@ async function change(action, value = "") {
       byId("message").hidden = false;
       byId("message").textContent = String(error);
       byId("retry").hidden = false;
+      // Retry opening the saved ID, never creation. If only the final
+      // refresh failed, avoid replaying an already completed operation.
+      byId("retry").onclick = !completed && (action === "open" || action === "personal")
+        ? () => change(action, value)
+        : () => change("list");
       selected = byId("retry");
     }
   } finally {
@@ -107,7 +114,6 @@ async function change(action, value = "") {
 }
 
 byId("personal").onclick = () => change("personal");
-byId("retry").onclick = () => change("list");
 byId("add").onclick = () => {
   form.reset();
   byId("problem").textContent = "";

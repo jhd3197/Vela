@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 from contextlib import ExitStack
@@ -47,9 +48,8 @@ def start(server, cleanup):
 
 
 def main():
-    app = (
-        Path(__file__).resolve().parents[1] / "src-tauri/target/debug/vela-desktop.exe"
-    )
+    app = (Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else
+           Path(__file__).resolve().parents[1] / "src-tauri/target/debug/vela-desktop.exe")
     # Windows PE subsystem 2 (GUI) avoids allocating a console on double-click.
     with app.open("rb") as binary:
         binary.seek(0x3C)
