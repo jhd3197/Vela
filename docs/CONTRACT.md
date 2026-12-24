@@ -1132,8 +1132,9 @@ The result describes the current frame. A version 1 response lists
 `storage.read`, `storage.write`, `widgets.publish`, `topbar.publish` and
 `surfaces.open` under `services`. Each entry has its own version,
 `granted` for the session capability and `available` for view support.
-For example, an agent window can lack a surface opener even when the app has
-the surfaces capability. Check both fields. Each operation still checks the
+An agent window has neither a top bar nor a surface opener. A full-screen
+dashboard app page supports the top bar, while a dashboard app window also
+supports opening surfaces. Check both fields. Each operation still checks the
 session, request and required approvals when it runs.
 
 The SDK announces `system.info` in the protocol 1 ready message. An older

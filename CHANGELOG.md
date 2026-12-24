@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Apps in agent windows** now see that the top bar is unavailable when
+  they check Vela services, even if they have permission to publish items.
+
 - **Switching desktops during a widget save** keeps the new desktop’s widgets
   visible. A delayed save can no longer replace the board you switched to.
 

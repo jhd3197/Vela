@@ -438,19 +438,27 @@ test('system discovery distinguishes view support and session grants without dis
   let receive;
   globalThis.addEventListener = (_, callback) => { receive = callback; };
   globalThis.removeEventListener = () => {};
-  for (const features of [[], ['system.info']]) {
+  for (const [features, view] of [
+    [[], 'page'],
+    [['system.info'], 'agent'],
+    [['system.info'], 'page'],
+    [['system.info'], 'window'],
+  ]) {
     const messages = [];
     const source = { postMessage: message => messages.push(message) };
     const bridge = createBridge({
       frame: { contentWindow: source }, context: {}, appId: 'demo',
       session: { token: 'owner-secret', capabilities: ['storage', 'surfaces'] },
+      onTopBarItems: view === 'agent' ? undefined : () => {},
+      onOpenSurface: view === 'window' ? () => {} : undefined,
       onReady() {}, onError() {}, fetcher: async () => new Response('{}'),
     });
     await receive({ source, origin: 'null', data: { type: 'vela:ready', protocol: 1, features } });
     const init = messages[0];
     assert.equal('system' in init, features.length > 0);
     if (features.length) {
-      assert.deepEqual(init.system.services['surfaces.open'], { version: 1, granted: true, available: false });
+      assert.deepEqual(init.system.services['surfaces.open'], { version: 1, granted: true, available: view === 'window' });
+      assert.deepEqual(init.system.services['topbar.publish'], { version: 1, granted: false, available: view !== 'agent' });
       assert.equal(init.system.services['widgets.publish'].granted, false);
       assert.equal(init.system.services['storage.read'].granted, true);
       assert.ok(!JSON.stringify(init).includes('owner-secret'));

@@ -11,13 +11,58 @@ async function documentFixture(name) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
+async function checkAgentServices(browser, origin) {
+  const page = await browser.newPage();
+  try {
+    await page.route('**/api/app/**', (route) => route.fulfill({ json: {} }));
+    await page.route('**/fixture-app.html', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<output></output><script>
+          addEventListener('message', ({ data }) => {
+            if (data.type === 'vela:init') {
+              document.querySelector('output').textContent = JSON.stringify(data.system.services);
+            }
+          });
+          parent.postMessage({ type: 'vela:ready', protocol: 1, features: ['system.info'] }, '*');
+        </script>`,
+      }),
+    );
+    await page.addInitScript(() => {
+      if (window === window.top) {
+        window.__velaAgentSession = {
+          token: 'fixture',
+          appId: 'example',
+          installationId: 'example-install',
+          appUrl: '/fixture-app.html',
+          capabilities: ['storage', 'topbar', 'surfaces'],
+        };
+      }
+    });
+    await page.goto(origin + '/agent-host.html');
+    const output = page.frameLocator('.agent-host-frame').locator('output');
+    await output.waitFor({ state: 'visible', timeout: 10000 });
+    const services = JSON.parse(await output.textContent());
+    for (const operation of ['topbar.publish', 'surfaces.open']) {
+      assert.deepEqual(
+        services[operation],
+        { version: 1, granted: true, available: false },
+        operation,
+      );
+    }
+    assert.deepEqual(services['storage.read'], { version: 1, granted: true, available: true });
+  } finally {
+    await page.close();
+  }
+}
+
 const { online, stale, empty, degraded } = await documentFixture('status');
 const desktop = await documentFixture('desktop');
 const server = await createServer({
   configFile: false,
   root: fileURLToPath(new URL('../', import.meta.url)),
   cacheDir: 'node_modules/.vite-surface-window',
-  optimizeDeps: { entries: ['scripts/fixtures/surface-window.html'] },
+  optimizeDeps: { entries: ['scripts/fixtures/surface-window.html', 'agent-host.html'] },
   plugins: [react()],
   css: { preprocessorOptions: { scss: { api: 'modern' } } },
   server: { host: '127.0.0.1', port: 0 },
@@ -27,6 +72,7 @@ try {
   await server.listen();
   const { port } = server.httpServer.address();
   browser = await chromium.launch({ channel: process.env.VELA_BROWSER_CHANNEL || 'chrome' });
+  await checkAgentServices(browser, `http://127.0.0.1:${port}`);
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
