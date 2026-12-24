@@ -33,18 +33,20 @@ function render(devices) {
   byId("cancel").hidden = first;
   const rows = devices.map(({ name, id, running }) => {
     const row = byId("card").content.querySelector("article").cloneNode(true);
+    const label = name ?? "Device " + id.slice(0, 8);
     row.classList.toggle("running", running);
     row.querySelector(".screen").classList.add(["violet", "aqua", "amber"][parseInt(id.slice(0, 6), 16) % 3]);
-    row.querySelector("h2").textContent = name;
-    row.querySelector("span").textContent = running ? "Running" : "Asleep";
+    row.querySelector("h2").textContent = label;
+    const state = running ? "Running" : "Asleep";
+    row.querySelector("span").textContent = name ? state : state + " · Can’t read device name";
     const open = row.querySelector(".open");
     open.id = "open-" + id;
-    open.textContent = running ? "Open" : "Wake and open";
-    open.setAttribute("aria-label", open.textContent + " " + name);
-    open.onclick = () => change("open", id);
+    open.textContent = !name ? "Check again" : running ? "Open" : "Wake and open";
+    open.setAttribute("aria-label", open.textContent + " " + label);
+    open.onclick = () => change(name ? "open" : "list", id);
     const sleep = row.querySelector(".sleep");
     sleep.hidden = !running;
-    sleep.setAttribute("aria-label", "Sleep " + name);
+    sleep.setAttribute("aria-label", "Sleep " + label);
     sleep.onclick = () => change("sleep", id);
     return row;
   });

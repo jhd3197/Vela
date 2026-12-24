@@ -31,6 +31,11 @@ Windows PC. Each set is called a device. You can have several open at once.
 - If you already run Vela Server, **Open existing server** connects to the
   local tray server. Start it from the tray if the window says it is waiting.
   Your existing server and its files stay separate from named devices.
+- If a device says **Can’t read device name**, the other devices remain
+  available. Check that the device folder is accessible, then select
+  **Check again**. The eight characters beside **Device** identify the
+  start of its folder name under `devices`. If you need to restore a
+  missing `name` file, close Desktop first and use that same device’s backup.
 
 Devices share Windows and your user permissions. They are for trusted apps
 and do not isolate untrusted programs. Anyone using your Windows account

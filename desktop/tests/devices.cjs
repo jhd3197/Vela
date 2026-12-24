@@ -237,6 +237,32 @@ async function retryFailedWake() {
   assert(await button("Try again").isHidden());
   console.log("PASS Try again wakes the original device after a failed start");
 }
+
+async function reopenWithDamagedPeer() {
+  const directory = directoryOf("Travel");
+  const name = path.join(directory, "name");
+  const original = fs.readFileSync(name);
+  const invalid = Buffer.from([0xff, 0xfe]);
+  const label = "Device " + path.basename(directory).slice(0, 8);
+  fs.writeFileSync(name, invalid);
+  try {
+    await launch();
+    await button("Wake and open Studio").waitFor();
+    await button("Check again " + label).waitFor();
+    await click("Wake and open Studio");
+    await button("Sleep Studio").waitFor();
+    await checkFiles("Studio", false);
+    await click("Sleep Studio");
+    await button("Wake and open Studio").waitFor();
+    assert.deepEqual(fs.readFileSync(name), invalid);
+  } finally {
+    fs.writeFileSync(name, original);
+  }
+  await click("Check again " + label);
+  await button("Wake and open Travel").waitFor();
+  assert.equal(directoryOf("Travel"), directory);
+  console.log("PASS one unreadable name leaves the other device usable and recovers in place");
+}
 (async () => {
   try {
     if (portable) stagePortable();
@@ -331,14 +357,7 @@ async function retryFailedWake() {
     await stop();
     await Promise.all([assertStopped("Studio"), assertStopped("Travel")]);
     if (portable) await movePortable();
-    await launch();
-    await button("Wake and open Studio").waitFor();
-    await button("Wake and open Travel").waitFor();
-    await click("Wake and open Studio");
-    await button("Sleep Studio").waitFor();
-    await checkFiles("Studio", false);
-    await click("Sleep Studio");
-    await button("Wake and open Studio").waitFor();
+    await reopenWithDamagedPeer();
     await click("Wake and open Travel");
     await button("Sleep Travel").waitFor();
     await checkFiles("Travel", false);

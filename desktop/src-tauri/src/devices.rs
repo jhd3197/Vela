@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Read},
     path::Path,
     process::{Child, Command, Stdio},
     sync::{mpsc, Mutex},
@@ -198,8 +198,34 @@ pub struct Library(Mutex<HashMap<String, Runtime>>);
 
 struct Device {
     id: String,
-    name: String,
+    name: Option<String>,
 }
+
+// A partial copy or a damaged name belongs to just one device. Never
+// invent a new identity or write a replacement label while listing it.
+fn read_name(directory: &Path) -> Option<String> {
+    #[cfg(feature = "portable")]
+    {
+        crate::portable::check_child(directory, true).ok()?;
+        crate::portable::check_child(&directory.join("name"), false).ok()?;
+    }
+    let path = directory.join("name");
+    if !path.symlink_metadata().ok()?.is_file() {
+        return None;
+    }
+    // At most 48 characters of up to four UTF-8 bytes each.
+    let mut name = String::new();
+    fs::File::open(path)
+        .ok()?
+        .take(193)
+        .read_to_string(&mut name)
+        .ok()?;
+    if name.len() > 192 {
+        return None;
+    }
+    validated(&name).ok()
+}
+
 fn records(root: &Path) -> Result<Vec<Device>> {
     fs::create_dir_all(root).map_err(|_| STORAGE)?;
     let mut entries = Vec::new();
@@ -212,32 +238,20 @@ fn records(root: &Path) -> Result<Vec<Device>> {
         {
             continue;
         }
-        #[cfg(feature = "portable")]
-        for (name, dir) in [
-            ("", true),
-            ("data", true),
-            ("name", false),
-            ("port", false),
-            ("active.lock", false),
-        ] {
-            crate::portable::check_child(&entry.path().join(name), dir).map_err(|_| STORAGE)?;
-        }
-        let file = entry.path().join("name");
-        if !file.exists() {
-            continue;
-        }
-        let name = validated(&fs::read_to_string(file).map_err(|_| STORAGE)?)?;
+        let name = read_name(&entry.path());
         entries.push(Device { id, name });
     }
-    entries.sort_by_key(|d| d.name.to_lowercase());
+    entries.sort_by_key(|d| (d.name.is_none(), d.name.as_deref().map(str::to_lowercase)));
     Ok(entries)
 }
 
 fn create(root: &Path, raw: &str) -> Result<Device> {
     let name = validated(raw)?;
+    let folded = name.to_lowercase();
     if records(root)?
         .iter()
-        .any(|d| d.name.to_lowercase() == name.to_lowercase())
+        .filter_map(|d| d.name.as_ref())
+        .any(|existing| existing.to_lowercase() == folded)
     {
         return Err("A device already has this name.".into());
     }
@@ -246,7 +260,10 @@ fn create(root: &Path, raw: &str) -> Result<Device> {
     fs::create_dir(&dir).map_err(|_| STORAGE)?;
     fs::write(dir.join("name.tmp"), &name).map_err(|_| STORAGE)?;
     fs::rename(dir.join("name.tmp"), dir.join("name")).map_err(|_| STORAGE)?;
-    Ok(Device { id, name })
+    Ok(Device {
+        id,
+        name: Some(name),
+    })
 }
 
 fn find(root: &Path, id: &str) -> Result<Device> {
@@ -331,6 +348,16 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
         if action != "open" {
             return Err("Unknown action.".into());
         }
+        let name = device
+            .name
+            .ok_or("Cannot read this device’s name. Check its backup.")?;
+        // Validate only the selected runtime's paths. An inaccessible peer
+        // cannot prevent another device opening or sleeping.
+        #[cfg(feature = "portable")]
+        for (child, dir) in [("data", true), ("port", false), ("active.lock", false)] {
+            crate::portable::check_child(&root.join(&device.id).join(child), dir)
+                .map_err(|_| STORAGE)?;
+        }
         if let Some(view) = app.get_webview_window(&label) {
             if active.contains_key(&device.id) {
                 view.unminimize()
@@ -348,7 +375,7 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
             );
         }
         let port = active[&device.id].port;
-        open_dashboard(&app, &label, &format!("{} · Vela", device.name), port)
+        open_dashboard(&app, &label, &format!("{name} · Vela"), port)
             .map_err(|_| "The device is running. Try opening its window again.")?;
         Ok(Value::Null)
     })
@@ -383,10 +410,35 @@ mod tests {
         assert!(create(&root, &"a".repeat(49)).is_err());
         let b = create(&root, "../Travel 🧭").unwrap();
         assert_ne!(a.id, b.id);
-        assert_eq!(find(&root, &a.id).unwrap().name, "Work");
-        assert_eq!(find(&root, &b.id).unwrap().name, "../Travel 🧭");
+        assert_eq!(find(&root, &a.id).unwrap().name.as_deref(), Some("Work"));
+        assert_eq!(
+            find(&root, &b.id).unwrap().name.as_deref(),
+            Some("../Travel 🧭")
+        );
         assert!(find(&root, "../Travel 🧭").is_err());
         assert_eq!(records(&root).unwrap().len(), 2);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn unreadable_names_are_isolated_and_never_replaced() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let a = create(&root, "Travel").unwrap();
+        let b = create(&root, "Studio").unwrap();
+        let file = root.join(&a.id).join("name");
+        for bad in [vec![0xff], b"x\ny".to_vec(), vec![b' '; 1024], Vec::new()] {
+            fs::write(&file, &bad).unwrap();
+            assert!(find(&root, &a.id).unwrap().name.is_none());
+            assert_eq!(find(&root, &b.id).unwrap().name.as_deref(), Some("Studio"));
+            assert!(create(&root, "studio").is_err());
+            assert_eq!(fs::read(&file).unwrap(), bad);
+        }
+        fs::remove_file(&file).unwrap();
+        assert!(find(&root, &a.id).unwrap().name.is_none());
+        assert_eq!(records(&root).unwrap().len(), 2);
+        let restored = "🧭".repeat(48);
+        fs::write(&file, &restored).unwrap();
+        assert_eq!(find(&root, &a.id).unwrap().name, Some(restored));
         fs::remove_dir_all(root).unwrap();
     }
 }
