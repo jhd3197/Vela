@@ -1529,6 +1529,12 @@ build tools, Microsoft Edge WebView2, Chrome, Python 3.12 and Inno Setup 6.
 Complete the server build preparation above, including the dashboard,
 both worker setups and pinned Node runtime. Run from the repository root.
 
+`./desktop/scripts/check-webview2.ps1` checks for the installed
+[WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution).
+On a GitHub-hosted Windows runner, the workflows use `-ProvisionRunner` to
+install a missing runtime after checking the Microsoft installer signature.
+Local builds leave the installed runtime alone.
+
 ```powershell
 python desktop/scripts/build_devices.py .local/desktop-bundle
 python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases

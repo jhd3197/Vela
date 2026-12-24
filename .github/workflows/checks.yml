@@ -44,6 +44,7 @@ jobs:
         run: python scripts/fetch-node-runtime.py
       - name: Build and verify Windows downloads before merge
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           python scripts/build-server.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -55,7 +56,9 @@ jobs:
 
       - name: Build and verify Vela Desktop for Windows
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
+          ./desktop/scripts/check-webview2.ps1 -ProvisionRunner
           python desktop/scripts/build_devices.py .local/desktop-bundle
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases

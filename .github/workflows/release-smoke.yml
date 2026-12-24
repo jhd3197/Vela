@@ -92,7 +92,9 @@ jobs:
 
       - name: Build and verify Vela Desktop for Windows
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
+          ./desktop/scripts/check-webview2.ps1 -ProvisionRunner
           python desktop/scripts/build_devices.py .local/desktop-bundle
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases

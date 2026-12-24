@@ -91,7 +91,9 @@ def main():
         proc = subprocess.Popen([str(app), "--smoke-test"], env=env, startupinfo=startup)
         try:
             home, work = servers
-            assert work.requested.wait(15), "A waiting Home blocked Work"
+            # Allow the very first WebView2 startup on a fresh Windows runner.
+            # Home has no listener yet, so Work still must open independently.
+            assert work.requested.wait(60), "Work did not open while Home was waiting"
             assert not home.requested.is_set()
             start(home, cleanup)
             assert home.probed.wait(15), "Home did not retry a refused connection"

@@ -68,17 +68,26 @@ async function launch() {
   }
   proc = spawn(exe, ["--smoke-devices"], { env, windowsHide: true });
   proc.stderr.on("data", (d) => console.log(d.toString().slice(-280)));
-  for (let i = 0; i < 70; i++) {
+  // Allow a cold WebView2 profile to initialize on a fresh Windows host.
+  const deadline = Date.now() + 60000;
+  let lastError;
+  while (Date.now() < deadline) {
     if (proc.exitCode != null) throw Error("app exited " + proc.exitCode);
     try {
       browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, {
-        timeout: 700,
+        timeout: 5000,
       });
       break;
-    } catch {}
+    } catch (error) {
+      lastError = error;
+    }
     await wait(250);
   }
-  assert(browser, "window missing");
+  if (!browser) {
+    throw new Error("Desktop started but WebView2 did not connect within 60 seconds", {
+      cause: lastError,
+    });
+  }
   for (let i = 0; i < 50; i++) {
     page = browser
       .contexts()[0]
