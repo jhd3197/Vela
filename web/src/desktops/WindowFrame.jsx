@@ -168,18 +168,15 @@ export default function WindowFrame({
       className={`window-frame${selected ? ' is-selected' : ''}${placed ? ' is-placed' : ''}${
         travel ? ' is-travelling' : ''
       }`}
-      style={
-        bounds
-          ? {
-              left: `${bounds.x}px`,
-              top: `${bounds.y}px`,
-              width: `${bounds.width}px`,
-              height: `${bounds.height}px`,
-              '--window-depth': depth,
-              ...travel,
-            }
-          : { display: 'none' }
-      }
+      hidden={!bounds}
+      style={{
+        left: bounds?.x,
+        top: bounds?.y,
+        width: bounds?.width,
+        height: bounds?.height,
+        '--window-depth': depth,
+        ...travel,
+      }}
       aria-labelledby={titleId}
       data-view-id={viewId}
       onPointerDownCapture={() => onSelect?.()}
