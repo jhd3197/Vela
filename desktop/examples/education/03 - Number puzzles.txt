@@ -1,0 +1,8 @@
+A reading club
+
+Six readers want to trade books. Each reader meets every other reader
+exactly once. How many meetings are there? Draw a dot for each reader
+and a line for each meeting. Try four readers first.
+
+Check your work: each of six readers meets five others. That counts
+every meeting twice, so 6 x 5 / 2 = 15 meetings.

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vela Vault</title>
+  <link rel="stylesheet" href="devices.css">
+  <link rel="stylesheet" href="vault.css">
+  <script defer src="vault.js"></script>
+</head>
+<body>
+  <header><div>
+    <div class="brand"><img src="vela-mark.svg" alt="" width="36" height="36">Vela Vault</div>
+    <span id="state">Checking drive</span>
+  </div></header>
+  <main>
+    <svg aria-hidden="true" viewBox="0 0 160 125" width="160">
+      <defs>
+        <linearGradient id="drive" x1="0" x2=".6" y1="0" y2="1">
+          <stop stop-color="#9974ff"/><stop offset="1" stop-color="#453298"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="80" cy="114" rx="68" ry="7" fill="#080e17"/>
+      <rect x="27" y="10" width="106" height="102" rx="21" fill="#38286d" stroke="#b29cff" stroke-width="2"/>
+      <rect x="27" y="8" width="106" height="96" rx="21" fill="url(#drive)" stroke="#c6aeff" stroke-width="2"/>
+      <path d="M64 55V42a16 16 0 0 1 32 0v13" stroke="#f5f4ff" stroke-width="6" fill="none"/>
+      <rect x="55" y="48" width="50" height="36" rx="8" fill="#f5f4ff"/>
+      <path d="M80 63v7" stroke="#493593" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="115" cy="90" r="3" fill="#77eee3"/>
+    </svg>
+    <h1 id="title">Checking your workspace…</h1>
+    <p id="description"></p>
+    <code id="path" hidden></code>
+    <p id="message" role="alert" hidden></p>
+    <button id="action" class="primary" hidden></button>
+    <button id="initialize" class="quiet" hidden>Set up an empty volume</button>
+    <p id="hint">Use only computers you trust.</p>
+  </main>
+</body>
+</html>

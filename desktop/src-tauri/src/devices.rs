@@ -1,0 +1,392 @@
+//! The packaged library owns device processes. No dashboard receives paths,
+//! credentials, commands or another device's port.
+use crate::{endpoint, open_dashboard, ready};
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    fs,
+    io::{BufRead, BufReader},
+    path::Path,
+    process::{Child, Command, Stdio},
+    sync::{mpsc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+use tauri::{
+    webview::NewWindowResponse, AppHandle, Manager, Url, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
+use uuid::Uuid;
+
+type Result<T> = std::result::Result<T, String>;
+const STORAGE: &str = "Could not access the local device library.";
+const START: &str =
+    "The device could not start. Check the Vela runtime and dashboard build, then try again.";
+
+fn library_url(url: &Url) -> bool {
+    matches!(
+        (url.scheme(), url.host_str()),
+        ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
+    ) && url.path() == "/devices.html"
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
+
+fn authorize(window: &WebviewWindow) -> Result<AppHandle> {
+    if window.label() != "library" || !window.url().is_ok_and(|url| library_url(&url)) {
+        return Err("Only the device library can do that.".into());
+    }
+    Ok(window.app_handle().clone())
+}
+
+pub fn show(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window("library") {
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
+    }
+    WebviewWindowBuilder::new(app, "library", WebviewUrl::App("devices.html".into()))
+        .title(if cfg!(feature = "vault") {
+            "Vela Vault · Devices"
+        } else if cfg!(feature = "portable") {
+            "Vela Portable · Devices"
+        } else {
+            "Vela · Devices"
+        })
+        .initialization_script(if cfg!(feature = "vault") {
+            "window.velaVault=true;window.velaPortable=true;"
+        } else if cfg!(feature = "portable") {
+            "window.velaPortable = true;"
+        } else {
+            ""
+        })
+        .inner_size(960., 680.)
+        .min_inner_size(410., 460.)
+        .data_directory(crate::profile_root(app)?.join("library"))
+        .on_navigation(library_url)
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .build()?;
+    Ok(())
+}
+
+fn validated(raw: &str) -> Result<String> {
+    let name = raw.trim();
+    if name.is_empty()
+        || name.chars().count() > 48
+        || name
+            .chars()
+            .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+    {
+        return Err("Use a name with 1 to 48 visible characters.".into());
+    }
+    Ok(name.to_owned())
+}
+
+struct Runtime {
+    child: Child,
+    port: u16,
+}
+
+impl Runtime {
+    fn running(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+    #[cfg(feature = "bundled-runtime")]
+    fn command() -> Result<Command> {
+        let executable = std::env::current_exe().map_err(|_| START)?;
+        let directory = executable.parent().ok_or(START)?.join("VelaDevice");
+        let mut command = Command::new(directory.join("VelaDevice.exe"));
+        command.current_dir(directory);
+        Ok(command)
+    }
+
+    #[cfg(not(feature = "bundled-runtime"))]
+    fn command() -> Result<Command> {
+        let hub = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .map_err(|_| START)?;
+        let python = hub.join(if cfg!(windows) {
+            ".venv/Scripts/python.exe"
+        } else {
+            ".venv/bin/python"
+        });
+        let mut command = Command::new(python);
+        command
+            .current_dir(&hub)
+            .args(["-I", "-c", include_str!("../../scripts/device_server.py")])
+            .arg(&hub);
+        Ok(command)
+    }
+
+    fn start(data: &Path) -> Result<Self> {
+        let mut command = Self::command()?;
+        command
+            .arg(data)
+            .arg(if cfg!(feature = "smoke-test") {
+                "smoke"
+            } else {
+                "local"
+            })
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        #[cfg(feature = "portable")]
+        {
+            let scratch = data.parent().ok_or(STORAGE)?.join("temp");
+            crate::portable::check_child(&scratch, true).map_err(|_| STORAGE)?;
+            fs::create_dir_all(&scratch).map_err(|_| STORAGE)?;
+            command
+                .env("TEMP", &scratch)
+                .env("TMP", &scratch)
+                .env("TMPDIR", &scratch);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let mut runtime = Self {
+            child: command.spawn().map_err(|_| START)?,
+            port: 0,
+        };
+        let output = runtime.child.stdout.take().ok_or(START)?;
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let mut line = String::new();
+            if BufReader::new(output).read_line(&mut line).is_ok() {
+                let _ = tx.send(line);
+            }
+        });
+        runtime.port = rx
+            .recv_timeout(Duration::from_secs(30))
+            .map_err(|_| START)?
+            .trim()
+            .parse::<std::num::NonZeroU16>()
+            .map_err(|_| START)?
+            .get();
+        let until = Instant::now() + Duration::from_secs(30);
+        while runtime.running() && Instant::now() < until {
+            if ready(&endpoint(runtime.port)) && runtime.running() {
+                return Ok(runtime);
+            }
+            thread::sleep(Duration::from_millis(150));
+        }
+        Err(START.into())
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        drop(self.child.stdin.take());
+        let until = Instant::now() + Duration::from_secs(12);
+        while self.running() && Instant::now() < until {
+            thread::sleep(Duration::from_millis(60));
+        }
+        if self.running() {
+            let _ = self.child.kill();
+        }
+        let _ = self.child.wait();
+    }
+}
+
+#[derive(Default)]
+pub struct Library(Mutex<HashMap<String, Runtime>>);
+
+struct Device {
+    id: String,
+    name: String,
+}
+fn records(root: &Path) -> Result<Vec<Device>> {
+    fs::create_dir_all(root).map_err(|_| STORAGE)?;
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(root).map_err(|_| STORAGE)? {
+        let entry = entry.map_err(|_| STORAGE)?;
+        let id = entry.file_name().to_string_lossy().into_owned();
+        if id.len() != 32
+            || !id.bytes().all(|b| b.is_ascii_hexdigit())
+            || !entry.file_type().map_err(|_| STORAGE)?.is_dir()
+        {
+            continue;
+        }
+        #[cfg(feature = "portable")]
+        for (name, dir) in [
+            ("", true),
+            ("data", true),
+            ("name", false),
+            ("port", false),
+            ("active.lock", false),
+        ] {
+            crate::portable::check_child(&entry.path().join(name), dir).map_err(|_| STORAGE)?;
+        }
+        let file = entry.path().join("name");
+        if !file.exists() {
+            continue;
+        }
+        let name = validated(&fs::read_to_string(file).map_err(|_| STORAGE)?)?;
+        entries.push(Device { id, name });
+    }
+    entries.sort_by_key(|d| d.name.to_lowercase());
+    Ok(entries)
+}
+
+fn create(root: &Path, raw: &str) -> Result<Device> {
+    let name = validated(raw)?;
+    if records(root)?
+        .iter()
+        .any(|d| d.name.to_lowercase() == name.to_lowercase())
+    {
+        return Err("A device already has this name.".into());
+    }
+    let id = Uuid::new_v4().simple().to_string();
+    let dir = root.join(&id);
+    fs::create_dir(&dir).map_err(|_| STORAGE)?;
+    fs::write(dir.join("name.tmp"), &name).map_err(|_| STORAGE)?;
+    fs::rename(dir.join("name.tmp"), dir.join("name")).map_err(|_| STORAGE)?;
+    Ok(Device { id, name })
+}
+
+fn find(root: &Path, id: &str) -> Result<Device> {
+    records(root)?
+        .into_iter()
+        .find(|d| d.id == id)
+        .ok_or_else(|| "Device no longer available.".into())
+}
+
+#[tauri::command]
+pub async fn devices(window: WebviewWindow, action: String, value: String) -> Result<Value> {
+    let app = authorize(&window)?;
+    let root = crate::profile_root(&app)
+        .map_err(|_| STORAGE)?
+        .join("devices");
+    tauri::async_runtime::spawn_blocking(move || {
+        if action == "personal" && !cfg!(feature = "portable") {
+            crate::open_home(&app).map_err(|_| "Could not open the personal server.")?;
+            return Ok(Value::Null);
+        }
+        let library = app.state::<Library>();
+        let mut active = library.0.lock().map_err(|_| STORAGE)?;
+        active.retain(|_, runtime| runtime.running());
+        #[cfg(feature = "portable")]
+        if action == "finish" {
+            // Close dashboard views first. On timeout leave the library up
+            // and let the user retry instead of killing a busy server.
+            for (label, view) in app.webview_windows() {
+                if label.starts_with("device-") {
+                    view.destroy()
+                        .map_err(|_| "Close the dashboard before trying again.")?;
+                }
+            }
+            for runtime in active.values_mut() {
+                drop(runtime.child.stdin.take());
+            }
+            let deadline = Instant::now() + Duration::from_secs(20);
+            while !active.is_empty() {
+                for runtime in active.values_mut() {
+                    runtime
+                        .child
+                        .try_wait()
+                        .map_err(|_| "Could not verify shutdown. Keep the drive connected.")?;
+                }
+                active.retain(|_, runtime| runtime.running());
+                if Instant::now() >= deadline {
+                    return Err(
+                        "A device is still stopping. Keep the drive connected and try again."
+                            .into(),
+                    );
+                }
+                thread::sleep(Duration::from_millis(60));
+            }
+            app.exit(0);
+            return Ok(Value::Null);
+        }
+        #[cfg(feature = "vault")]
+        if action == "capacity" {
+            return Ok(crate::vault::capacity(&root).unwrap_or(Value::Null));
+        }
+        if action == "list" {
+            return Ok(Value::Array(
+                records(&root)?
+                    .into_iter()
+                    .map(|d| json!({"name":d.name,"id":d.id,"running":active.contains_key(&d.id)}))
+                    .collect(),
+            ));
+        }
+        if action == "create" {
+            return Ok(Value::String(create(&root, &value)?.id));
+        }
+        let device = find(&root, &value)?;
+        let label = format!("device-{}", device.id);
+        if action == "sleep" {
+            if let Some(view) = app.get_webview_window(&label) {
+                view.destroy()
+                    .map_err(|_| "Close the dashboard before sleeping this device.")?;
+            }
+            active.remove(&device.id);
+            return Ok(Value::Null);
+        }
+        if action != "open" {
+            return Err("Unknown action.".into());
+        }
+        if let Some(view) = app.get_webview_window(&label) {
+            if active.contains_key(&device.id) {
+                view.unminimize()
+                    .and_then(|_| view.set_focus())
+                    .map_err(|_| "Reopen the dashboard.")?;
+                return Ok(Value::Null);
+            }
+            view.destroy()
+                .map_err(|_| "Close the old dashboard and try again.")?;
+        }
+        if !active.contains_key(&device.id) {
+            active.insert(
+                device.id.clone(),
+                Runtime::start(&root.join(&device.id).join("data"))?,
+            );
+        }
+        let port = active[&device.id].port;
+        open_dashboard(&app, &label, &format!("{} · Vela", device.name), port)
+            .map_err(|_| "The device is running. Try opening its window again.")?;
+        Ok(Value::Null)
+    })
+    .await
+    .map_err(|_| "The device operation was interrupted.")?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_packaged_library_can_navigate() {
+        assert!(library_url(
+            &Url::parse("http://tauri.localhost/devices.html").unwrap()
+        ));
+        for raw in [
+            "http://127.0.0.1/devices.html",
+            "https://tauri.localhost:81/devices.html",
+            "tauri://localhost/index.html",
+            "https://example.org/devices.html",
+        ] {
+            assert!(!library_url(&Url::parse(raw).unwrap()));
+        }
+    }
+    #[test]
+    fn persistent_devices_have_generated_ids_and_unique_names() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let a = create(&root, "  Work  ").unwrap();
+        assert!(create(&root, "work").is_err());
+        assert!(create(&root, "   ").is_err());
+        assert!(create(&root, "x\ny").is_err());
+        assert!(create(&root, &"a".repeat(49)).is_err());
+        let b = create(&root, "../Travel 🧭").unwrap();
+        assert_ne!(a.id, b.id);
+        assert_eq!(find(&root, &a.id).unwrap().name, "Work");
+        assert_eq!(find(&root, &b.id).unwrap().name, "../Travel 🧭");
+        assert!(find(&root, "../Travel 🧭").is_err());
+        assert_eq!(records(&root).unwrap().len(), 2);
+        fs::remove_dir_all(root).unwrap();
+    }
+}

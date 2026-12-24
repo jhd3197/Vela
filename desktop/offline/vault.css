@@ -1,0 +1,10 @@
+main { max-width: 490px; text-align: center; padding: clamp(16px, 5vh, 46px) 0 24px }
+main > svg { display: block; margin: 0 auto 18px; max-height: 24vh }
+#state { color: #b9aceb; font-size: 14px; font-weight: 600 }
+#description { margin: 12px auto 0; max-width: 420px; text-wrap: pretty }
+#path { display:block; margin: 16px auto; padding: 10px; background: #1d2533; color: #c5d0e5; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; user-select: all }
+main button { margin: 12px auto 0; width: min(320px,100%) }
+#action { margin-top: 24px; min-height: 44px; font-size: 15px }
+#message { margin-top: 14px; color: #ffdba5; background: none; border: 0; padding: 0 }
+#hint { font-size: 13px; margin: 20px auto 0; max-width: 410px }
+@media (max-height: 520px) { main > svg { display: none } }

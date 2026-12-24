@@ -33,6 +33,7 @@ const MARKDOWN_COMPONENTS = {
 };
 
 const CAPABILITY_NOTE = {
+  desktop: 'Close all devices and run the latest Vela Desktop installer to update.',
   installer: 'This copy was installed with the Windows installer.',
   portable: 'This is the portable Windows folder.',
   tarball: 'This copy was unpacked from a .tar.gz.',

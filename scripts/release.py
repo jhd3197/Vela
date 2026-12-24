@@ -1,4 +1,4 @@
-"""Version, validate and publish Vela's tested server downloads."""
+"""Version, validate and publish Vela's tested Desktop and Server downloads."""
 import argparse
 from datetime import date, datetime, timezone
 import hashlib
@@ -89,6 +89,12 @@ def stamp(root, version, release_date):
         path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
     path = root / 'README.md'
     text = re.sub(r'version-\d+\.\d+\.\d+-', f'version-{version}-', path.read_text(encoding='utf-8'))
+    # Before Desktop ships, dev links to the release list. On publication
+    # the stable installer name becomes a one-click download on main.
+    text = text.replace(
+        '[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest)',
+        f'[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest/download/{DESKTOP_INSTALLER})',
+    )
     path.write_text(text, encoding='utf-8', newline='\n')
     path = root / 'CHANGELOG.md'
     text = path.read_text(encoding='utf-8')
@@ -107,25 +113,31 @@ def stamp(root, version, release_date):
     path.write_text(text.rstrip() + '\n', encoding='utf-8', newline='\n')
 
 
+DESKTOP_INSTALLER = 'Vela-Desktop-Setup.exe'
+
+
 def validate_assets(directory, version):
     version_tuple(version)
     pattern = re.compile(r'vela-server-' + re.escape(version) + r'-(windows-x64\.zip|windows-x64-setup\.exe|linux-x64\.tar\.gz|macos-(?:x64|arm64)\.tar\.gz)')
     archives = sorted(path for path in directory.iterdir() if path.is_file() and not path.name.endswith('.sha256'))
     platforms = set()
-    if len(archives) != 4:
-        raise ValueError('Release needs three platform archives and one Windows installer')
+    if len(archives) != 5:
+        raise ValueError('Release needs three platform archives and both Windows installers')
     for archive in archives:
         match = pattern.fullmatch(archive.name)
-        if not match:
+        if archive.name == DESKTOP_INSTALLER:
+            platforms.add('desktop')
+        elif match:
+            platforms.add('installer' if match[1].endswith('.exe') else match[1].split('-')[0])
+        else:
             raise ValueError('Unexpected release artifact: ' + archive.name)
-        platforms.add('installer' if match[1].endswith('.exe') else match[1].split('-')[0])
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         sidecar = archive.with_name(archive.name + '.sha256')
         expected = sidecar.read_text(encoding='utf-8').split()
         if expected != [digest, archive.name]:
             raise ValueError('Checksum or filename mismatch: ' + archive.name)
-    if platforms != {'windows', 'linux', 'macos', 'installer'}:
-        raise ValueError('Release is missing a platform or the Windows installer')
+    if platforms != {'windows', 'linux', 'macos', 'installer', 'desktop'}:
+        raise ValueError('Release is missing a platform or the Windows installer for Desktop or Server')
     expected_names = {path.name + suffix for path in archives for suffix in ('', '.sha256')}
     if {path.name for path in directory.iterdir()} != expected_names:
         raise ValueError('Unexpected files in release artifact directory')
@@ -177,21 +189,27 @@ def publish(version, source, directory):
         raise ValueError('Release changelog section is missing')
     notes = ROOT / '.local/release-notes.md'
     notes.parent.mkdir(exist_ok=True)
-    downloads = '\n'.join(f'- [{asset.name}](https://github.com/{repo}/releases/download/{tag}/{asset.name})'
-                          for asset in assets if not asset.name.endswith('.sha256'))
-    notes.write_text(f'# Vela Server {tag}\n\n{match[1].strip()}\n\n## Downloads\n\n{downloads}\n\n'
-                     '**Windows:** download `windows-x64-setup.exe` to install Vela, or extract the Windows ZIP '
-                     'and open `Vela.exe` without installing. Vela runs beside the clock; use its tray menu '
-                     'to open the dashboard, start/stop the server, or enable start at sign in.\n\n'
-                     '**macOS/Linux:** extract the archive and run `./Vela` in a terminal. '
-                     'Keep the `_internal` folder beside the executable in every portable download. '
-                     'No Python or Node setup is required.\n\n'
-                     'Downloads are unsigned. '
-                     'SHA-256 files are attached for download verification.\n', encoding='utf-8')
+    base = f'https://github.com/{repo}/releases/download/{tag}'
+    servers = '\n'.join(f'- [{asset.name}]({base}/{asset.name})' for asset in assets
+                        if asset.name.startswith('vela-server-') and not asset.name.endswith('.sha256'))
+    notes.write_text(
+        f'# Vela {tag}\n\n'
+        f'**[Download Vela Desktop for Windows 64-bit]({base}/{DESKTOP_INSTALLER})**\n\n'
+        'Run Vela-Desktop-Setup.exe and open Vela Desktop. Name your first device, '
+        'choose **Create and open**, then open the Marketplace. The server is included.\n\n'
+        f'[Desktop guide](https://github.com/{repo}/blob/{tag}/docs/DESKTOP.md)\n\n'
+        '## Vela Server downloads\n\n'
+        'Choose Server for a browser dashboard or to update an existing server. '
+        'On Windows use the server setup application or extract the ZIP and run Vela.exe. '
+        'On macOS and Linux extract the archive and run ./Vela.\n\n'
+        f'{servers}\n\n'
+        'Downloads are unsigned. SHA-256 files are included for verification.\n\n'
+        f'## What changed\n\n{match[1].strip()}\n', encoding='utf-8')
+
     def gh(*args):
         subprocess.run(['gh', 'release', *args, '--repo', repo], check=True)
     if state is None:
-        gh('create', tag, '--verify-tag', '--draft', '--title', f'Vela Server {tag}', '--notes-file', str(notes))
+        gh('create', tag, '--verify-tag', '--draft', '--title', f'Vela {tag}', '--notes-file', str(notes))
     gh('upload', tag, *map(str, assets), '--clobber')  # Only a draft can reach this point.
     gh('edit', tag, '--notes-file', str(notes), '--draft=false', '--latest')
 

@@ -6,9 +6,12 @@
 
 **Virtual Environment for Local Apps**
 
-**Your personal app server.**
-Install Vela Server on your computer and manage your local apps from a browser.
-Your server keeps your apps, settings and data in one place, on your own machine.
+**Your apps and files, on your computer.**
+
+Open Vela Desktop, name your first device and start adding apps.
+Create another device whenever you want a separate space for work, school or home.
+
+**[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest)** · [Desktop guide](docs/DESKTOP.md) · [Server downloads](https://github.com/jhd3197/vela/releases)
 
 <br>
 
@@ -32,22 +35,30 @@ Your server keeps your apps, settings and data in one place, on your own machine
 
 ## 🚀 Quick Start
 
-1. **Download Vela Server** for your computer from [Releases](https://github.com/jhd3197/vela/releases).
-2. **Install and open Vela.** On Windows, run the `windows-x64-setup.exe` download. Portable archives are also available.
-3. **Your dashboard opens in your browser.** Add an app from the Marketplace and start using it.
+### Windows · Vela Desktop
 
-The server download includes everything it needs. No Python, Node.js or Git setup.
-Keep Vela Server running while you use your apps.
+1. Open [the latest release](https://github.com/jhd3197/vela/releases/latest) and choose **Vela-Desktop-Setup.exe**.
+2. Run the installer. Open **Vela Desktop** from the Start menu.
+3. Type a name like **Home**, choose **Create and open**, then open **Marketplace**.
 
-On Windows, Vela runs beside the clock. Its tray menu opens the dashboard,
-starts or stops the server, and lets you turn on **Start at sign in**.
-On macOS/Linux, extract the archive and run `./Vela` in a terminal.
+Desktop includes its own server. No terminal or separate server setup is needed.
+Use **New device** to add another space. **Sleep** stops one device and keeps
+its files. **Wake and open** brings it back.
 
-After the first install Vela keeps itself current: **Settings → Updates** notices
-a new release, verifies the download against its published checksum, backs up,
-and installs it, with a way back if you need one.
+![Vela Desktop showing Studio and Travel with their own Sleep and Open controls](docs/images/desktop-devices.png)
 
-[Server guide](docs/SERVER.md) · [Build from source](docs/DEVELOPMENT.md)
+[See how to use Desktop](docs/DESKTOP.md) · [Already have a server?](docs/SERVER.md)
+
+If the latest release only lists Server files, the Desktop installer has
+not yet shipped in that release. Earlier versions such as 0.3.0 are server-only.
+
+### Prefer a browser or need access from your phone?
+
+Choose **Vela Server** from the [same downloads page](https://github.com/jhd3197/vela/releases/latest).
+On Windows, use the file that starts with `vela-server-` and ends in
+`windows-x64-setup.exe`. Open the dashboard from the tray beside the clock.
+On macOS or Linux, extract the matching archive and run `./Vela`.
+Keep the server running while you use your apps.
 
 ### Install with ServerKit
 
@@ -62,7 +73,7 @@ password, and configure the domain in ServerKit. Follow the
 
 ## 📲 Your Devices
 
-One computer runs **Vela Server**. Your browser is how you use it.
+For phone or tablet access, run **Vela Server** on one computer.
 You do not need a separate server installation on every phone, tablet or laptop.
 
 On the server computer, open **http://localhost:7700**. To connect another device,
@@ -147,7 +158,7 @@ of the way, and apps and their data never leave the machine.
 
 ## 🧰 Running it
 
-Vela is meant to be operated from the dashboard, not a terminal.
+Manage your devices and apps from the dashboard.
 
 - **Health** — a set of checks over this computer: room where your data lives,
   whether Vela is reachable, a certificate about to expire, an app it wrongly
@@ -160,9 +171,9 @@ Vela is meant to be operated from the dashboard, not a terminal.
   a record of what has failed, so a problem is something you can look at.
 - **Support bundle** — one redacted file describing this server, built on your
   computer for you to share if and when you want to.
-- **Updates** — Vela notices new releases, checks the download against its
+- **Server updates** — Vela Server notices new releases, checks the download against its
   published checksum, backs up, and installs it, with a way back if you need
-  one.
+  one. For Desktop, close your devices and run the latest Desktop installer.
 
 Nothing in that list sends anything anywhere except the update check, which is
 one anonymous request a day and can be turned off.
@@ -173,7 +184,7 @@ one anonymous request a day and can be turned off.
 |----------|--------|
 | iPhone / iPad | Browser access to your Vela Server — [device setup](#-your-devices) |
 | macOS / Linux | ✅ Local-process apps + web apps |
-| Windows | ✅ Local-process apps + web apps |
+| Windows x64 | Vela Desktop for local devices or Vela Server for browser access |
 | Android | 🔜 Native runner next (web apps already work via Chrome) |
 
 ## 🧭 Design Principles

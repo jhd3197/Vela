@@ -1520,3 +1520,27 @@ is also what a rollback moves back. Source checkouts and containers are told to
 update the way they actually update. `VELA_UPDATE_API` points the checker at a
 local asset server, which is how both distribution checks exercise the path
 without touching a real release.
+
+## Build the Windows Desktop installer
+
+The first-party launcher, packaged UI, device runtime and installer live in
+`desktop/`. Use a clean Windows x64 checkout, current stable Rust with MSVC
+build tools, Microsoft Edge WebView2, Chrome, Python 3.12 and Inno Setup 6.
+Complete the server build preparation above, including the dashboard,
+both worker setups and pinned Node runtime. Run from the repository root.
+
+```powershell
+python desktop/scripts/build_devices.py .local/desktop-bundle
+python desktop/scripts/build_installer.py .local/desktop-bundle .local/releases
+```
+
+Choose a fresh bundle directory. The first command tests a packaged two-device
+session with disposable profiles before producing the user executable. The
+second checks the extracted payload before creating the per-user installer
+and its checksum. This test leaves the Start menu, registry and installed
+devices untouched. Close Desktop before testing an upgrade manually.
+
+The Windows checks retain a preview artifact. Only the reviewed release
+workflow publishes the installer alongside all Server downloads. The fixed
+Desktop filename is distinct from the suffix used by existing server
+updaters. Keep Vault, Images and OS experiments out of the release assets.

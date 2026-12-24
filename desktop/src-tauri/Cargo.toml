@@ -1,0 +1,23 @@
+[package]
+name = "vela-desktop"
+version = "0.1.0-dev.0"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-single-instance = "2"
+ureq = { version = "2", default-features = false }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+smoke-test = []
+bundled-runtime = []
+portable = ["bundled-runtime"]
+vault = ["portable"]

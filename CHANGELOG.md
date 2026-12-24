@@ -61,6 +61,11 @@ until the release workflow prepares a tested server version.
 
 ### Added
 
+- [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by
+  name, each with its own apps, settings and files. Choose
+  `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
+  users can keep their current setup and update it separately.
+
 - The [Windows portable preview guide](docs/PORTABLE.md) explains how to
   move a library of devices, back up its unencrypted data and stop the
   devices before removing the drive.

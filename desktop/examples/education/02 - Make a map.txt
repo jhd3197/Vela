@@ -1,0 +1,8 @@
+Design a map of your room.
+
+Measure the width of the room in footsteps. Choose how many squares of
+paper should represent one footstep. Draw the walls and mark a starting
+point. Add three landmarks. Write directions from the start to a landmark
+without naming it. Have someone else follow them.
+
+Which direction was the hardest to understand? Rewrite it together.
