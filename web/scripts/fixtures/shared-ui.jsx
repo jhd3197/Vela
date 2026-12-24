@@ -1,3 +1,5 @@
+import { useToastQueue } from '@cacao/ui/feedback';
+import Toasts from '../../src/components/Toasts.jsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Button from '../../src/components/ui/Button.jsx';
@@ -179,6 +181,21 @@ function OverlayFixture() {
   );
 }
 
+function NotificationFixture() {
+  const { toasts, pushToast, toastProps } = useToastQueue();
+  return (
+    <>
+      <button type="button" onClick={() => pushToast('Saved', 'success')}>
+        Notify success
+      </button>
+      <button type="button" onClick={() => pushToast('Save failed')}>
+        Notify failure
+      </button>
+      <Toasts toasts={toasts} toastProps={toastProps} />
+    </>
+  );
+}
+
 function App() {
   const ordinary = React.useRef(null);
   const [id, setId] = useState('first');
@@ -216,6 +233,7 @@ function App() {
       <FoundationFixtures />
       <PrimitiveFixtures />
       <ReadingFixtures />
+      <NotificationFixture />
     </main>
   );
 }

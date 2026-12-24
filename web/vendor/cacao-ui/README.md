@@ -75,6 +75,21 @@ your own buttons and guard asynchronous actions in the host. Close by changing
 Nested dialogs share the document scroll lock. Focus returns to the opener,
 or to `returnFocusRef` if the opener was removed.
 
+## Notification queues
+
+Import `useToastQueue` from `@cacao/ui/feedback` once in the host that owns
+the messages. Call `pushToast(message, kind)` to append an item. The default
+kind is `error`. Render `toasts` in a persistent live region with a native
+dismiss button for each item. Give each button a stable key, an accessible
+name and `{...toastProps(item.id)}`. The host chooses its own wording,
+announcement priority, styling and placement. Use `dismissToast(id)` to
+remove a message programmatically.
+
+Each message has an independent five-second lifetime. Pass a duration in
+milliseconds to configure it. Keyboard focus and mouse hover hold the
+message until both leave, then the countdown starts over. Unmounting the
+queue clears pending timers.
+
 ## Optional Sass layouts
 
 Use the layout module with Dart Sass and a package importer or bundler.

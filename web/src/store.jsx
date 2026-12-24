@@ -1,3 +1,4 @@
+import { useToastQueue } from '@cacao/ui/feedback';
 import { useResource } from './hooks/useResource.js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +9,6 @@ export { useEngine } from './engine.jsx';
 const AppsContext = createContext(null);
 
 const POLL_INTERVAL = 5000;
-let toastSeq = 0;
 
 // Global app state: /api/apps polled every 5s, lifecycle actions with busy
 // tracking, and the toast stack. Lives above the router so every page and the
@@ -21,20 +21,8 @@ export function AppsProvider({ children }) {
   const [apps, setApps] = useState(null);
   const [error, setError] = useState(null);
   const [busyIds, setBusyIds] = useState(() => new Set());
-  const [toasts, setToasts] = useState([]);
+  const { toasts, pushToast, dismissToast, toastProps } = useToastQueue();
   const [releaseSource, reviewRelease] = useState(null);
-
-  const pushToast = useCallback((message, kind = 'error') => {
-    const id = ++toastSeq;
-    setToasts((prev) => [...prev, { id, message, kind }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 5000);
-  }, []);
-
-  const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
 
   const refreshApps = useCallback(async ({ silent = false } = {}) => {
     try {
@@ -229,6 +217,7 @@ export function AppsProvider({ children }) {
     toasts,
     pushToast,
     dismissToast,
+    toastProps,
     refreshApps,
     runAction,
     getAppById,

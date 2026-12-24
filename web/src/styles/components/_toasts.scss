@@ -13,6 +13,11 @@
 }
 
 .toast {
+  margin: 0;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  color: inherit;
   padding: var(--space-4) var(--space-6);
   border-radius: var(--radius-sm);
   background: var(--bg-pop);

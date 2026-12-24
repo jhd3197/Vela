@@ -145,6 +145,9 @@ until the release workflow prepares a tested server version.
 
 ### Changed
 
+- **Notifications** stay visible while you hover over them or focus them with
+  the keyboard. Use Enter or Space to dismiss one and move to the next.
+
 - The dashboard now includes pinned Cacao display components. Contributors
   can build with the existing web install command. No additional checkout
   or UI server is needed.

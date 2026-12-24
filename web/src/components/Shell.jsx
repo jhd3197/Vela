@@ -30,7 +30,7 @@ import { PHONE } from '../breakpoints.js';
 export default function Shell({ children }) {
   const location = useLocation();
   const { settingsOpen } = useSettingsPopup();
-  const { toasts, dismissToast } = useApps();
+  const { toasts, toastProps } = useApps();
   const hasChildren = Boolean(children);
   const phone = useMediaQuery(PHONE);
   // One shell is mounted at a time (the routed pages, or an app workspace that
@@ -48,7 +48,7 @@ export default function Shell({ children }) {
           <div className="workspace">{children || <Outlet />}</div>
         </div>
 
-        <Toasts toasts={toasts} onDismiss={dismissToast} />
+        <Toasts toasts={toasts} toastProps={toastProps} />
         <ShortcutSheet open={shortcutsOpen} onClose={closeShortcuts} />
         <DesktopOverview />
         {!hasChildren && !settingsOpen && <WelcomeSetup key={location.key} />}

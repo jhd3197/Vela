@@ -20,6 +20,10 @@
     },
     "./styles.css": "./styles.css",
     "./layout.scss": "./layout.scss",
+    "./feedback": {
+      "types": "./feedback.d.ts",
+      "default": "./feedback.js"
+    },
     "./dialog": {
       "types": "./dialog.d.ts",
       "default": "./dialog.js"

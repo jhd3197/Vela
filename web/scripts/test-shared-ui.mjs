@@ -526,6 +526,22 @@ try {
   const pairs = await checkComputedContrast(page);
   await checkFocusVisible(page);
   await checkReducedMotion(page);
+
+  const notices = page.getByRole('status', { name: 'Notifications' });
+  assert.equal(await notices.getAttribute('aria-atomic'), 'false');
+  await page.getByRole('button', { name: 'Notify success' }).click();
+  const fail = page.getByRole('button', { name: 'Notify failure' });
+  await fail.click();
+  const saved = notices.getByRole('button', { name: 'Dismiss notification Saved' });
+  const failed = notices.getByRole('button', { name: 'Dismiss notification Save failed' });
+  await saved.focus();
+  await page.keyboard.press('Enter');
+  await saved.waitFor({ state: 'detached' });
+  assert.ok(await failed.evaluate((node) => node === document.activeElement));
+  await page.keyboard.press('Space');
+  await failed.waitFor({ state: 'detached' });
+  assert.ok(await fail.evaluate((node) => node === document.activeElement));
+  console.log('PASS: notification queue, keyboard dismissal and focus return');
   assert.deepEqual(errors, []);
   console.log(
     'PASS: native form behavior, accessible fields, strict-mode cleanup, stale reads, retry, duplicate actions and unmount safety',
