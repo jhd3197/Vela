@@ -1518,7 +1518,10 @@ class Desktops:
         """
         try:
             result = await self.connections.owner_get(
-                view["appId"], view["source"] + suffix, query
+                view["appId"],
+                view["source"] + suffix,
+                query,
+                installation_id=view["installationId"],
             )
         except AppServiceError as exc:
             raise DesktopError(exc.status, str(exc)) from exc

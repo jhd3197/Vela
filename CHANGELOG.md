@@ -8,6 +8,10 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Surface windows stay tied to the app installation that opened them.**
+  After reinstalling an app, open its surface again. Old windows can no
+  longer read from the replacement installation.
+
 - **Opening any desktop window no longer fails on a database an older server
   release also uses.** Adding the surface window's column changed the views
   table's shape; writes now name their columns, so they land correctly on

@@ -212,6 +212,34 @@ class SurfaceProxyTests(unittest.TestCase):
         response = self.surface(view["id"])
         self.assertEqual(response.status_code, 404, response.text)
 
+    def test_reinstall_requires_a_new_surface_window(self):
+        old = self.open_surface()
+        removed = self.client.delete("/api/apps/surface-fixture", headers=self.hub)
+        self.assertEqual(removed.status_code, 200, removed.text)
+        installed = self.client.post("/api/apps/surface-fixture/install", headers=self.hub)
+        self.assertEqual(installed.status_code, 200, installed.text)
+        for suffix in ("", "/frame", "/capabilities"):
+            with self.subTest(suffix=suffix):
+                response = self.surface(old["id"], suffix)
+                self.assertEqual(response.status_code, 404, response.text)
+        self.assertEqual(self.calls, [])
+        new = self.open_surface()
+        self.assertNotEqual(new["id"], old["id"])
+        self.assertEqual(self.surface(new["id"]).json(), DOCUMENT)
+
+    def test_an_uninstall_during_a_poll_discards_the_answer(self):
+        view = self.open_surface()
+
+        def uninstall(request):
+            removed = self.client.delete("/api/apps/surface-fixture", headers=self.hub)
+            self.assertEqual(removed.status_code, 200, removed.text)
+            return self.upstream(request)
+
+        self.transport.handler = uninstall
+        response = self.surface(view["id"])
+        self.assertEqual(response.status_code, 404, response.text)
+        self.assertEqual(len(self.calls), 1)
+
     def test_a_document_over_the_limits_is_refused_whole(self):
         for source, detail in (
             ("/big", "more parts"),
