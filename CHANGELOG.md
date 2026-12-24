@@ -8,6 +8,10 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Desk widgets recover on the next valid update** after receiving
+  malformed chart or list data. An invalid progress reading no longer
+  appears as a measured zero.
+
 - **Screen readers can find the Open button on app widgets.** The
   button announces the app name while its artwork remains decorative.
 

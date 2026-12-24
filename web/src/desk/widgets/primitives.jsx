@@ -66,7 +66,7 @@ export function WidgetStat({ value, unit, delta, caption, tone }) {
 export function WidgetMeter({ percent, label, detail, tone }) {
   // A summary can arrive before its first measurement. Keep the text
   // without announcing a zero that the producer never reported.
-  if (percent == null) {
+  if (!Number.isFinite(percent)) {
     return <KeyValue rows={[{ label: label || 'Progress', value: detail || '—' }]} />;
   }
   return <Meter percent={percent} label={label} detail={detail} tone={tone} />;

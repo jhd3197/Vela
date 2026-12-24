@@ -11,8 +11,8 @@ import { isCompanionApp } from '../../api.js';
 import useCompanionAction from '../useCompanionAction.js';
 import { useDeskData } from '../DeskDataProvider.jsx';
 import { formatRelativeTime } from '../metrics.js';
-import { Bars, Card, KeyValue, Sparkline } from '../../components/ds/index.js';
-import { DeskEmpty, WidgetList, WidgetMeter, WidgetStat } from './primitives.jsx';
+import { Bars, Card, Sparkline } from '../../components/ds/index.js';
+import { DeskEmpty, DeskFailed, WidgetList, WidgetMeter, WidgetStat } from './primitives.jsx';
 
 // A summary older than this reads as "as of …" rather than as the current
 // state, even without an `expiresAt`.
@@ -27,8 +27,22 @@ function isStale(record) {
 }
 
 export function WidgetBody({ layout, summary, size }) {
+  // Reject malformed readings here so the next poll can redraw the card.
+  // Throwing would leave the entire widget in its error boundary until reload.
   if (layout === 'chart') {
-    const series = summary.series || [];
+    const { series = [], domain = null } = summary;
+    if (!Array.isArray(series) || !series.every(Number.isFinite)) {
+      return <DeskFailed subject="chart data" />;
+    }
+    if (
+      domain !== null &&
+      (!Array.isArray(domain) ||
+        domain.length !== 2 ||
+        !domain.every(Number.isFinite) ||
+        domain[0] >= domain[1])
+    ) {
+      return <DeskFailed subject="chart data" />;
+    }
     if (series.length < 2) {
       return <DeskEmpty>{summary.caption || 'Nothing to chart yet.'}</DeskEmpty>;
     }
@@ -42,7 +56,7 @@ export function WidgetBody({ layout, summary, size }) {
         ) : null}
         <Chart
           series={series}
-          domain={summary.domain || null}
+          domain={domain}
           caption={size === 's' ? undefined : summary.caption}
           label={size === 's' ? summary.caption : undefined}
         />
@@ -52,9 +66,19 @@ export function WidgetBody({ layout, summary, size }) {
       </>
     );
   }
-  if (layout === 'keyvalue') {
-    return summary.rows?.length ? (
-      <KeyValue rows={summary.rows.map((row) => ({ label: row.label, value: row.detail }))} />
+  if (layout === 'keyvalue' || layout === 'list') {
+    const { rows = [] } = summary;
+    if (
+      !Array.isArray(rows) ||
+      rows.some(
+        (row) =>
+          typeof row?.label !== 'string' || (row.detail != null && typeof row.detail !== 'string'),
+      )
+    ) {
+      return <DeskFailed subject="widget rows" />;
+    }
+    return rows.length ? (
+      <WidgetList rows={rows} />
     ) : (
       <DeskEmpty>{summary.caption || 'Nothing to show.'}</DeskEmpty>
     );
@@ -69,13 +93,6 @@ export function WidgetBody({ layout, summary, size }) {
         />
         {summary.caption ? <p className="vela-stat-caption">{summary.caption}</p> : null}
       </>
-    );
-  }
-  if (layout === 'list') {
-    return summary.rows?.length ? (
-      <WidgetList rows={summary.rows} />
-    ) : (
-      <DeskEmpty>{summary.caption || 'Nothing to show.'}</DeskEmpty>
     );
   }
   // `stat` and `actions` share the same headline; `actions` adds its buttons

@@ -43,6 +43,17 @@ async function checkDeskContrast(page, slug) {
 }
 
 export async function checkReadings(page) {
+  const widgets = page.locator('[data-refreshing-widgets]');
+  assert.equal(await widgets.getByRole('status').count(), 5);
+  assert.equal(await widgets.getByRole('progressbar').count(), 0);
+  assert.equal(await widgets.locator('.vela-bars').count(), 0);
+  await widgets.getByRole('button', { name: 'Refresh widgets' }).click();
+  await widgets.getByRole('progressbar', { name: 'Uploads' }).waitFor();
+  assert.equal(await widgets.getByRole('progressbar').getAttribute('aria-valuenow'), '0');
+  assert.equal(await widgets.getByRole('status').count(), 0);
+  assert.equal(await widgets.locator('.vela-bars-plot span').count(), 9);
+  assert.deepEqual(await widgets.locator('.vela-kv-value').allTextContents(), ['0', '0']);
+
   const readings = page.locator('[data-readings="dark"]');
   assert.deepEqual(await readings.locator('.vela-stat-value').allTextContents(), [
     '0%',
