@@ -19,7 +19,11 @@
       "default": "./tokens.js"
     },
     "./styles.css": "./styles.css",
-    "./layout.scss": "./layout.scss"
+    "./layout.scss": "./layout.scss",
+    "./dialog": {
+      "types": "./dialog.d.ts",
+      "default": "./dialog.js"
+    }
   },
   "files": [
     "*.js",

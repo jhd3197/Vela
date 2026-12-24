@@ -52,6 +52,29 @@ in a `div`. The component adds no CSS.
 />
 ```
 
+## Native dialogs
+
+Import `Dialog` from `@cacao/ui/dialog` in a browser with native
+`showModal()` support. Supply an accessible name, a stable initial focus
+ref and a controlled open state. The host owns any portal, styling and actions.
+
+```jsx
+<Dialog open={open} aria-labelledby="question" initialFocusRef={cancel}
+  pending={saving} onClose={() => setOpen(false)}>
+  <h2 id="question">Save draft?</h2>
+  <Button ref={cancel} disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
+  <Button pending={saving} onClick={save}>Save</Button>
+</Dialog>
+```
+
+Escape and native cancel request closure. Set `closeOnBackdrop` to include
+a press and release outside the panel. For a full-screen shell pass the inner
+panel as `contentRef`. While pending, dismissal requests are ignored. Disable
+your own buttons and guard asynchronous actions in the host. Close by changing
+`open` or unmounting. Avoid native form dismissal or calling `close()` directly.
+Nested dialogs share the document scroll lock. Focus returns to the opener,
+or to `returnFocusRef` if the opener was removed.
+
 ## Optional Sass layouts
 
 Use the layout module with Dart Sass and a package importer or bundler.
