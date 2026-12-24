@@ -27,7 +27,8 @@ export default function Card({
       {(icon || title || meta) && (
         <div className="vela-card-head">
           {icon ? (
-            <span className="vela-card-icon" data-tone={tone} aria-hidden="true">
+            // App widgets put an Open button here. Decorative glyphs hide themselves.
+            <span className="vela-card-icon" data-tone={tone}>
               {icon}
             </span>
           ) : null}

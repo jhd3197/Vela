@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Screen readers can find the Open button on app widgets.** The
+  button announces the app name while its artwork remains decorative.
+
 - **Desk charts keep their last valid reading** when an app sends a
   number too large to display. Vela now reports which chart field needs
   correction instead of returning a server error.

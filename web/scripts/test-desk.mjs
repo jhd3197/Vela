@@ -517,6 +517,13 @@ try {
   // Rendered by the host, from the published summary, always naming the app.
   const text = await widget.innerText();
   assert.match(text, /Widget Fixture/);
+  const openWidget = widget.getByRole('button', { name: 'Open Widget Fixture', exact: true });
+  assert.equal(
+    await openWidget.count(),
+    1,
+    'the card exposes its app button to assistive technology',
+  );
+  assert.equal(await openWidget.locator('.appicon').getAttribute('aria-hidden'), 'true');
 
   // --- the two layouts an app can publish a chart and a table with ---------
   await add.click();
@@ -679,12 +686,13 @@ try {
         : ['Clock', 'Your apps', 'Running now', 'Needs you', 'Ask'],
       `the board at ${size.width}x${size.height}`,
     );
-    // Nothing is flagged, so "Needs you" says so rather than listing anything.
+    // Removing the app clears its alert. The earlier health sweep still applies
+    // on the phone, even when this machine reported a failing check.
     if (size.phone) {
-      assert.match(
-        await page.getByRole('region', { name: 'Needs you', exact: true }).innerText(),
-        /Everything.s running/,
-      );
+      await needsYou
+        .getByText(failing ? 'Health check' : 'Everything’s running.', { exact: true })
+        .waitFor();
+      assert.equal(await needsYou.locator('.vela-row').count(), failing ? 1 : 0);
     }
     const overflow = await page.evaluate(() => {
       const content = document.querySelector('.workspace-content');
