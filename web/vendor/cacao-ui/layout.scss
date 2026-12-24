@@ -1,0 +1,24 @@
+// Compile into the host's existing selectors, in the host's cascade order.
+@mixin stack($gap: null) {
+  display: flex;
+  flex-direction: column;
+  gap: $gap;
+}
+
+@mixin heading($gap, $wrap: false) {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $gap;
+  @if $wrap {
+    flex-wrap: wrap;
+  }
+}
+
+@mixin actions($gap, $justify: null) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: $justify;
+  gap: $gap;
+}

@@ -1,4 +1,6 @@
 // tokens: spacing
+@use '../../../vendor/cacao-ui/layout' as layout;
+
 /* ---------- Settings forms (ntfy, fields) ---------- */
 
 .panel-head-side {
@@ -23,9 +25,7 @@
 }
 
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  @include layout.stack(var(--space-2));
   min-width: 0;
 }
 
@@ -84,11 +84,8 @@
 }
 
 .form-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
+  @include layout.actions(var(--space-4));
   margin-top: var(--space-5);
-  flex-wrap: wrap;
 }
 
 .saved-note {

@@ -51,3 +51,22 @@ in a `div`. The component adds no CSS.
   rows={[{ id: 'free', label: 'Free', value: '12 GB' }]}
 />
 ```
+
+## Optional Sass layouts
+
+Use the layout module with Dart Sass and a package importer or bundler.
+The mixins only emit declarations in the selector where you include them.
+No stylesheet, runtime or compiler is added to your app on import.
+
+```scss
+@use '@cacao/ui/layout.scss' as layout;
+
+.preferences { @include layout.stack(var(--section-gap)); }
+.page-header { @include layout.heading(1rem, $wrap: true); }
+.save-actions { @include layout.actions(.5rem, $justify: flex-end); }
+```
+
+`stack()` makes a column and leaves the gap alone unless you supply one.
+`heading` aligns the bottom edges and puts space between the title and actions.
+`actions` centers items vertically and wraps in source order. The host owns
+the spacing scale, minimum widths, breakpoints and container queries.

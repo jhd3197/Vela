@@ -18,12 +18,14 @@
       "types": "./tokens.d.ts",
       "default": "./tokens.js"
     },
-    "./styles.css": "./styles.css"
+    "./styles.css": "./styles.css",
+    "./layout.scss": "./layout.scss"
   },
   "files": [
     "*.js",
     "*.d.ts",
-    "styles.css"
+    "styles.css",
+    "layout.scss"
   ],
   "sideEffects": [
     "*.css"
