@@ -1,5 +1,6 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ConfirmContext } from '../hooks/useConfirm.js';
+import { useAsyncAction } from '../hooks/useAsyncAction.js';
 import Button from './ui/Button.jsx';
 import Dialog from './ui/Dialog.jsx';
 
@@ -11,14 +12,12 @@ import Dialog from './ui/Dialog.jsx';
 // Cancel takes the initial focus: it is the safe half of the question.
 export default function ConfirmProvider({ children }) {
   const [request, setRequest] = useState(null);
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState('');
-  const cancelRef = useRef(null);
-  const titleId = useId();
-
+  const asking = useRef(false);
   const confirm = useCallback((options = {}) => {
-    setFailure('');
-    setPending(false);
+    // Two callers in a single render must not replace an unanswered prompt
+    // and leave its promise unresolved.
+    if (asking.current) return Promise.resolve(false);
+    asking.current = true;
     return new Promise((resolve) => {
       setRequest({
         title: 'Are you sure?',
@@ -27,68 +26,71 @@ export default function ConfirmProvider({ children }) {
         cancelText: 'Cancel',
         variant: 'danger',
         ...options,
-        resolve,
+        settle(answer) {
+          asking.current = false;
+          setRequest(null);
+          resolve(answer);
+        },
       });
     });
   }, []);
 
-  const value = useMemo(() => confirm, [confirm]);
+  return (
+    <ConfirmContext.Provider value={confirm}>
+      {children}
+      {request && <Confirmation request={request} />}
+    </ConfirmContext.Provider>
+  );
+}
 
-  const settle = (answer) => {
-    const pendingRequest = request;
-    setRequest(null);
-    setPending(false);
-    setFailure('');
-    pendingRequest?.resolve(answer);
-  };
+// Give each prompt its own action guard, error and focus lifetime.
+function Confirmation({ request }) {
+  const { pending, error, run } = useAsyncAction();
+  const cancelRef = useRef(null);
+  const titleId = useId();
+  useLayoutEffect(() => {
+    // While busy both buttons were disabled, so focus may be on the page.
+    if (error) cancelRef.current?.focus({ preventScroll: true });
+  }, [error]);
 
   const accept = async () => {
     if (!request.onConfirm) {
-      settle(true);
+      request.settle(true);
       return;
     }
-    // The caller asked for the work to happen here, so the dialog stays up and
-    // says what it is doing. A failure keeps it open with the reason, which is
-    // the behaviour each of these dialogs had before there was one of them.
-    setPending(true);
-    setFailure('');
-    try {
-      await request.onConfirm();
-      settle(true);
-    } catch (error) {
-      setPending(false);
-      setFailure(error?.message || 'That did not work. Try again.');
-    }
+    const result = await run(async () => {
+      try {
+        await request.onConfirm();
+      } catch (failure) {
+        throw failure || new Error('That did not work. Try again.');
+      }
+    });
+    if (result) request.settle(true);
   };
 
   return (
-    <ConfirmContext.Provider value={value}>
-      {children}
-      {request && (
-        <Dialog
-          open
-          pending={pending}
-          initialFocusRef={cancelRef}
-          aria-labelledby={titleId}
-          onClose={() => settle(false)}
-        >
-          <h2 id={titleId}>{request.title}</h2>
-          {request.message && <p>{request.message}</p>}
-          {failure && (
-            <p className="inline-error" role="alert">
-              {failure}
-            </p>
-          )}
-          <div className="form-actions">
-            <Button ref={cancelRef} onClick={() => settle(false)} disabled={pending}>
-              {request.cancelText}
-            </Button>
-            <Button variant={request.variant} pending={pending} onClick={accept}>
-              {pending ? request.pendingText || 'Working…' : request.confirmText}
-            </Button>
-          </div>
-        </Dialog>
+    <Dialog
+      open
+      pending={pending}
+      initialFocusRef={cancelRef}
+      aria-labelledby={titleId}
+      onClose={() => request.settle(false)}
+    >
+      <h2 id={titleId}>{request.title}</h2>
+      {request.message && <p>{request.message}</p>}
+      {error && (
+        <p className="inline-error" role="alert">
+          {error.message || 'That did not work. Try again.'}
+        </p>
       )}
-    </ConfirmContext.Provider>
+      <div className="form-actions">
+        <Button ref={cancelRef} onClick={() => request.settle(false)} disabled={pending}>
+          {request.cancelText}
+        </Button>
+        <Button variant={request.variant} pending={pending} onClick={accept}>
+          {pending ? request.pendingText || 'Working…' : request.confirmText}
+        </Button>
+      </div>
+    </Dialog>
   );
 }

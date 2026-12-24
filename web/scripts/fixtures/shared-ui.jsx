@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Button from '../../src/components/ui/Button.jsx';
+import Drawer from '../../src/components/ui/Drawer.jsx';
+import ContextMenu from '../../src/components/ui/ContextMenu.jsx';
 import FormField from '../../src/components/ui/FormField.jsx';
 import LoadingState from '../../src/components/ui/LoadingState.jsx';
 import { useResource } from '../../src/hooks/useResource.js';
@@ -17,6 +19,7 @@ import { setThemeDocument } from '../../src/theme.js';
 // Browser-only fixture; no Vela API calls, user data, or production entry point.
 const fixture = (window.fixture = {
   setThemeDocument,
+  attempts: [],
   reads: [],
   actions: [],
   saves: [],
@@ -120,6 +123,57 @@ function ConfirmFixture() {
   );
 }
 
+function OverlayFixture() {
+  const confirm = useConfirm();
+  useEffect(() => {
+    fixture.confirm = confirm;
+  }, [confirm]);
+  const trigger = React.useRef(null);
+  const close = React.useRef(null);
+  const [menu, setMenu] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [answer, setAnswer] = useState('');
+  const ask = async () => {
+    const result = await confirm({
+      title: 'Apply changes?',
+      message: 'Keep the editor open.',
+      confirmText: 'Apply',
+      onConfirm: () => new Promise((resolve, reject) => fixture.attempts.push({ resolve, reject })),
+    });
+    setAnswer(result ? 'applied' : 'dismissed');
+  };
+  return (
+    <section>
+      <input aria-label="Editor draft" />
+      <Button ref={trigger} onClick={() => setMenu(true)}>
+        Editor actions
+      </Button>
+      <ContextMenu
+        open={menu}
+        label="Editor actions"
+        x={20}
+        y={20}
+        returnFocusRef={trigger}
+        onClose={() => setMenu(false)}
+        items={[
+          { label: 'Details', onSelect: () => setDrawer(true) },
+          { label: 'Unavailable', disabled: true },
+          { label: 'Help' },
+        ]}
+      />
+      {drawer && (
+        <Drawer open initialFocusRef={close} aria-label="Details" onClose={() => setDrawer(false)}>
+          <Button ref={close} onClick={() => setDrawer(false)}>
+            Close details
+          </Button>
+          <Button onClick={ask}>Review changes</Button>
+          <output data-testid="overlay-answer">{answer}</output>
+        </Drawer>
+      )}
+    </section>
+  );
+}
+
 function App() {
   const ordinary = React.useRef(null);
   const [id, setId] = useState('first');
@@ -153,6 +207,7 @@ function App() {
       {mounted && <Action />}
       <FormFixture />
       <ConfirmFixture />
+      <OverlayFixture />
       <FoundationFixtures />
       <PrimitiveFixtures />
       <ReadingFixtures />

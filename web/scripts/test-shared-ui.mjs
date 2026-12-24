@@ -431,6 +431,76 @@ try {
   await page.getByTestId('confirm-answer').filter({ hasText: 'no' }).waitFor();
   assert.equal(await focused(ask), true);
 
+  // A menu opens a drawer over a draft. A nested confirmation must own
+  // Escape, keep the scroll lock, and let the user retry a failed action.
+  const draft = page.getByRole('textbox', { name: 'Editor draft' });
+  await draft.fill('Still editing');
+  const trigger = page.getByRole('button', { name: 'Editor actions' });
+  const menu = page.getByRole('menu', { name: 'Editor actions' });
+  const drawer = page.getByRole('dialog', { name: 'Details', exact: true });
+  const review = drawer.getByRole('button', { name: 'Review changes' });
+  const confirm = page.getByRole('dialog', { name: 'Apply changes?' });
+  const cancel = confirm.getByRole('button', { name: 'Cancel' });
+  const apply = confirm.getByRole('button', { name: 'Apply', exact: true });
+  const overflow = () => page.evaluate(() => document.documentElement.style.overflow);
+  const original = await overflow();
+  await trigger.press('Enter');
+  await menu.waitFor();
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await focused(menu.getByRole('menuitem', { name: 'Help' })));
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  assert.ok(await focused(trigger));
+  await trigger.press('Enter');
+  await menu.getByRole('menuitem', { name: 'Details' }).press('Enter');
+  await drawer.waitFor();
+  assert.ok(await focused(drawer.getByRole('button', { name: 'Close details' })));
+  await review.press('Enter');
+  await confirm.waitFor();
+  assert.ok(await focused(cancel));
+  await page.keyboard.press('Tab');
+  assert.ok(await focused(apply));
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await focused(cancel));
+  await page.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'hidden' });
+  assert.ok(await focused(review));
+  assert.equal(await overflow(), 'hidden');
+  await review.press('Enter');
+  await page.evaluate(() => {
+    fixture.confirm({ title: 'Another question' }).then((answer) => {
+      fixture.otherAnswer = answer;
+    });
+  });
+  await page.waitForFunction(() => fixture.otherAnswer === false);
+  await apply.focus();
+  await apply.evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await confirm.and(page.locator('[aria-busy="true"]')).waitFor();
+  assert.equal(await page.evaluate(() => fixture.attempts.length), 1);
+  await page.keyboard.press('Escape');
+  await confirm.evaluate((element) =>
+    element.dispatchEvent(new Event('cancel', { cancelable: true })),
+  );
+  assert.equal(await confirm.isVisible(), true);
+  await page.evaluate(() => fixture.attempts[0].reject(new Error('Try again')));
+  await confirm.getByRole('alert').filter({ hasText: 'Try again' }).waitFor();
+  assert.ok(await focused(cancel), 'recover keyboard focus after a failed confirmation');
+  await apply.press('Enter');
+  await page.waitForFunction(() => fixture.attempts.length === 2);
+  await page.evaluate(() => fixture.attempts[1].resolve());
+  await confirm.waitFor({ state: 'hidden' });
+  assert.ok(await focused(review));
+  assert.equal(await page.getByTestId('overlay-answer').textContent(), 'applied');
+  assert.equal(await overflow(), 'hidden');
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+  assert.ok(await focused(trigger));
+  assert.equal(await overflow(), original);
+  assert.equal(await draft.inputValue(), 'Still editing');
+
   await checkFoundations(page);
   await checkPrimitives(page);
   await checkReadings(page);

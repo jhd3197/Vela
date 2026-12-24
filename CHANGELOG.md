@@ -8,6 +8,10 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Confirming an action twice starts it only once.** If a confirmation is
+  already open, Vela declines a second request. After an error, focus returns
+  to Cancel so you can retry or dismiss the dialog with the keyboard.
+
 - **Back and Close stay visible in Appearance on phones** when keyboard
   focus moves to the wallpaper or theme file picker.
 
