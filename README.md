@@ -11,7 +11,7 @@
 Open Vela Desktop, name your first device and start adding apps.
 Create another device whenever you want a separate space for work, school or home.
 
-**[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest)** · [Desktop guide](docs/DESKTOP.md) · [Server downloads](https://github.com/jhd3197/vela/releases)
+**[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest/download/Vela-Desktop-Setup.exe)** · [Desktop guide](docs/DESKTOP.md) · [Server downloads](https://github.com/jhd3197/vela/releases)
 
 <br>
 

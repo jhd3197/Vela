@@ -6,6 +6,8 @@ until the release workflow prepares a tested server version.
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-24
+
 ### Fixed
 
 - **Apps in agent windows** now see that the top bar is unavailable when
