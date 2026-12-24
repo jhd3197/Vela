@@ -91,6 +91,20 @@ def _text(value: Any, field: str) -> str:
     return value
 
 
+def _chart_number(value: Any, field: str) -> float:
+    # A JSON integer can fit the summary byte limit but overflow a chart's
+    # floating-point range. Reject it just like a non-finite decimal.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise WidgetError(422, f"{field} holds numbers")
+    try:
+        number = float(value)
+    except OverflowError:
+        raise WidgetError(422, f"{field} holds finite numbers") from None
+    if not math.isfinite(number):
+        raise WidgetError(422, f"{field} holds finite numbers")
+    return number
+
+
 def validate_summary(payload: Any) -> dict[str, Any]:
     """Check one published summary and return the stored shape.
 
@@ -130,28 +144,13 @@ def validate_summary(payload: Any) -> dict[str, Any]:
         if not MIN_SERIES <= len(series) <= MAX_SERIES:
             raise WidgetError(
                 422, f"series holds between {MIN_SERIES} and {MAX_SERIES} numbers")
-        numbers = []
-        for point in series:
-            # `True` is an int in Python and would plot as 1, which is a
-            # measurement nobody took.
-            if isinstance(point, bool) or not isinstance(point, (int, float)):
-                raise WidgetError(422, "series holds numbers")
-            if not math.isfinite(point):
-                raise WidgetError(422, "series holds finite numbers")
-            numbers.append(float(point))
-        out["series"] = numbers
+        out["series"] = [_chart_number(point, "series") for point in series]
 
     if "domain" in payload:
         domain = payload["domain"]
         if not isinstance(domain, list) or len(domain) != 2:
             raise WidgetError(422, "domain is [min, max]")
-        bounds = []
-        for edge in domain:
-            if isinstance(edge, bool) or not isinstance(edge, (int, float)):
-                raise WidgetError(422, "domain is [min, max]")
-            if not math.isfinite(edge):
-                raise WidgetError(422, "domain holds finite numbers")
-            bounds.append(float(edge))
+        bounds = [_chart_number(edge, "domain") for edge in domain]
         if bounds[0] >= bounds[1]:
             raise WidgetError(422, "domain must be [min, max] with min below max")
         out["domain"] = bounds

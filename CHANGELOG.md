@@ -8,6 +8,10 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Desk charts keep their last valid reading** when an app sends a
+  number too large to display. Vela now reports which chart field needs
+  correction instead of returning a server error.
+
 - **Small desk labels are easier to read over dark wallpaper.** Light
   themes now use slightly darker text for widget labels, units and captions.
 
