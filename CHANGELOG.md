@@ -8,6 +8,9 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Closing the last desk window** no longer triggers an error if the
+  dashboard finishes resizing just after the window closes.
+
 - **Desk widgets recover on the next valid update** after receiving
   malformed chart or list data. An invalid progress reading no longer
   appears as a measured zero.

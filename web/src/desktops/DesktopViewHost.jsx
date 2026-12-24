@@ -137,15 +137,18 @@ export default function DesktopViewHost({ views, desktop }) {
   const motion = useWindowMotion({ desktopId: views.desktopId, desktop, area });
 
   useEffect(() => {
-    if (!host.current) return undefined;
+    const element = host.current;
+    if (!element) return undefined;
     const measure = () => {
-      const next = workArea(host.current.getBoundingClientRect());
+      // Closing the last window can detach the host before a queued resize runs.
+      if (host.current !== element) return;
+      const next = workArea(element.getBoundingClientRect());
       setArea(next);
       views.setArea(next);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(host.current);
+    observer.observe(element);
     return () => observer.disconnect();
   }, [views]);
 

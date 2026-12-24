@@ -135,6 +135,21 @@ try {
     }
   });
   const page = await context.newPage();
+  // Hold a resize delivery until the last window has closed. A detached
+  // desktop must not measure the missing host or update another workspace.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(callback) {
+        super(callback);
+        this.deliver = (target) => callback([{ target }], this);
+      }
+
+      observe(target, options) {
+        if (target.matches('.view-host')) window.deliverHostResize = () => this.deliver(target);
+        super.observe(target, options);
+      }
+    };
+  });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -188,6 +203,8 @@ try {
   const settingsWindow = page.locator('.window-frame', { has: page.locator('.settings-window') });
   await settingsWindow.getByRole('button', { name: 'Close Settings', exact: true }).click();
   await settingsWindow.waitFor({ state: 'detached' });
+  await page.locator('.view-host').waitFor({ state: 'detached' });
+  await page.evaluate(() => window.deliverHostResize());
 
   await choose(page, 'Desktop 1');
   await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'choroni');
