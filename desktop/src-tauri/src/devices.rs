@@ -174,7 +174,7 @@ impl Runtime {
         Ok(command)
     }
 
-    fn start(data: &Path) -> Result<Self> {
+    fn start(data: &Path, name: &str) -> Result<Self> {
         let mut command = Self::command()?;
         command
             .arg(data)
@@ -213,9 +213,15 @@ impl Runtime {
                 let _ = tx.send(line);
             }
         });
-        runtime.port = rx
+        let response = rx
             .recv_timeout(Duration::from_secs(30))
-            .map_err(|_| START)?
+            .map_err(|_| START)?;
+        if response.trim() == "missing-settings" {
+            return Err(format!(
+                "Vela can’t read the saved settings for “{name}”. Check the drive and try again. If files are missing or damaged, close Vela and restore a backup."
+            ));
+        }
+        runtime.port = response
             .trim()
             .parse::<std::num::NonZeroU16>()
             .map_err(|_| START)?
@@ -443,7 +449,7 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
         if !active.contains_key(&device.id) {
             active.insert(
                 device.id.clone(),
-                Runtime::start(&root.join(&device.id).join("data"))?,
+                Runtime::start(&root.join(&device.id).join("data"), &name)?,
             );
         }
         let port = active[&device.id].port;

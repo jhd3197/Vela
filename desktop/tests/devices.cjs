@@ -457,6 +457,49 @@ async function retryFailedWake() {
   console.log("PASS Try again wakes the original device after a failed start");
 }
 
+async function recoverMissingData() {
+  const directory = directoryOf("Studio");
+  const data = path.join(directory, "data");
+  const saved = path.join(root, "saved-studio");
+  const marker = path.join(directory, "initialized");
+  const originalPort = fs.readFileSync(path.join(directory, "port"));
+  const peerPort = path.join(directoryOf("Travel"), "port");
+  const peerStamp = fs.statSync(peerPort).mtimeMs;
+  assert(fs.existsSync(marker));
+  // Older builds had a dashboard profile but no initialization marker.
+  fs.unlinkSync(marker);
+  fs.renameSync(data, saved);
+  try {
+    await click("Wake and open Studio");
+    await button("Try again").waitFor();
+    const message = usePipe
+      ? state.error
+      : await page.locator("#message").innerText();
+    assert.match(message, /saved settings for “Studio”/);
+    assert.match(message, /restore a backup/);
+    assert(!fs.existsSync(data));
+    assert(!fs.existsSync(marker));
+    assert.deepEqual(
+      fs.readFileSync(path.join(directory, "port")),
+      originalPort,
+    );
+    await assertStopped("Studio");
+    await checkFiles("Travel", false);
+    await shot("missing-data");
+  } finally {
+    fs.renameSync(saved, data);
+  }
+  await click("Try again");
+  await button("Sleep Studio").waitFor();
+  assert(fs.existsSync(marker));
+  assert.equal(directoryOf("Studio"), directory);
+  assert.equal(fs.statSync(peerPort).mtimeMs, peerStamp);
+  await checkFiles("Studio", false);
+  console.log(
+    "PASS missing data stays missing until restored, then the original device reopens without restarting its peer",
+  );
+}
+
 async function reopenWithDamagedPeer() {
   const directory = directoryOf("Travel");
   const name = path.join(directory, "name");
@@ -541,6 +584,9 @@ async function reopenWithDamagedPeer() {
     await button("Sleep Travel").waitFor();
     await retryFailedWake();
     await checkFiles("Studio", false);
+    await click("Sleep Studio");
+    await button("Wake and open Studio").waitFor();
+    await recoverMissingData();
     await click("Sleep Travel");
     await button("Wake and open Travel").waitFor();
     await click("Sleep Studio");

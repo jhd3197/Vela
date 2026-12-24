@@ -46,6 +46,12 @@ Windows PC. Each set is called a device. You can have several open at once.
   **Check again**. The eight characters beside **Device** identify the
   start of its folder name under `devices`. If you need to restore a
   missing `name` file, close Desktop first and use that same device’s backup.
+- If Vela **can’t read the saved settings**, check that the drive is
+  available and choose **Try again**. Your other devices can stay open.
+  If you need to restore files, close Desktop first. Keep a separate copy
+  of the current library, then restore the affected device’s complete
+  `data` folder from its own backup. Reopen Desktop and choose **Wake and
+  open**. An older backup may be missing recent changes.
 
 Devices share Windows and your user permissions. They are for trusted apps
 and do not isolate untrusted programs. Anyone using your Windows account

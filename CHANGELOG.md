@@ -69,6 +69,8 @@ until the release workflow prepares a tested server version.
   straight to Devices. **Restart** closes and reopens just the selected
   device. If startup fails, **Try again** reopens the saved
   device. If one device’s name cannot be read, the others stay available.
+  Desktop warns you when a saved device’s settings are missing or damaged
+  so you can check the drive or restore a backup before reopening it.
   **Storage** shows the device and dashboard sizes and free drive space
   without waking the device.
   To start directly on a configured server, use `--server`. Choose

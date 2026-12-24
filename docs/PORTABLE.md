@@ -37,6 +37,10 @@ Keep **Workspace/FORMAT**, the device folders, dashboard profiles, and
 has free space and is not open in a second copy. Restore a known good
 backup if the folder is incomplete.
 
+If Vela can’t read a device’s saved settings, check the drive and choose
+**Try again**. If you need to restore a backup, choose **Stop all & close**
+first. Keep the current Workspace separately before restoring a closed copy.
+
 Files, server settings and device names travel with the workspace.
 Some apps require host tools, external paths, network access or a separate
 browser installation. Sign-ins and browser preferences may need to be

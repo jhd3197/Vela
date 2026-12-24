@@ -1,7 +1,9 @@
 """Private Desktop child. Own a loopback socket until this device sleeps."""
+import json
 import os
 from pathlib import Path
 import socket
+import stat
 import sys
 import threading
 
@@ -32,6 +34,36 @@ def bind_device(listener, directory):
     return port
 
 
+def present(path):
+    # Access errors are not evidence that a folder is new.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def needs_initialization(settings):
+    """Run under the device lock, before load_config creates any folders."""
+    data = settings.parent
+    directory = data.parent
+    if present(settings):
+        if not stat.S_ISREG(settings.lstat().st_mode):
+            raise ValueError("Expected a settings file")
+        if not isinstance(json.loads(settings.read_text(encoding="utf-8")), dict):
+            raise ValueError("Expected a settings object")
+        return False
+
+    # A new device may have failed before its first start. A previously
+    # opened one must never silently turn into a blank dashboard. Older
+    # launchers left a dashboard profile but no initialization marker.
+    profile = directory.parent.parent / ("dashboard-device-" + directory.name)
+    if (present(directory / "initialized") or present(profile)
+            or (present(data) and any(data.iterdir()))):
+        raise ValueError("Missing saved settings")
+    return True
+
+
 def serve(hub, data, testing=False):
     # Never inherit the personal server's paths, network settings or credentials.
     for key in list(os.environ):
@@ -45,19 +77,28 @@ def serve(hub, data, testing=False):
     sys.stdout = sys.stderr
     with (data.parent / "active.lock").open("a+b") as lock, socket.socket() as listener:
         lock_device(lock)
+        settings = data / "settings.json"
+        try:
+            new_device = needs_initialization(settings)
+        except (OSError, ValueError, RecursionError):
+            print("missing-settings", file=channel, flush=True)
+            return
         port = bind_device(listener, data.parent)
         os.environ.update(VELA_DATA_DIR=str(data), VELA_PORT=str(port), VELA_UPDATE_CAPABILITY="desktop")
         if testing:
             os.environ["VELA_CATALOG"] = str(hub / "tests/fixtures/catalog/index.json")
 
         import uvicorn
-        from vela.config import load_config
         from vela.settings import SettingsStore
 
-        settings = load_config().settings_file
-        if not settings.exists():
+        if new_device:
             name = (data.parent / "name").read_text(encoding="utf-8")
             SettingsStore(settings).set("identity", {"serverName": name})
+        # Keep this outside data so we also detect a missing data folder
+        # when restoring without the WebView profile.
+        initialized = data.parent / "initialized"
+        if not present(initialized):
+            initialized.touch(exist_ok=False)
         from vela.api import app
 
         server = uvicorn.Server(uvicorn.Config(

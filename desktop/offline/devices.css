@@ -46,7 +46,7 @@ input::placeholder { color: #92a0b8 }
 dialog { background: #1b2432; color: inherit; border: 1px solid #38465a; border-radius: 18px; width: min(416px,92%); padding: 24px }
 dialog::backdrop { background: #070b14b8 }
 dialog h2 { margin-bottom: 18px }
-#message, #problem:not(:empty) { color: #ffb8b6; margin: 12px 0 }
+#message, #problem:not(:empty) { color: #ffb8b6; margin: 12px 0; overflow-wrap: anywhere }
 #list { display: grid; gap: 12px }
 article { background: #1b2330; border: 1px solid var(--line); padding: 21px 22px; gap: 20px; border-radius: 14px }
 .screen { width: 82px; flex: none }

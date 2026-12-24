@@ -1,6 +1,7 @@
 """Launch two real disposable dashboards without touching an installed server."""
 import json
 import os
+import shutil
 import socket
 from pathlib import Path
 import subprocess
@@ -29,7 +30,7 @@ class Devices(unittest.TestCase):
 
         return request
 
-    def launch(self, folder):
+    def child(self, folder):
         directory = folder
         directory.mkdir(exist_ok=True)
         (directory / "name").write_text(directory.name, encoding="utf-8")
@@ -42,6 +43,10 @@ class Devices(unittest.TestCase):
                      VELA_REMOTE_ACCESS="1", VELA_PORT="7700"),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
+        return proc
+
+    def launch(self, folder):
+        proc = self.child(folder)
         self.addCleanup(self.sleep, proc)
         port = int(proc.stdout.readline())
         base = f"http://127.0.0.1:{port}"
@@ -133,6 +138,52 @@ class Devices(unittest.TestCase):
         after = check_device(self.dashboard(reopened), "Studio", "light", "canaima", False, "library")
         self.assertEqual(after, before)
         self.assertEqual(check_device(travel, "Travel", "dark", "choroni", True, "ask"), peer)
+
+    def test_incomplete_restore_does_not_initialize_a_blank_device(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        device = root / "Studio"
+        studio, first = self.launch(device)
+        self.dashboard(first)("/api/settings", "PATCH", {"theme": "light"})
+        self.sleep(studio)
+        data = device / "data"
+        settings = data / "settings.json"
+        saved = settings.read_bytes()
+        port = (device / "port").read_bytes()
+
+        def refused():
+            with self.child(device) as child:
+                output, _ = child.communicate(timeout=30)
+            self.assertEqual(output.strip(), b"missing-settings")
+            self.assertEqual((device / "port").read_bytes(), port)
+
+        data.rename(root / "offline")
+        refused()
+        self.assertFalse(data.exists())
+        data.mkdir()
+        refused()
+        self.assertEqual(list(data.iterdir()), [])
+        data.rmdir()
+        (root / "offline").rename(data)
+        settings.unlink()
+        refused()
+        self.assertFalse(settings.exists())
+        for invalid in (b"{", b"[]", b"\xff"):
+            settings.write_bytes(invalid)
+            refused()
+            self.assertEqual(settings.read_bytes(), invalid)
+        settings.write_bytes(saved)
+
+        # Restore the closed device under a new library without browser
+        # caches, then reopen the saved desktop with its original settings.
+        restored = root / "Viaje · copia" / device.name
+        shutil.copytree(device, restored)
+        _, reopened = self.launch(restored)
+        api = self.dashboard(reopened)
+        self.assertEqual(api("/api/settings")["theme"], "light")
+        api("/api/settings", "PATCH", {"theme": "dark"})
+        self.assertEqual(settings.read_bytes(), saved)
 
 
 if __name__ == "__main__":
