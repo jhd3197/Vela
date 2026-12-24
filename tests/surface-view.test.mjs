@@ -48,6 +48,29 @@ const { createElement, renderToStaticMarkup, formatPercent, formatSurfaceTime, f
 const render = (surface, props = {}) =>
   renderToStaticMarkup(createElement(bundled.SurfaceView, { surface, ...props }));
 
+test("read-only status surfaces preserve zero, unavailable and fractional measurements", () => {
+  const cases = require("./fixtures/surface-v1/status.json");
+  const rendered = {};
+  for (const [name, doc] of Object.entries(cases)) {
+    const markup = render(doc);
+    assert.match(markup, /class="vela-surface-icon" aria-hidden="true"/);
+    assert.doesNotMatch(markup, /<button|<a |<script|<img|Cannot show this part/);
+    rendered[name] = markup;
+  }
+  assert.match(rendered.online, /data-tone="green">online</);
+  assert.match(rendered.online, />23%</);
+  assert.match(rendered.online, /aria-label="Disk"[^>]*aria-valuenow="61"/);
+  assert.match(rendered.stale, /data-tone="neutral">last known</);
+  assert.ok(rendered.stale.includes(`>${formatPercent(0)}<`));
+  assert.match(rendered.stale, /aria-valuenow="0"/);
+  assert.match(rendered.empty, /No measurements yet/);
+  assert.doesNotMatch(rendered.empty, /progressbar|vela-stat-value/);
+  assert.match(rendered.degraded, /data-tone="amber">degraded</);
+  assert.match(rendered.degraded, />Unavailable</);
+  assert.match(rendered.degraded, /aria-valuenow="93"/);
+  assert.match(rendered.degraded, /width:92\.75%/);
+});
+
 test("a version this host does not know is refused whole, never drawn in part", () => {
   for (const surface of [null, { surface: 2, root: { type: "text", value: "secret" } }, {}]) {
     const markup = render(surface);

@@ -73,6 +73,7 @@ class SurfaceProxyTests(unittest.TestCase):
         (folder / "app.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
         (folder / "index.html").write_text("<!doctype html><title>fixture</title>", encoding="utf-8")
         self.calls = []
+        self.document = DOCUMENT
         self.client.close()
         self.transport = httpx.MockTransport(self.upstream)
         self.client = TestClient(create_app(self.config, connection_transport=self.transport))
@@ -88,7 +89,7 @@ class SurfaceProxyTests(unittest.TestCase):
         self.calls.append(request)
         path = request.url.path
         if path == f"{SOURCE}/surface":
-            return httpx.Response(200, json=DOCUMENT)
+            return httpx.Response(200, json=self.document)
         if path == f"{SOURCE}/frame":
             return httpx.Response(200, json=FRAME)
         if path == f"{SOURCE}/capabilities":
@@ -139,6 +140,18 @@ class SurfaceProxyTests(unittest.TestCase):
         sent = self.calls[-1]
         self.assertEqual(str(sent.url), "https://panel.example.com/api/v1/server-gui/srv-1/surface")
         self.assertEqual(sent.method, "GET")
+
+    def test_status_changes_reach_the_same_window_without_losing_values_or_expiry(self):
+        path = base_tests.ROOT / "tests/fixtures/surface-v1/status.json"
+        cases = json.loads(path.read_text(encoding="utf-8"))
+        view = self.open_surface()
+        for state in ("online", "stale", "empty", "degraded", "online"):
+            with self.subTest(state=state):
+                self.document = cases[state]
+                response = self.surface(view["id"])
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json(), self.document)
+                self.assertEqual(self.calls[-1].method, "GET")
 
     def test_the_frame_is_proxied_with_the_documented_clamping(self):
         view = self.open_surface()
