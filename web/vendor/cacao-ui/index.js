@@ -1,4 +1,12 @@
-import { createElement as h, Fragment } from 'react';
+import { createElement as h, forwardRef, Fragment } from 'react';
+
+// The host owns the action and its lifetime. A pending action is also disabled.
+export const Button = /* @__PURE__ */ forwardRef(function Button(
+  { type = 'button', disabled = false, pending = false, ...props }, ref,
+) {
+  return h('button', { ...props, ref, type, disabled: disabled || pending,
+    'aria-busy': pending || props['aria-busy'] });
+});
 
 // Hosts using their own CSS supply the existing classes instead of combining skins.
 export function Badge({ dot = false, dotClassName = 'cacao-dot', children, ...root }) {

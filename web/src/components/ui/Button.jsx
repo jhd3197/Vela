@@ -1,18 +1,9 @@
 import { forwardRef } from 'react';
+import { Button as CacaoButton } from '@cacao/ui';
 
 // Navigation remains a Link. This control always has native button semantics.
 const Button = forwardRef(function Button(
-  {
-    variant,
-    size,
-    block = false,
-    pending = false,
-    disabled = false,
-    type = 'button',
-    className = '',
-    children,
-    ...props
-  },
+  { variant, size, block = false, className = '', ...props },
   ref,
 ) {
   const classes = [
@@ -24,18 +15,7 @@ const Button = forwardRef(function Button(
   ]
     .filter(Boolean)
     .join(' ');
-  return (
-    <button
-      {...props}
-      ref={ref}
-      type={type}
-      className={classes}
-      disabled={disabled || pending}
-      aria-busy={pending || undefined}
-    >
-      {children}
-    </button>
-  );
+  return <CacaoButton {...props} ref={ref} className={classes} />;
 });
 
 export default Button;

@@ -1,4 +1,9 @@
-import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
+import type {
+  ButtonHTMLAttributes, ForwardRefExoticComponent, HTMLAttributes, ReactElement, ReactNode, RefAttributes,
+} from 'react';
+export const Button: ForwardRefExoticComponent<
+  ButtonHTMLAttributes<HTMLButtonElement> & RefAttributes<HTMLButtonElement> & { pending?: boolean }
+>;
 export function Badge(props: HTMLAttributes<HTMLSpanElement> & {
   dot?: boolean; dotClassName?: string;
 }): ReactElement;

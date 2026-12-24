@@ -121,6 +121,7 @@ function ConfirmFixture() {
 }
 
 function App() {
+  const ordinary = React.useRef(null);
   const [id, setId] = useState('first');
   const [enabled, setEnabled] = useState(true);
   const [mounted, setMounted] = useState(true);
@@ -130,9 +131,12 @@ function App() {
         onSubmit={(event) => {
           event.preventDefault();
           fixture.submissions++;
+          ordinary.current.focus();
         }}
       >
-        <Button>Ordinary button</Button>
+        <Button ref={ordinary} variant="ghost" size="small" block className="fixture-button">
+          Ordinary button
+        </Button>
         <Button type="submit">Submit form</Button>
         <FormField label="Server" hint="Use your local server" error="Enter a server">
           <input defaultValue="localhost" aria-describedby="existing-hint" />

@@ -249,9 +249,15 @@ try {
   await page.goto(`http://127.0.0.1:${port}/scripts/fixtures/shared-ui.html`, { timeout: 120000 });
   await page.waitForFunction(() => window.fixture?.reads.length === 1);
 
-  await page.getByRole('button', { name: 'Ordinary button', exact: true }).click();
+  const ordinary = page.getByRole('button', { name: 'Ordinary button', exact: true });
+  assert.equal(
+    await ordinary.getAttribute('class'),
+    'btn btn-ghost btn-small btn-block fixture-button',
+  );
+  await ordinary.press('Space');
   assert.equal(await page.evaluate(() => fixture.submissions), 0);
-  await page.getByRole('button', { name: 'Submit form', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit form', exact: true }).press('Enter');
+  assert.ok(await ordinary.evaluate((button) => document.activeElement === button));
   assert.equal(await page.evaluate(() => fixture.submissions), 1);
   const field = page.getByLabel('Server', { exact: true });
   assert.equal(await field.getAttribute('aria-invalid'), 'true');
@@ -309,6 +315,8 @@ try {
   assert.equal(await runAction.isDisabled(), true);
   await page.evaluate(() => fixture.actions[0].reject(new Error('Action failed')));
   await page.getByRole('alert').filter({ hasText: 'Action failed' }).waitFor();
+  assert.equal(await runAction.getAttribute('aria-busy'), null);
+  assert.equal(await runAction.isEnabled(), true);
   await page.getByRole('button', { name: 'Run action', exact: true }).click();
   await page.waitForFunction(() => fixture.actions.length === 2);
   assert.equal(await page.getByRole('alert').filter({ hasText: 'Action failed' }).count(), 0);
