@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { desktopsApi } from '../../src/desktops/desktopsApi.js';
 import SurfaceWindow from '../../src/desktops/SurfaceWindow.jsx';
+import WindowFrame from '../../src/desktops/WindowFrame.jsx';
 import useDesktopViews from '../../src/desktops/useDesktopViews.js';
 import '../../src/styles/main.scss';
 
@@ -16,7 +17,15 @@ const fixture = (window.fixture = {
   visible: true,
   render(patch) {
     view = { ...view, ...patch };
-    flushSync(() => root.render(<SurfaceWindow view={view} desktopId="desk" />));
+    const hidden = Boolean(view.window?.minimized);
+    const bounds = hidden ? null : { x: 10, y: 10, width: 980, height: 640 };
+    flushSync(() =>
+      root.render(
+        <WindowFrame viewId={view.id} title={view.title} bounds={bounds}>
+          <SurfaceWindow view={view} desktopId="desk" hidden={hidden} />
+        </WindowFrame>,
+      ),
+    );
   },
 });
 Object.defineProperty(document, 'visibilityState', {

@@ -63,6 +63,8 @@ try {
   ]);
 
   // Updating the title after the first read must not bypass the refresh floor.
+  await set({}, { window: { minimized: true } });
+  assert.equal(await page.evaluate(() => window.fixture.probes), 0);
   await set(
     {
       response: {
@@ -71,7 +73,7 @@ try {
         expiresAt: new Date(start + 2000).toISOString(),
       },
     },
-    {},
+    { window: { minimized: false } },
   );
   await page.getByText('online', { exact: true }).waitFor();
   assert.equal(await warning.count(), 0);
@@ -101,12 +103,20 @@ try {
   await advance(4000);
   assert.equal(await reads(), 5);
   await set({ visible: true });
-  await poll(desktop);
+  await poll({ ...desktop, expiresAt: stale.expiresAt });
   await page.getByText('AMD EPYC').waitFor();
+  await warning.waitFor();
+  const dock = await page.locator('.vela-synth-taskbar').boundingBox();
+  assert.ok(dock.y + dock.height <= (await warning.boundingBox()).y);
   const windows = page.locator('.vela-synth-window');
   assert.equal(await windows.count(), 5);
   await page.getByRole('button', { name: 'Minimize System' }).dispatchEvent('click');
   await page.locator('.vela-synth-task.is-minimized').waitFor();
+  await set({}, { window: { minimized: true } });
+  assert.equal(await content.isVisible(), false);
+  await set({}, { window: { minimized: false } });
+  await page.locator('.vela-synth-task.is-minimized').waitFor();
+  assert.equal(await reads(), 6);
   await poll({ ...desktop, expiresAt: new Date(start + 70000).toISOString() });
   assert.equal(await reads(), 7);
   assert.equal(await windows.count(), 4);

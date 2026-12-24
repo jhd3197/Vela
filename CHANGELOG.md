@@ -14,8 +14,9 @@ until the release workflow prepares a tested server version.
 
 - **Surface windows flag out-of-date information.** If a document expires
   or a refresh fails, the window labels the last update until fresh data
-  arrives. Minimized windows pause polling and resume on the next scheduled
-  refresh after you restore them.
+  arrives. Minimizing pauses polling and keeps your view mode and nested
+  windows in place. Polling resumes on the next scheduled refresh after
+  you restore the window.
 
 - **Surface windows stay tied to the app installation that opened them.**
   After reinstalling an app, open its surface again. Old windows can no

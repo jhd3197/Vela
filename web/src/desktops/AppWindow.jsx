@@ -83,9 +83,12 @@ function AppWindowContent({ view, summary, frameRef, onDirty, onDisconnect, onBu
         throw Object.assign(new Error('This window cannot open surfaces right now'), {
           status: 409,
         });
+      // The frame focus observer runs a turn after the click. Hand focus
+      // back to the host now so it cannot raise the opener over the surface.
+      if (document.activeElement === frameRef.current) frameRef.current.blur();
       return views.open({ kind: 'surface', appId, source, title });
     },
-    [views, view.desktopId],
+    [views, view.desktopId, frameRef],
   );
 
   // The context a window sends is smaller than the page's: a window has no

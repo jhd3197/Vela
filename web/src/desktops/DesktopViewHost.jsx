@@ -505,7 +505,7 @@ export default function DesktopViewHost({ views, desktop }) {
   // In a stable order, each carrying the depth its stack gives it. Drawing
   // them in stack order would mean raising a window moved its element, which
   // reloads the iframe inside it — see `stackLayers`.
-  const visible = stackLayers(views.ordered)
+  const framesToRender = stackLayers(views.ordered)
     .map(({ view, depth }) => {
       // A window with no picture of itself travels in person: the arrangement
       // has already put it away, so it is drawn where it was and moved by
@@ -524,10 +524,12 @@ export default function DesktopViewHost({ views, desktop }) {
         }),
       };
     })
-    // The window the canvas overlay is standing in for is hidden while it
-    // stands in for it, so the two are never both on screen. Its session is
-    // untouched either way.
-    .filter((entry) => entry.bounds && motion.animatingViewId !== entry.view.id);
+    // Surface mode, nested windows and the producer's refresh clock live in
+    // React. Keep those mounted while minimized or covered by the animation.
+    .filter(
+      (entry) =>
+        entry.view.kind === 'surface' || (entry.bounds && motion.animatingViewId !== entry.view.id),
+    );
   const openElsewhere = views.ordered
     .filter((view) => !view.window?.minimized)
     .map((view) => ({ id: view.id, label: labelFor(view, apps) }));
@@ -617,7 +619,8 @@ export default function DesktopViewHost({ views, desktop }) {
 
   return (
     <div className="view-host" ref={host}>
-      {visible.map(({ view, depth, bounds, travel }) => {
+      {framesToRender.map(({ view, depth, bounds, travel }) => {
+        const hidden = !bounds || motion.animatingViewId === view.id;
         const held = dragging?.id === view.id ? dragging.bounds : bounds;
         const maximized = layout.arrangement === 'maximized' && layout.maximizedView === view.id;
         // A window in flight is placed by the motion, not by the pointer.
@@ -629,7 +632,7 @@ export default function DesktopViewHost({ views, desktop }) {
             key={view.id}
             title={name}
             icon={iconFor(view, apps, name)}
-            bounds={held}
+            bounds={hidden ? null : held}
             area={area}
             selected={layout.selectedView === view.id}
             maximized={maximized}
@@ -673,7 +676,7 @@ export default function DesktopViewHost({ views, desktop }) {
             ) : view.kind === 'surface' ? (
               // A document the hub fetches through the owning app's connection
               // and draws itself. Nothing app-supplied executes in here.
-              <SurfaceWindow view={view} desktopId={view.desktopId} />
+              <SurfaceWindow view={view} desktopId={view.desktopId} hidden={hidden} />
             ) : (
               <div className="window-state" role="status">
                 <p>This kind of window is not available yet.</p>

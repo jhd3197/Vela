@@ -41,6 +41,20 @@
   overflow: hidden;
 }
 
+// A document has interactive dock buttons along its bottom edge. Give the
+// warning its own row so those buttons stay visible and clickable.
+.surface-window-body:has(> .remote-stale) {
+  display: flex;
+  flex-direction: column;
+
+  > .remote-stale {
+    position: static;
+    flex-shrink: 0;
+    align-self: flex-start;
+    margin: var(--space-2);
+  }
+}
+
 .surface-screen {
   position: relative;
   display: flex;

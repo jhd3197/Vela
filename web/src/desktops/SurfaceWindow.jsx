@@ -32,7 +32,7 @@ function screenshotCapable(caps) {
   return true;
 }
 
-export default function SurfaceWindow({ view, desktopId }) {
+export default function SurfaceWindow({ view, desktopId, hidden = false }) {
   if (!view.available) {
     return (
       <div className="window-state" role="status">
@@ -45,17 +45,27 @@ export default function SurfaceWindow({ view, desktopId }) {
     );
   }
 
-  return <AvailableSurface key={desktopId + ':' + view.id} view={view} desktopId={desktopId} />;
+  return (
+    <AvailableSurface
+      key={desktopId + ':' + view.id}
+      view={view}
+      desktopId={desktopId}
+      paused={hidden || Boolean(view.window?.minimized)}
+    />
+  );
 }
 
-function AvailableSurface({ view, desktopId }) {
+function AvailableSurface({ view, desktopId, paused }) {
   const [mode, setMode] = useState('auto');
   const [caps, setCaps] = useState(null);
   const [probeError, setProbeError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  // Don't contact a producer for a saved window until it is first shown.
+  const probe = !paused || Boolean(caps || probeError);
 
   // Probed once per mount: it drives auto mode and whether Screen is offered.
   useEffect(() => {
+    if (!probe) return;
     let cancelled = false;
     setCaps(null);
     setProbeError(null);
@@ -70,7 +80,7 @@ function AvailableSurface({ view, desktopId }) {
     return () => {
       cancelled = true;
     };
-  }, [desktopId, view.id, attempt]);
+  }, [desktopId, view.id, attempt, probe]);
 
   const capable = screenshotCapable(caps);
   const effective =
@@ -110,9 +120,9 @@ function AvailableSurface({ view, desktopId }) {
             <p>Asking what this surface can do…</p>
           </div>
         ) : effective === 'screen' ? (
-          <ScreenMode view={view} desktopId={desktopId} />
+          <ScreenMode view={view} desktopId={desktopId} paused={paused} />
         ) : (
-          <DesktopMode view={view} desktopId={desktopId} />
+          <DesktopMode view={view} desktopId={desktopId} paused={paused} />
         )}
       </div>
     </div>
@@ -120,11 +130,11 @@ function AvailableSurface({ view, desktopId }) {
 }
 
 // A move, minimize or title change must not restart the polling clock.
-function useCurrentView(view) {
-  const current = useRef(view);
+function usePollState(paused, title) {
+  const current = useRef({ paused, title });
   useEffect(() => {
-    current.current = view;
-  }, [view]);
+    current.current = { paused, title };
+  }, [paused, title]);
   return current;
 }
 
@@ -154,12 +164,12 @@ function SurfaceFreshness({ deadline, failed }) {
 
 /** The document, polled and drawn. `refresh.every` is a floor: the window
  *  may poll less often, never more. */
-function DesktopMode({ view, desktopId }) {
+function DesktopMode({ view, desktopId, paused }) {
   const [document_, setDocument] = useState(null);
   const [error, setError] = useState(null);
   const { views } = useDesktops();
   const titled = useRef(null);
-  const viewRef = useCurrentView(view);
+  const viewRef = usePollState(paused, view.title);
 
   useEffect(() => {
     let stopped = false;
@@ -167,7 +177,7 @@ function DesktopMode({ view, desktopId }) {
     let interval = DEFAULT_POLL_MS;
     const tick = async () => {
       if (stopped) return;
-      if (!viewRef.current.window?.minimized && document.visibilityState === 'visible') {
+      if (!viewRef.current.paused && document.visibilityState === 'visible') {
         try {
           const next = await desktopsApi.surface(desktopId, view.id);
           if (stopped) return;
@@ -236,11 +246,11 @@ function DesktopMode({ view, desktopId }) {
 
 /** A picture of the surface, once a second, with how old it is once that is
  *  worth saying — the same honesty the agent's remote view shows. */
-function ScreenMode({ view, desktopId }) {
+function ScreenMode({ view, desktopId, paused }) {
   const [frame, setFrame] = useState(null);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const viewRef = useCurrentView(view);
+  const viewRef = usePollState(paused, view.title);
 
   useEffect(() => {
     let stopped = false;
@@ -248,11 +258,7 @@ function ScreenMode({ view, desktopId }) {
     let inFlight = false;
     const tick = async () => {
       if (stopped) return;
-      if (
-        !viewRef.current.window?.minimized &&
-        document.visibilityState === 'visible' &&
-        !inFlight
-      ) {
+      if (!viewRef.current.paused && document.visibilityState === 'visible' && !inFlight) {
         inFlight = true;
         try {
           const next = await desktopsApi.surfaceFrame(desktopId, view.id);
