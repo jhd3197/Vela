@@ -1,18 +1,19 @@
+import { Badge } from '@cacao/ui';
+
 export default function StatusBadge({ app }) {
-  if (app.kind === 'connected-web') return <span className="badge badge-installed">Web app</span>;
+  if (app.kind === 'connected-web') return <Badge className="badge badge-installed">Web app</Badge>;
   if (!app.supported) {
-    return <span className="badge badge-unsupported">Unsupported</span>;
+    return <Badge className="badge badge-unsupported">Unsupported</Badge>;
   }
   if (app.running) {
     return (
-      <span className="badge badge-running">
-        <span className="pulse-dot" />
+      <Badge className="badge badge-running" dot dotClassName="pulse-dot">
         Running
-      </span>
+      </Badge>
     );
   }
   if (app.installed) {
-    return <span className="badge badge-installed">Installed</span>;
+    return <Badge className="badge badge-installed">Installed</Badge>;
   }
-  return <span className="badge badge-available">Available</span>;
+  return <Badge className="badge badge-available">Available</Badge>;
 }
