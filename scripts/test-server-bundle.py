@@ -239,7 +239,10 @@ def check_automations(request, hub):
     saved = json.loads(request('/api/automations/' + created['id'], 'PUT',
                                {'revision': created['documentRevision'], 'document': document}, hub))
     assert saved['draftProblems'] == [], saved['draftProblems']
-    run = json.loads(request('/api/automations/' + created['id'] + '/runs', 'POST', {}, hub))
+    # The first run can start the bundled Node process on a cold machine.
+    # Allow startup to finish without retrying a state-changing request.
+    run = json.loads(request('/api/automations/' + created['id'] + '/runs', 'POST', {}, hub,
+                             timeout=30))
     for _ in range(300):
         detail = json.loads(request('/api/automations/runs/' + run['id'], headers=hub))
         if detail['status'] not in ('queued', 'running'):
@@ -298,11 +301,13 @@ def check_agent_desktops(request, hub):
     policy = json.loads(request(f'/api/desktops/{desktop}/policy', headers=hub))
     request(f'/api/desktops/{desktop}/policy', 'PUT',
             {'revision': policy['revision'], 'apps': ['chat-fixture']}, hub)
-    started = json.loads(request(f'/api/desktops/{desktop}/enable-agent', 'POST', {}, hub))
+    # Browser worker startup alone has a 45-second deadline in the server.
+    started = json.loads(request(f'/api/desktops/{desktop}/enable-agent', 'POST', {}, hub,
+                                 timeout=60))
     assert started['desktop']['kind'] == 'agent', started
     running = json.loads(request('/api/desktops/runtime', headers=hub))
     assert desktop in running['desktops'], running
-    request(f'/api/desktops/{desktop}/disable-agent', 'POST', {}, hub)
+    request(f'/api/desktops/{desktop}/disable-agent', 'POST', {}, hub, timeout=15)
     print('PASS: the packaged server started a managed browser for a desktop and gave it back')
 
 

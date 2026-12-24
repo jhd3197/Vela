@@ -101,6 +101,10 @@ until the release workflow prepares a tested server version.
   reviewed Cacao checkout. The design guide covers shared controls, form
   submission and notification behavior.
 
+- **Server and Desktop builds** stop if the browser worker files differ
+  from their build record. In the checkout being packaged, run
+  `python scripts/setup-browser-worker.py --skip-browser` and rebuild.
+
 - **Notifications** stay visible while you hover over them or focus them with
   the keyboard. Use Enter or Space to dismiss one and move to the next.
 

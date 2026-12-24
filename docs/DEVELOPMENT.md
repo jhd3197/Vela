@@ -1484,12 +1484,12 @@ revision it needs, and a Vela without the browser says which command fetches it.
 The one thing a packaged Vela must never do is download "whatever Chromium is
 current" while somebody is waiting for a task.
 
-`provenance.json` also carries a SHA-256 over every `src/*.mjs` the worker runs.
-`availability()` recomputes it before the worker is started, because the two
-halves speak a versioned protocol and a download with mismatched halves fails
-somewhere that reads like a bug in whatever the agent was doing. A record with no
-digest — from before this existed — is accepted, so an upgrade is not broken for
-no safety gained.
+`provenance.json` carries a SHA-256 digest of the worker source files. Server
+and Desktop check that record against the exact files being packaged. Even a
+change in line endings can invalidate a record copied from another checkout.
+If the check fails, run `python scripts/setup-browser-worker.py --skip-browser`
+in the checkout you are packaging, then rebuild. The runtime still accepts
+older installations that predate the digest and checks it when present.
 
 Building without the runtime installed still produces a working download; it
 prints `This download cannot run agent desktops: …` and the feature reports the
