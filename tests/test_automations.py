@@ -332,9 +332,11 @@ class AutomationApiTests(unittest.TestCase):
 
         workflow = self.create('Counted')
         self.save(workflow, TEXT_FLOW)
-        now = datetime.now(timezone.utc)
+        # Anchor the fixtures at local noon. Subtracting 26 hours from the
+        # actual clock before 02:00 lands two calendar days back.
+        now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
         rows = [
-            # Queued a minute ago: today, succeeded, two seconds long.
+            # Queued just before noon today, succeeded, two seconds long.
             ((now - timedelta(minutes=1)).isoformat(), 'succeeded',
              (now - timedelta(minutes=1)).isoformat(),
              (now - timedelta(minutes=1) + timedelta(seconds=2)).isoformat()),
