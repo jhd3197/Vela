@@ -53,14 +53,15 @@ export default function CompanionAppView({ app, onStatus }) {
         actions={
           <>
             <span className={`badge badge-managed badge-${state.tone}`}>{state.label}</span>
-            <button
-              className="btn btn-small btn-icon"
+            <Button
+              size="small"
+              className="btn-icon"
               onClick={() => act(() => api.refreshCompanion(app.id))}
               disabled={busy || !online}
               aria-label={`Refresh ${app.name}`}
             >
               <ArrowClockwise size={16} aria-hidden="true" />
-            </button>
+            </Button>
           </>
         }
       >

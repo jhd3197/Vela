@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { GearSix, Heartbeat, MagnifyingGlass, Note, Receipt, Sparkle } from '@phosphor-icons/react';
@@ -339,10 +340,10 @@ export default function GlobalSearch({
   if (!compact) return box;
   return (
     <div className="searchbox-compact">
-      <button
+      <Button
         ref={triggerRef}
         type="button"
-        className="btn btn-icon"
+        className="btn-icon"
         aria-label="Search apps, notes and settings"
         aria-expanded={expanded}
         onClick={() => {
@@ -351,7 +352,7 @@ export default function GlobalSearch({
         }}
       >
         <MagnifyingGlass size={16} aria-hidden="true" />
-      </button>
+      </Button>
       {expanded && (
         <div className={`searchbox-float${centered ? ' searchbox-float-center' : ''}`}>{box}</div>
       )}

@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -91,21 +92,21 @@ export default function AppTitleBar({
       {loading ? <span className="app-titlebar-progress" aria-hidden="true" /> : null}
       <div className="app-titlebar-side">
         {quickActions.slice(0, 2).map((action) => (
-          <button
+          <Button
             key={action.id}
             type="button"
-            className="btn btn-small"
+            size="small"
             disabled={action.disabled}
             onClick={action.onSelect}
           >
             {action.label}
-          </button>
+          </Button>
         ))}
         <NotificationBell />
-        <button
+        <Button
           ref={menuButton}
           type="button"
-          className="btn btn-icon"
+          className="btn-icon"
           aria-label="App menu"
           aria-haspopup="menu"
           aria-expanded={Boolean(menu)}
@@ -115,7 +116,7 @@ export default function AppTitleBar({
           }}
         >
           <DotsThreeOutline size={18} weight="fill" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <ContextMenu
         open={Boolean(menu)}

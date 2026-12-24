@@ -1,3 +1,4 @@
+import Button from '../components/ui/Button.jsx';
 // An installed app, in a window on a desktop.
 //
 // The frame around it is `WindowFrame`; what is inside it is the same sandboxed
@@ -235,9 +236,9 @@ function AppWindowContent({ view, summary, frameRef, onDirty, onDisconnect, onBu
             <>
               <p className="window-starting-title">This app did not respond</p>
               <p className="window-starting-sub">{app.name} has not finished loading.</p>
-              <button type="button" className="btn btn-primary" onClick={onReload}>
+              <Button type="button" variant="primary" onClick={onReload}>
                 Reload
-              </button>
+              </Button>
             </>
           ) : null}
         </div>
@@ -246,9 +247,9 @@ function AppWindowContent({ view, summary, frameRef, onDirty, onDisconnect, onBu
         <div className="window-state window-state-over" role="alert">
           <p className="window-starting-title">Couldn’t open the app</p>
           <p className="window-starting-sub">{error}</p>
-          <button type="button" className="btn" onClick={onReload}>
+          <Button type="button" onClick={onReload}>
             Retry
-          </button>
+          </Button>
         </div>
       ) : null}
     </>

@@ -167,9 +167,9 @@ export default function BotEditor({ bot, models = [], defaultModel, onClose, onS
     <Drawer open onClose={onClose} panelClassName="bot-editor" aria-labelledby="bot-editor-title">
       <header className="bot-editor-head">
         <h2 id="bot-editor-title">{editing ? `Edit ${bot.name}` : 'New bot'}</h2>
-        <button type="button" className="btn btn-icon" aria-label="Close" onClick={onClose}>
+        <Button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
           <X size={16} aria-hidden="true" />
-        </button>
+        </Button>
       </header>
 
       <form className="bot-editor-body" onSubmit={save}>

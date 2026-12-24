@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { Component } from 'react';
 import { reportError } from '../errors.js';
 
@@ -46,12 +47,12 @@ export default class ErrorBoundary extends Component {
           </p>
           <p className="panel-note mono">{String(this.state.error?.message || this.state.error)}</p>
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={() => location.reload()}>
+            <Button type="button" variant="primary" onClick={() => location.reload()}>
               Reload
-            </button>
-            <button type="button" className="btn" onClick={() => this.setState({ error: null })}>
+            </Button>
+            <Button type="button" onClick={() => this.setState({ error: null })}>
               Try again
-            </button>
+            </Button>
           </div>
         </section>
       </div>

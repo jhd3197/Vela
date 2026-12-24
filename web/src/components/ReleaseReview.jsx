@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import Dialog from './ui/Dialog.jsx';
 import { api } from '../api.js';
@@ -160,12 +161,12 @@ export default function ReleaseReview({ source, onClose, onComplete }) {
       )}
       {error && <p role="alert">{error}</p>}
       <div className="actions">
-        <button ref={cancelButton} type="button" className="btn" onClick={onClose} disabled={busy}>
+        <Button ref={cancelButton} type="button" onClick={onClose} disabled={busy}>
           Cancel
-        </button>
+        </Button>
         {review && (
-          <button
-            className="btn btn-primary"
+          <Button
+            variant="primary"
             disabled={busy || !approved || !!error}
             onClick={async () => {
               setBusy(true);
@@ -182,7 +183,7 @@ export default function ReleaseReview({ source, onClose, onComplete }) {
             }}
           >
             {busy ? 'Applying…' : review.rollback ? 'Restore release' : 'Install release'}
-          </button>
+          </Button>
         )}
       </div>
     </Dialog>

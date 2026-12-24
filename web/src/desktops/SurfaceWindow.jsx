@@ -1,3 +1,4 @@
+import Button from '../components/ui/Button.jsx';
 // A surface window: a screen described as data, fetched by the hub through
 // the owning app's http connection and drawn with Vela's own components.
 //
@@ -111,9 +112,9 @@ function AvailableSurface({ view, desktopId, paused }) {
         {probeError ? (
           <div className="window-state" role="alert">
             <p>{probeError.message}</p>
-            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+            <Button type="button" onClick={() => setAttempt((n) => n + 1)}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : effective === null ? (
           <div className="window-state" role="status">

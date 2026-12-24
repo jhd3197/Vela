@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { LockSimple, WarningCircle } from '@phosphor-icons/react';
 import { useEngine } from '../store.jsx';
 import { useDeveloperTools } from '../developer.js';
@@ -19,14 +20,14 @@ function ServerBadge() {
       <span className="connection-alert" role="alert">
         <WarningCircle size={14} aria-hidden="true" />
         <span>Can’t connect to Vela</span>
-        <button
+        <Button
           type="button"
-          className="btn btn-small"
+          size="small"
           disabled={engineRefreshing}
           onClick={() => refreshEngine()}
         >
           {engineRefreshing ? 'Retrying…' : 'Retry'}
-        </button>
+        </Button>
       </span>
     );
   }

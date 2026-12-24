@@ -1,3 +1,4 @@
+import Button from '../ui/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api.js';
 import Dialog from '../ui/Dialog.jsx';
@@ -124,9 +125,9 @@ export default function LockScreen({ status, checking = false, onUnlocked }) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <button className="btn btn-primary" disabled={busy || !password}>
+            <Button type="submit" variant="primary" disabled={busy || !password}>
               {busy ? 'Unlocking…' : 'Unlock'}
-            </button>
+            </Button>
           </form>
         ) : method === 'pattern' ? (
           <PatternPad

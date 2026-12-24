@@ -1,3 +1,4 @@
+import Button from './ui/Button.jsx';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { acceptHubSession } from '../api.js';
 import { useConfirm } from '../hooks/useConfirm.js';
@@ -124,13 +125,13 @@ export default function AuthGate({ children }) {
             {!checking && !renewing && inApp && (
               <>
                 <p>This app could not sign in to Vela.</p>
-                <button
+                <Button
                   type="button"
-                  className="btn btn-primary"
+                  variant="primary"
                   onClick={() => setRenewing(renewInApp({ force: true }))}
                 >
                   Reconnect
-                </button>
+                </Button>
               </>
             )}
             {!checking && !renewing && !inApp && (
@@ -146,9 +147,9 @@ export default function AuthGate({ children }) {
                   required
                   maxLength={256}
                 />
-                <button className="btn btn-primary" disabled={busy}>
+                <Button type="submit" variant="primary" disabled={busy}>
                   {busy ? 'Signing in…' : 'Sign in'}
-                </button>
+                </Button>
               </>
             )}
             {error && <p role="alert">{error}</p>}

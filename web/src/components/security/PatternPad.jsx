@@ -1,3 +1,4 @@
+import Button from '../ui/Button.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DOTS, MIN_DOTS, appendDot } from '../../pattern.js';
 
@@ -141,14 +142,14 @@ export default function PatternPad({
           {sequential ? 'Draw the pattern instead' : 'Choose dots one at a time'}
         </button>
         {sequential && (
-          <button
+          <Button
             type="button"
-            className="btn btn-small"
+            size="small"
             disabled={disabled || value.length < MIN_DOTS}
             onClick={() => completeRef.current?.(value)}
           >
             Use this pattern
-          </button>
+          </Button>
         )}
         <button
           type="button"
