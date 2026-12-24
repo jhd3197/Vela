@@ -11,9 +11,12 @@ import ConfirmProvider from '../../src/components/ConfirmProvider.jsx';
 import '../../src/styles/main.scss';
 import FoundationFixtures from './foundations.jsx';
 import PrimitiveFixtures from './primitives.jsx';
+import ReadingFixtures from './readings.jsx';
+import { setThemeDocument } from '../../src/theme.js';
 
 // Browser-only fixture; no Vela API calls, user data, or production entry point.
 const fixture = (window.fixture = {
+  setThemeDocument,
   reads: [],
   actions: [],
   saves: [],
@@ -148,6 +151,7 @@ function App() {
       <ConfirmFixture />
       <FoundationFixtures />
       <PrimitiveFixtures />
+      <ReadingFixtures />
     </main>
   );
 }

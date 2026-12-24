@@ -8,6 +8,10 @@ until the release workflow prepares a tested server version.
 
 ### Fixed
 
+- **Desk widgets distinguish missing progress from zero.** Until a reading
+  arrives, the widget shows its text without reporting 0%. A measured zero
+  still appears as an empty progress bar.
+
 - **A window opened from inside an app stays in front.** Clicking Open
   window in ServerKit now brings the selected server into view even when
   that same click gave the server list focus.

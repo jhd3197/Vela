@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { checkFoundations } from './assert-foundations.mjs';
+import { checkReadings } from './assert-readings.mjs';
 import { TONES } from './fixtures/tones.js';
 import { CONTRAST_PAIRS, derive } from '../src/design/tokens.js';
 import { contrast, flatten } from '../src/design/color.js';
@@ -226,6 +227,8 @@ const web = fileURLToPath(new URL('..', import.meta.url));
 const server = await createServer({
   configFile: false,
   root: web,
+  cacheDir: 'node_modules/.vite-shared-ui',
+  optimizeDeps: { entries: ['scripts/fixtures/shared-ui.html'] },
   plugins: [react()],
   css: { preprocessorOptions: { scss: { api: 'modern' } } },
   server: { host: '127.0.0.1', port: 0 },
@@ -241,7 +244,7 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${port}/scripts/fixtures/shared-ui.html`);
+  await page.goto(`http://127.0.0.1:${port}/scripts/fixtures/shared-ui.html`, { timeout: 120000 });
   await page.waitForFunction(() => window.fixture?.reads.length === 1);
 
   await page.getByRole('button', { name: 'Ordinary button', exact: true }).click();
@@ -412,6 +415,7 @@ try {
 
   await checkFoundations(page);
   await checkPrimitives(page);
+  await checkReadings(page);
   const pairs = await checkComputedContrast(page);
   await checkFocusVisible(page);
   await checkReducedMotion(page);

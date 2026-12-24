@@ -63,7 +63,7 @@ export function WidgetBody({ layout, summary, size }) {
     return (
       <>
         <WidgetMeter
-          percent={summary.progress ?? 0}
+          percent={summary.progress}
           label={summary.value || ''}
           detail={summary.unit || ''}
         />
