@@ -259,6 +259,8 @@ class NotifyScheduler:
 
         if self._update_job is None or not status.get("available"):
             return
+        if status.get("capability") not in ("installer", "portable", "tarball"):
+            return
         if status.get("mode") != "auto" or datetime.now().hour != status.get("hour"):
             return
         if self._update_job.busy():
@@ -294,6 +296,10 @@ class NotifyScheduler:
         refuses, so the switch is honoured on every path, not just the button.
         """
         status = await asyncio.to_thread(self._updates.check)
+        # The dashboard can still show a cached release after a failed or
+        # disabled check. It must not trigger a notification or installation.
+        if not status.get("check") or status.get("error"):
+            return status
         latest = status.get("latest")
         if not status.get("available") or not latest:
             # Nothing to say. If the user installs it, the next new release is

@@ -70,6 +70,10 @@ until the release workflow prepares a tested server version.
   screens. It explains what to save separately, offers a retry when backup
   details are unavailable and names any themes Vela skipped during a restore.
 
+- **Scheduled update checks** no longer act on cached releases after you
+  turn checking off or a check fails. Named Desktop devices leave installation
+  to the Desktop installer even if a saved preference requests automatic updates.
+
 ### Added
 
 - [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by

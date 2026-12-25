@@ -113,6 +113,7 @@ class Devices(unittest.TestCase):
         _, second = self.launch(root / "Travel")
         home, travel = self.dashboard(first), self.dashboard(second)
         home("/api/settings", "PATCH", {
+            "updates": {"check": False},
             "theme": "light", "desk": {"wallpaper": "canaima", "labels": False},
             "rail": {"pinned": ["library"]},
         })
@@ -123,6 +124,10 @@ class Devices(unittest.TestCase):
         })
 
         def check_device(api, name, theme, wallpaper, labels, pin):
+            updates = api("/api/updates")
+            self.assertEqual(updates["capability"], "desktop")
+            self.assertIs(updates["check"], name == "Travel")
+            self.assertFalse(api("/api/updates/job")["rollback"])
             prefs = api("/api/settings")
             self.assertEqual(prefs["identity"]["serverName"], name)
             self.assertEqual(prefs["theme"], theme)
