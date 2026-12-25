@@ -132,6 +132,10 @@ impl Runtime {
     // storage can be reopened. Retain ownership if the child is still busy.
     fn sleep(&mut self, timeout: Duration) -> Result<()> {
         drop(self.child.stdin.take());
+        self.wait_for_sleep(timeout)
+    }
+
+    fn wait_for_sleep(&mut self, timeout: Duration) -> Result<()> {
         let deadline = Instant::now() + timeout;
         while self
             .child
@@ -254,6 +258,21 @@ impl Drop for Runtime {
 #[derive(Default)]
 pub struct Library(Mutex<HashMap<String, Runtime>>);
 
+// Signal every child before waiting. A busy device cannot delay its peers'
+// shutdown, and the whole operation has one deadline. Keep ownership on
+// timeout so a second runtime cannot open storage that is still in use.
+fn sleep_all(active: &mut HashMap<String, Runtime>, timeout: Duration) -> Result<()> {
+    for runtime in active.values_mut() {
+        drop(runtime.child.stdin.take());
+    }
+    let start = Instant::now();
+    for runtime in active.values_mut() {
+        runtime.wait_for_sleep(timeout.saturating_sub(start.elapsed()))?;
+    }
+    active.clear();
+    Ok(())
+}
+
 struct Device {
     id: String,
     name: Option<String>,
@@ -355,8 +374,8 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
         let library = app.state::<Library>();
         let mut active = library.0.lock().map_err(|_| STORAGE)?;
         active.retain(|_, runtime| runtime.running());
-        #[cfg(feature = "portable")]
-        if action == "finish" {
+        let finish = cfg!(feature = "portable") && action == "finish";
+        if finish || (!cfg!(feature = "portable") && action == "sleep-all") {
             // Close dashboard views first. On timeout leave the library up
             // and let the user retry instead of killing a busy server.
             for (label, view) in app.webview_windows() {
@@ -365,27 +384,17 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
                         .map_err(|_| "Close the dashboard before trying again.")?;
                 }
             }
-            for runtime in active.values_mut() {
-                drop(runtime.child.stdin.take());
-            }
-            let deadline = Instant::now() + Duration::from_secs(20);
-            while !active.is_empty() {
-                for runtime in active.values_mut() {
-                    runtime
-                        .child
-                        .try_wait()
-                        .map_err(|_| "Could not verify shutdown. Keep the drive connected.")?;
+            if sleep_all(&mut active, Duration::from_secs(20)).is_err() {
+                return Err(if finish {
+                    "Could not confirm shutdown. Keep the drive connected and try again."
+                } else {
+                    "Some devices may still be stopping. Keep Desktop open and check again."
                 }
-                active.retain(|_, runtime| runtime.running());
-                if Instant::now() >= deadline {
-                    return Err(
-                        "A device is still stopping. Keep the drive connected and try again."
-                            .into(),
-                    );
-                }
-                thread::sleep(Duration::from_millis(60));
+                .into());
             }
-            app.exit(0);
+            if finish {
+                app.exit(0);
+            }
             return Ok(Value::Null);
         }
         #[cfg(all(windows, feature = "portable"))]
@@ -464,6 +473,38 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn delayed_runtime(marker: &Path) -> Runtime {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "devices::tests::a_slow_sleep_keeps_ownership_until_exit",
+            ])
+            .env("VELA_DELAYED_TEST_CHILD", marker)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        Runtime { child, port: 0 }
+    }
+
+    #[test]
+    fn sleep_all_signals_both_devices_and_retains_them_on_timeout() {
+        let marker = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&marker).unwrap();
+        let mut active = HashMap::from([
+            ("Studio".into(), delayed_runtime(&marker)),
+            ("Travel".into(), delayed_runtime(&marker)),
+        ]);
+        let result = sleep_all(&mut active, Duration::ZERO);
+        let retained =
+            active.len() == 2 && active.values_mut().all(|r| r.stopping() && r.running());
+        fs::remove_dir(&marker).unwrap();
+        assert!(result.is_err() && retained);
+        sleep_all(&mut active, Duration::from_secs(10)).unwrap();
+        assert!(active.is_empty());
+    }
+
     #[test]
     fn a_slow_sleep_keeps_ownership_until_exit() {
         // Use this test executable as a disposable delayed child, without
@@ -478,17 +519,7 @@ mod tests {
         }
         let marker = std::env::temp_dir().join(Uuid::new_v4().to_string());
         fs::create_dir(&marker).unwrap();
-        let child = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "devices::tests::a_slow_sleep_keeps_ownership_until_exit",
-            ])
-            .env("VELA_DELAYED_TEST_CHILD", &marker)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        let mut runtime = Runtime { child, port: 0 };
+        let mut runtime = delayed_runtime(&marker);
         assert!(!runtime.stopping());
         let timeout = runtime.sleep(Duration::ZERO);
         let still_stopping = runtime.stopping() && runtime.running();

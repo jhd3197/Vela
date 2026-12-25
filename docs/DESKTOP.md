@@ -24,6 +24,10 @@ Windows PC. Each set is called a device. You can have several open at once.
 - Save your work and select **Sleep** to stop a device. **Wake and open**
   starts it again with its apps and files. Closing all Desktop windows stops
   the device servers.
+- When two or more devices are running, choose **Sleep all** to review
+  their names. Save your work, then choose **Sleep devices**. The library
+  stays open so you can check that each device says **Asleep**. Choose
+  **Keep running** to cancel. A separate Vela Server keeps running.
 - To restart just one device, save your work, select **Restart** beside
   its name and choose **Restart device**. Other devices stay open. Choose
   **Keep running** to cancel. If you see **Stopping…**, let the device
@@ -71,5 +75,7 @@ You can [restore the saved settings, layouts and Vela app data](APPS.md#back-up-
 without closing your other devices.
 
 Back up managed web apps from their own settings. To include Files, uploaded
-wallpapers and the rest of your library, close Desktop and copy the entire
-`%LOCALAPPDATA%\app.vela.desktop` folder to a trusted second drive.
+wallpapers and the rest of your library, save your work and use **Sleep**
+or **Sleep all**. Wait for every device to say **Asleep**, then close
+Desktop and copy the entire `%LOCALAPPDATA%\app.vela.desktop` folder to a
+trusted second drive. Keep this copy private.

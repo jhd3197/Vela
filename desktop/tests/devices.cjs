@@ -472,6 +472,49 @@ async function checkStorage() {
   );
 }
 
+async function sleepPair() {
+  if (portable) {
+    assert(await button("Sleep all").isHidden());
+    await click("Sleep Travel");
+    await button("Wake and open Travel").waitFor();
+    await click("Sleep Studio");
+  } else {
+    const urls = [deviceUrl("Studio"), deviceUrl("Travel")];
+    await click("Sleep all");
+    await button("Keep running").waitFor();
+    if (usePipe) {
+      assert.deepEqual(state.sleepGroup, ["Studio", "Travel"]);
+      assert.equal(state.focus, "cancel-sleep");
+    } else {
+      const dialog = page.getByRole("dialog", { name: "Sleep all devices?" });
+      await dialog.waitFor();
+      assert.deepEqual(await dialog.locator("li").allTextContents(), [
+        "Studio",
+        "Travel",
+      ]);
+      assert.equal(
+        await page.evaluate(() => document.activeElement.id),
+        "cancel-sleep",
+      );
+    }
+    await shot("sleep-all");
+    await click("Keep running");
+    assert.deepEqual([deviceUrl("Studio"), deviceUrl("Travel")], urls);
+    await checkFiles("Studio", false);
+    await checkFiles("Travel", false);
+    await click("Sleep all");
+    await click("Sleep devices");
+  }
+  await button("Wake and open Studio").waitFor();
+  await button("Wake and open Travel").waitFor();
+  assert(await button("Sleep all").isHidden());
+  await Promise.all([assertStopped("Studio"), assertStopped("Travel")]);
+  if (!portable)
+    console.log(
+      "PASS cancel keeps both devices open, Sleep all stops both and keeps the library open",
+    );
+}
+
 async function restartStudio() {
   const studio = directoryOf("Studio");
   const port = path.join(studio, "port");
@@ -660,6 +703,7 @@ async function reopenWithDamagedPeer(studioId) {
     }
     await shot("empty");
     await create("Studio");
+    assert(await button("Sleep all").isHidden());
     await click("New device");
     await submitName(" studio ", true);
     const duplicate = "A device already has this name.";
@@ -700,10 +744,7 @@ async function reopenWithDamagedPeer(studioId) {
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
     await recoverMissingData();
-    await click("Sleep Travel");
-    await button("Wake and open Travel").waitFor();
-    await click("Sleep Studio");
-    await button("Wake and open Studio").waitFor();
+    await sleepPair();
     await checkStorage();
     const entries = fs.readdirSync(path.join(root, "devices"));
     assert.equal(entries.length, 2);

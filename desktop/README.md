@@ -11,6 +11,9 @@ to open a device after the developer build is ready.
   leaves its device running while Desktop stays open.
 - **Sleep** closes that device's window and stops its server. Save any edits
   first. **Wake and open** reopens the saved device.
+- **Sleep all** lists running devices for confirmation when at least two
+  are active. **Sleep devices** stops them together, leaving the library
+  open. This does not stop a separate tray server.
 - **Restart** asks before closing and reopening one running device.
   The library waits for that server to exit before starting another copy.
   If it is still stopping, keep Desktop open and use **Check again**.

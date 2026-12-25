@@ -92,6 +92,8 @@ until the release workflow prepares a tested server version.
   so you can check the drive or restore a backup before reopening it.
   **Storage** shows the device and dashboard sizes and free drive space
   without waking the device.
+  **Sleep all** lets you review and stop multiple devices together while
+  keeping the library open. A separate Vela Server keeps running.
   To start directly on a configured server, use `--server`. Choose
   `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
   users can keep their current setup and update it separately.

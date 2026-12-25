@@ -44,6 +44,7 @@
   <main>
     <div class="heading">
       <h1>Devices</h1>
+      <button id="sleep-all" class="quiet" hidden>Sleep all</button>
       <button id="add" class="primary" hidden><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>New device</button>
     </div>
     <aside id="portable" hidden>
@@ -81,6 +82,15 @@
     <div class="actions">
       <button id="keep-running" class="quiet" autofocus>Keep running</button>
       <button id="confirm-restart" class="primary">Restart device</button>
+    </div>
+  </dialog>
+  <dialog id="sleep-group" aria-labelledby="sleep-title" aria-describedby="sleep-note">
+    <h2 id="sleep-title">Sleep all devices?</h2>
+    <p id="sleep-note">Save your work first. These devices will close. The library will stay open and your separate Vela Server will keep running.</p>
+    <ul id="sleep-names"></ul>
+    <div class="actions">
+      <button id="cancel-sleep" class="quiet" autofocus>Keep running</button>
+      <button id="confirm-sleep" class="primary">Sleep devices</button>
     </div>
   </dialog>
   <dialog id="storage" aria-labelledby="storage-title">
