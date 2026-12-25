@@ -109,6 +109,16 @@ keeps its own files across sleep, wake and a Desktop restart.
 
 Run `cargo test` inside `src-tauri`. Run `python tests/runtime_test.py`
 from this desktop directory to check two real servers with disposable storage.
+
+For a managed app recovery check, build the dashboard and prepare the browser
+worker dependencies with `python scripts/setup-browser-worker.py --skip-browser`
+from the Vela root. With Chrome installed and Vela's virtual environment
+active, run `python tests/managed_test.py` from this desktop directory.
+The test installs Fixture Notes on two temporary devices, restores one
+app's database and attachment, then reopens that device on a different
+port. It checks that the other device stays signed in throughout. It uses
+two Chrome profiles and does not require an installed Vela Desktop.
+
 After `cargo build --features smoke-test`, run `node tests/devices.cjs`
 and `python tests/windows_smoke.py` from this desktop directory. The library
 test uses a temporary WebView2 profile. The test executable reports the

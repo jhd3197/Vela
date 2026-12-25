@@ -119,6 +119,10 @@ until the release workflow prepares a tested server version.
   build checks that reinstalling repairs changed files and uninstalling
   keeps unrelated files in a temporary test folder.
 
+- **Desktop contributors** can run `python tests/managed_test.py` from
+  the desktop directory to check managed app recovery on two disposable
+  devices. See [Desktop verification](desktop/README.md#verification).
+
 - **Dashboard contributors** can verify the pinned Cacao UI files from the
   reviewed Cacao checkout. The design guide covers shared controls, form
   submission and notification behavior.

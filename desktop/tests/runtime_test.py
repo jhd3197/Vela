@@ -15,7 +15,7 @@ HUB = ROOT.parent
 PYTHON = HUB / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-class Devices(unittest.TestCase):
+class DeviceFixture(unittest.TestCase):
     def dashboard(self, base):
         # Each disposable dashboard bootstraps its own local session.
         session = Request(base + "/api/session", headers={"X-Vela-Bootstrap": "1"})
@@ -75,6 +75,8 @@ class Devices(unittest.TestCase):
             proc.wait()
             raise
 
+
+class Devices(DeviceFixture):
     def test_sleep_one_keep_other_open_then_resume(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
