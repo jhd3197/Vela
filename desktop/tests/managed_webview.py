@@ -1,6 +1,7 @@
 """Exercise a packaged device pair inside actual Windows WebView2 windows."""
 
 import argparse
+from contextlib import contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
@@ -60,9 +61,10 @@ def library(process):
 
 
 class Device:
-    def __init__(self, root, step, name, package):
+    def __init__(self, root, step, name, package=None):
         self.name = name
-        assert f"Sleep {name}" in step(name=name)["buttons"]
+        opened = step(name=name) if package else step(click=f"Wake and open {name}")
+        assert f"Sleep {name}" in opened["buttons"]
         self.folder = next(
             p
             for p in (root / "devices").iterdir()
@@ -74,11 +76,14 @@ class Device:
             / fixture_build.APP_ID
             / "data/store/attachments"
         )
+        if not package:
+            assert not (self.files / "write.txt").exists()
         self.start(package=package)
         self.seen = self.observe([name])
-        # A restore must read existing data, even if the database is empty.
-        # Never let the fixture seed a fresh note from the snapshot.
-        (self.files / "write.txt").unlink()
+        if package:
+            # A restore must read existing data, even if the database is empty.
+            # Never let the fixture seed a fresh note from the snapshot.
+            (self.files / "write.txt").unlink()
 
     @property
     def port(self):
@@ -126,6 +131,13 @@ class Device:
         self.seen = self.observe([self.name], peer=self.seen)
 
 
+def sleep_pair(step):
+    assert step(click="Sleep all")["sleepGroup"] == ["Studio", "Travel"]
+    stopped = step(click="Sleep devices")["buttons"]
+    for name in ("Studio", "Travel"):
+        assert f"Wake and open {name}" in stopped
+
+
 def exercise(root, step, package):
     assert step()["count"] == 0
     studio = Device(root, step, "Studio", package)
@@ -154,17 +166,12 @@ def exercise(root, step, package):
         restored = studio.observe(["Studio"])
         assert restored["run"] != studio.seen["run"]
         travel.check_session()
-    step(click="Sleep Studio")
-    step(click="Sleep Travel")
+    sleep_pair(step)
+    return {d.name: (d.folder.name, d.port) for d in (studio, travel)}
 
 
-def run(tmp, driver, bundle):
-    exe = stage(tmp, driver, bundle)
-    package = fixture_build.build_package(
-        tmp / "app", page_script=HERE / "managed-guest.js"
-    )
-    root = tmp / "profiles"
-    root.mkdir()
+@contextmanager
+def launch(exe, root):
     env = dict(os.environ, VELA_SMOKE_ROOT=str(root), VELA_TEST_PIPE="1")
     env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
     env.pop("WEBVIEW2_USER_DATA_FOLDER", None)
@@ -175,16 +182,48 @@ def run(tmp, driver, bundle):
         stdout=subprocess.PIPE,
         text=True,
         encoding="utf-8",
-        cwd=tmp,
+        cwd=exe.parent,
         creationflags=subprocess.CREATE_NO_WINDOW,
     ) as process:
         try:
-            exercise(root, library(process), package)
+            yield library(process)
         finally:
             if process.poll() is None:
                 process.terminate()
             process.wait(timeout=10)
             time.sleep(2)  # WebView2 releases its profile after the shell exits.
+
+
+def run(tmp, driver, bundle):
+    exe = stage(tmp, driver, bundle)
+    package = fixture_build.build_package(
+        tmp / "app", page_script=HERE / "managed-guest.js"
+    )
+    root = tmp / "profiles"
+    root.mkdir()
+    with launch(exe, root) as step:
+        saved = exercise(root, step, package)
+
+    # Only the closed devices tree should be needed. Make the original
+    # paths and installation source unavailable and start with no WebViews.
+    offline = (root / "devices").rename(tmp / "original-devices")
+    (tmp / "app").rename(tmp / "offline-package")
+    restored = tmp / "Biblioteca · restaurada"
+    shutil.copytree(offline, restored / "devices")
+    with ExitStack() as stack:
+        for _, port in saved.values():
+            reserved = stack.enter_context(socket.socket())
+            reserved.bind(("127.0.0.1", port))
+            reserved.listen()
+        with launch(exe, restored) as step:
+            assert step()["count"] == len(saved)
+            for name, (device_id, port) in saved.items():
+                device = Device(restored, step, name)
+                assert device.folder.name == device_id and device.port != port
+                assert (restored / f"dashboard-device-{device_id}").is_dir()
+            sleep_pair(step)
+    assert not (root / "devices").exists()
+    print("PASS both managed apps reopened under new paths, profiles and ports")
 
 
 if __name__ == "__main__":

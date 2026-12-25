@@ -129,6 +129,8 @@ until the release workflow prepares a tested server version.
   devices. See [Desktop verification](desktop/README.md#verification).
   A packaged WebView2 test also checks the release link and recovery
   inside both device windows without opening a debugging port.
+  It reopens both saved apps in a fresh library on the same PC with
+  different ports and browser profiles.
 
 - **Dashboard contributors** can verify the pinned Cacao UI files from the
   reviewed Cacao checkout. The design guide covers shared controls, form

@@ -135,9 +135,12 @@ python tests/managed_webview.py src-tauri/target/release/vela-desktop.exe target
 
 The test copies the driver and the preview's `VelaDevice` folder to a
 temporary directory. It checks the release link in Settings and opens
-Fixture Notes in each device window without a debugging port. Only the
-temporary copy contains the test scripts. Keep the smoke driver out of
-distributions.
+Fixture Notes in each device window without a debugging port. After
+**Sleep all**, the test restores both device folders into a fresh library
+on the same computer. It checks that the saved notes and attachments
+reopen with new browser profiles and ports while the original folders
+are offline. Only the temporary copy contains the test scripts. Keep
+the smoke driver out of distributions.
 
 After `cargo build --features smoke-test`, run `node tests/devices.cjs`
 and `python tests/windows_smoke.py` from this desktop directory. The library
