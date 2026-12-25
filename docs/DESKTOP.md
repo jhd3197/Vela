@@ -79,3 +79,10 @@ wallpapers and the rest of your library, save your work and use **Sleep**
 or **Sleep all**. Wait for every device to say **Asleep**, then close
 Desktop and copy the entire `%LOCALAPPDATA%\app.vela.desktop` folder to a
 trusted second drive. Keep this copy private.
+
+The library includes Vela’s default **Downloads** folder. If you added
+folders outside the library in **Settings → Files**, back those up
+separately. After a move, check each folder path. You can remove old
+shares one at a time even when several drives are disconnected. Removing
+a share leaves the files on disk. Add the folders again at their new
+locations and check whether each should allow changes.

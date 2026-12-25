@@ -1052,6 +1052,33 @@ try {
   await page.setViewportSize({ width: 1366, height: 900 });
   await dialog.getByRole('button', { name: 'Done', exact: true }).waitFor();
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  // The engine limits share IDs to 40 characters. Two long display names
+  // can have identical prefixes, including after reconnecting a drive.
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('https://vela.test/settings#files');
+  const folders = dialog.locator('#settings-files');
+  const downloads = folders.getByText('Vela Downloads', { exact: true });
+  await downloads.waitFor();
+  const prefix = 'photographs'.repeat(4);
+  for (const year of [2024, 2025]) {
+    await folders.getByRole('textbox', { name: 'Folder', exact: true }).fill(`D:\\Albums\\${year}`);
+    await folders.getByRole('textbox', { name: 'Display name' }).fill(prefix + year);
+    await folders.getByRole('button', { name: 'Add share' }).click();
+    await folders.getByRole('button', { name: 'Remove ' + prefix + year }).waitFor();
+    assert(await downloads.isHidden());
+  }
+  assert.deepEqual(
+    settings.files.shares.map((share) => share.id),
+    [prefix.slice(0, 40), prefix.slice(0, 38) + '-2'],
+  );
+  for (const year of [2024, 2025]) {
+    const remove = folders.getByRole('button', { name: 'Remove ' + prefix + year });
+    await remove.click();
+    await remove.waitFor({ state: 'detached' });
+  }
+  await downloads.waitFor();
+  assert.deepEqual(settings.files.shares, []);
+  console.log('PASS: shared folders with long names and the default Downloads folder on a phone');
   assert.deepEqual(errors, []);
   console.log(
     'PASS: settings as one desk window (named in the top bar and rail, raised at the asked-for section, kept across reloads), the update check with its privacy copy and switch, the backup schedule and a confirmed restore, Health checks with Run now and Repair, saves and rollback, category search, Escape leaving a window open, deep links, the developer-tools preference across reloads/tabs/denied storage, the phone screens with Back and Escape, and 320/390/430/768/860/861/1440, short landscape, 200% zoom, reduced motion and an open keyboard keeping one draft',

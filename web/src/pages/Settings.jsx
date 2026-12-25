@@ -2,7 +2,7 @@ import Button from '../components/ui/Button.jsx';
 import FormField from '../components/ui/FormField.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import Drawer from '../components/ui/Drawer.jsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowsClockwise,
@@ -889,7 +889,7 @@ function DeskSection({ settings, onPatched, onPendingChange }) {
           <SettingRow
             title="Folder"
             htmlFor="desk-volume-path"
-            description="A folder on this computer."
+            description="Choose a folder on this computer outside Vela’s data folder."
             control={
               <input
                 id="desk-volume-path"
@@ -928,6 +928,8 @@ function DeskSection({ settings, onPatched, onPendingChange }) {
 // outright: browsing it would be a way to delete every app's data at once.
 function FilesSection({ settings, onPatched, onPendingChange }) {
   const shares = settings?.files?.shares || [];
+  const pathId = useId();
+  const labelId = useId();
   const [draft, setDraft] = useState({ path: '', label: '', writable: true });
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState('');
@@ -968,9 +970,13 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 40);
-    let id = base || 'share';
+    const prefix = base || 'share';
+    let id = prefix;
     let n = 2;
-    while (shares.some((entry) => entry.id === id)) id = `${base}-${n++}`;
+    while (shares.some((entry) => entry.id === id)) {
+      const suffix = `-${n++}`;
+      id = prefix.slice(0, 40 - suffix.length) + suffix;
+    }
     save([...shares, { id, path, label, writable: draft.writable }]);
   };
 
@@ -978,12 +984,12 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
     <SettingsPage id="settings-files">
       <SettingsGroup
         title="Shared folders"
-        description="The Files app can show these folders and nothing outside them. Vela's own data folder cannot be added. Deleting from Files moves things to a trash that is cleared after 30 days."
+        description="Back up folders outside Vela separately. Removing a folder here leaves its files on disk. Files deleted in the Files app stay in Trash for 30 days."
       >
         {shares.length === 0 && (
           <SettingRow
-            title="No shared folders yet"
-            description="Add a folder below to browse it."
+            title="Vela Downloads"
+            description="Files shows this folder by default. Adding a shared folder hides Downloads until you remove the last share."
           />
         )}
         {shares.map((share) => (
@@ -1022,11 +1028,11 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
         >
           <SettingRow
             title="Folder"
-            htmlFor="files-share-path"
+            htmlFor={pathId}
             description="A folder on this computer."
             control={
               <input
-                id="files-share-path"
+                id={pathId}
                 value={draft.path}
                 disabled={saving}
                 placeholder="D:\Documents"
@@ -1037,11 +1043,11 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
           />
           <SettingRow
             title="Display name"
-            htmlFor="files-share-label"
+            htmlFor={labelId}
             description="Optional. The folder's name is used otherwise."
             control={
               <input
-                id="files-share-label"
+                id={labelId}
                 value={draft.label}
                 disabled={saving}
                 placeholder="Documents"

@@ -73,6 +73,11 @@ until the release workflow prepares a tested server version.
   screens. It explains what to save separately, offers a retry when backup
   details are unavailable and names any themes Vela skipped during a restore.
 
+- **Settings → Files** lets you remove an old shared folder even when
+  other drives are disconnected. Long folder names with the same prefix
+  can now be added together. Settings explains when Downloads appears
+  and which folders to back up separately.
+
 - **Scheduled update checks** no longer act on cached releases after you
   turn checking off or a check fails. Named Desktop devices leave installation
   to the Desktop installer even if a saved preference requests automatic updates.
