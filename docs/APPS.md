@@ -401,12 +401,15 @@ download instead of offering to install it.
 
 ## Back up and restore
 
-**Settings → Backups & storage** keeps recoverable copies of your server. A
-backup holds your hub settings, which apps are installed and their versions,
-and everything your apps saved. It does not hold your logs or your wallpapers.
+In **Settings → Backups & storage**, choose **Create backup** to save your
+settings, desktop layouts, imported themes, app installation records and data
+that apps store through Vela. The page shows the last and next backup times
+and the number of copies on this server.
 
-The top of the section answers the only questions that matter at a glance: when
-the last backup was, when the next one is, and how many are kept.
+Keep separate copies of documents in Files, uploaded wallpapers and app
+packages. For a managed web app, choose **Back up now** in that app's settings
+to save its database and attachments. A Vela backup leaves these out, along
+with logs and browser sessions.
 
 **Back up automatically** runs one a day at the time you choose, by this
 computer's clock. It is off until you turn it on — Vela does not start writing
@@ -414,23 +417,15 @@ copies on a timer without being asked. A run that is missed because the
 computer was off is not made up later; the next one happens at the usual time.
 Choose how many to keep and Vela removes the older ones for you.
 
-**Verify** runs a restore drill: the backup is copied into a temporary folder
-and checked there. Your live data is never touched by it, so verifying is
-always safe.
+Choose **Verify** to check a copy in a temporary folder without changing live
+data. Save your work before choosing **Restore**. Type the backup's name to
+confirm. Restoring interrupts agent tasks, even if verification fails.
 
-**Restore** puts a backup back. Before it changes anything, Vela:
-
-1. verifies the backup, and stops if it does not read correctly;
-2. stops any app running right now, so nothing is writing during the swap;
-3. saves a copy of what it is about to replace.
-
-Then it puts the files back and starts the apps that were running. The copy it
-saved first is listed with your other backups, marked *taken before a restore*,
-so restoring the wrong one is recoverable — restore that copy and you are back
-where you started. Because a restore replaces live data, Vela asks you to type
-the backup's name to confirm.
-
-Your logs, wallpapers and chats are left alone by a restore.
+After verification Vela stops running process apps, makes a safety copy,
+restores the verified files and tries to restart those apps. Check the result
+for skipped themes or apps to reopen. To recover the previous data, restore
+the safety copy marked *taken before a restore*. Vela keeps up to three
+safety copies separately from the scheduled backups.
 
 ## Check Vela's health
 

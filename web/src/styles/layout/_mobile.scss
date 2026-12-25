@@ -132,15 +132,11 @@ h4 {
   margin-top: var(--vela-visible-top, 0px);
 }
 
+/* The whole drawer already fits above the keyboard. Its footer only
+   needs the safe-area padding supplied by the drawer itself. */
 dialog.drawer-overlay {
   height: var(--vela-visible-height, 100dvh);
   margin-top: var(--vela-visible-top, 0px);
-}
-
-.drawer-footer {
-  padding-bottom: calc(
-    var(--space-6) + max(env(safe-area-inset-bottom), var(--vela-keyboard-inset, 0px))
-  );
 }
 
 /* A full-screen surface is not a popup: it owns the whole visible rectangle

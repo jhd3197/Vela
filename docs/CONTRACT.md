@@ -979,9 +979,9 @@ Hub session only.
   `schedule` is `{ enabled, time, keep, timezone, nextRunAt, error? }`.
 - `POST /api/backups/{name}/restore` — requires `X-Vela-Confirm: restore`;
   without it the answer is `428` and nothing changes. Returns
-  `{ name, restored, safety, stopped, restarted, failedToRestart, restored_at }`.
-  A backup that fails its drill is refused with `409` before anything is
-  touched.
+  `{ name, restored, skipped, safety, stopped, restarted, failedToRestart, restored_at, agentDesktopsStopped, agentTasksInterrupted }`.
+  After confirmation Vela stops agent desktops and interrupts their tasks.
+  A failed drill returns `409` without replacing live files.
 
 The schedule is stored under the `backups` settings key as
 `{ schedule: { enabled, time, keep } }` and validated on `PATCH /api/settings`
@@ -990,13 +990,18 @@ server's own timezone, using the same arithmetic as automation schedules, so a
 clock change behaves identically for both. There is no catch-up: a run missed
 while Vela was not running does not happen later.
 
-A restore, in order: verify; stop every running *process* app; create a
-`pre-restore-<timestamp>` backup; replace `state.json`, `settings.json`,
-`app-data.sqlite` and the installed `app.json` manifests; start again the apps
-that were stopped. A failure before the replace step leaves everything as it
-was. Logs, wallpapers and chat history are never restored or deleted. Retention
-counts ordinary backups against `keep` and safety copies separately, so backups
-taken after a restore cannot push out the copy that restore made.
+After verification Vela stops running *process* apps and creates a
+`pre-restore-<timestamp>` safety copy. It restores files from the verified
+temporary copy even if retention has removed the selected backup. It then
+tries to restart the stopped apps. Check `failedToRestart` for app IDs and
+`skipped` for imported themes this version cannot read.
+
+Only files present in the backup are replaced. These can include `state.json`,
+`settings.json`, `app-data.sqlite`, `desktops.sqlite`, `managed.sqlite`,
+imported themes and installed `app.json` manifests. Managed app databases
+and attachments, Files, uploaded wallpaper images and logs are separate.
+Retention keeps up to three safety copies in addition to `keep` ordinary
+backups.
 
 ### Errors and support bundle API details
 
@@ -1514,11 +1519,10 @@ renamed; later questions never rewrite a chosen title.
 
 ### Backups
 
-Backups live under `data_dir/backups/<YYYYMMDD-HHMMSS>/` and contain copies of
-`state.json`, `settings.json`, every installed app's `app.json`, and a consistent
-`app-data.sqlite` snapshot when present (logs are skipped). Verification checks
-SQLite integrity and stored JSON as well as manifests. Retention: newest 10
-kept, older pruned on each create. This is a restore drill, not a live restore.
+Backups live under `data_dir/backups/<YYYYMMDD-HHMMSS>/`. Verification checks
+SQLite integrity, stored JSON and manifests. Vela retains ten ordinary backups
+by default. See [Backups API details](#backups-api-details) for coverage,
+safety copies and the live restore operation.
 
 `GET /api/backups` â†’ `{"backups": [{"name": "20250101-120000", "size": 12345, "created_at": "..."}]}` (newest first).
 

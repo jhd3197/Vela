@@ -66,6 +66,10 @@ until the release workflow prepares a tested server version.
   saving the safety copy removes the selected backup under your retention
   limit. Vela keeps the new safety copy even if the clock moved backwards.
 
+- **Backups & storage** keeps restore controls within reach on short phone
+  screens. It explains what to save separately, offers a retry when backup
+  details are unavailable and names any themes Vela skipped during a restore.
+
 ### Added
 
 - [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by

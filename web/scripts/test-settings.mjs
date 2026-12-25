@@ -70,6 +70,8 @@ try {
     nextRunAt: null,
   };
   let restored = null;
+  let backupFailure = '';
+  let restoreFailure = false;
 
   // Updates: nothing known until Check now, then a newer release with notes.
   let updateState = {
@@ -147,6 +149,11 @@ try {
         };
         return route.fulfill({ json: updateState });
       }
+      if (
+        (url.pathname === '/api/backups' && backupFailure === 'all') ||
+        (url.pathname === '/api/backups/stats' && backupFailure)
+      )
+        return route.fulfill({ status: 503, json: { detail: 'Temporarily unavailable' } });
       if (url.pathname === '/api/backups') return route.fulfill({ json: { backups: backupList } });
       if (url.pathname === '/api/backups/stats')
         return route.fulfill({
@@ -162,6 +169,8 @@ try {
       if (url.pathname.endsWith('/restore')) {
         if (route.request().headers()['x-vela-confirm'] !== 'restore')
           return route.fulfill({ status: 428, json: { detail: 'Confirm restoring this backup' } });
+        if (restoreFailure)
+          return route.fulfill({ status: 409, json: { detail: 'Backup did not verify.' } });
         restored = url.pathname.split('/')[3];
         backupList = [
           {
@@ -179,7 +188,8 @@ try {
             restored: ['settings.json'],
             stopped: [],
             restarted: [],
-            failedToRestart: [],
+            skipped: ['themes/sunset.json'],
+            failedToRestart: ['notes'],
           },
         });
       }
@@ -701,13 +711,13 @@ try {
   // An open keyboard shrinks the scrolling body, not the header. A headless
   // browser has no keyboard, so the measurement service's own variables stand
   // in for one; the layout rules that read them are the real ones.
-  await still.evaluate(() => {
+  const withKeyboard = await stillDialog.evaluate(async (el) => {
     // The measurement service publishes these as inline custom properties, so
     // the stand-in writes them the same way.
     document.documentElement.style.setProperty('--vela-visible-height', '420px');
     document.documentElement.style.setProperty('--vela-keyboard-inset', '360px');
-  });
-  const withKeyboard = await stillDialog.evaluate((el) => {
+    // Reduced motion leaves a 0.01ms transition until the next painted frame.
+    await Promise.all(el.getAnimations().map((animation) => animation.finished));
     const box = el.getBoundingClientRect();
     const header = el.querySelector('.settings-header').getBoundingClientRect();
     const content = el.querySelector('.settings-content');
@@ -809,10 +819,22 @@ try {
   // Backups: what is protected, the schedule, and a restore that asks for the
   // backup's name before it replaces anything.
   await page.setViewportSize({ width: 1366, height: 900 });
+  backupFailure = 'all';
   await page.goto('https://vela.test/');
   await page.goto('https://vela.test/settings#backups');
-  await wide.locator('#settings-backups').waitFor();
+  const backups = wide.locator('#settings-backups');
+  await backups.getByText('Could not load backups or schedule').waitFor();
+  for (const text of ['No backups yet', 'Never', 'Not scheduled'])
+    assert.equal(await backups.getByText(text, { exact: true }).count(), 0);
+  const retry = backups.getByRole('button', { name: 'Try again' });
+  backupFailure = 'stats';
+  await retry.click();
+  await backups.getByText('Could not load backup status').waitFor();
+  await backups.getByText('20260916-030000', { exact: true }).waitFor();
+  backupFailure = '';
+  await retry.click();
   await wide.getByText('Not scheduled').waitFor();
+  await backups.getByText(/Back up Files, uploaded wallpapers/).waitFor();
   await wide.getByRole('button', { name: 'Create backup' }).waitFor();
 
   // The schedule is off until someone turns it on, and then says when.
@@ -833,17 +855,27 @@ try {
   await wide.getByRole('button', { name: 'Restore' }).first().click();
   const restoreDrawer = page.getByRole('dialog', { name: 'Restore a backup' });
   await restoreDrawer.waitFor();
-  await restoreDrawer.getByText('everything your apps saved').waitFor();
+  await restoreDrawer.getByText('App data stored through Vela').waitFor();
+  await restoreDrawer.getByText(/managed web app databases and attachments/).waitFor();
   const confirmButton = restoreDrawer.getByRole('button', { name: 'Restore this backup' });
   assert.equal(await confirmButton.isDisabled(), true, 'the name must be typed first');
   await restoreDrawer.getByRole('textbox').fill('not-the-name');
   assert.equal(await confirmButton.isDisabled(), true, 'the wrong name must not enable it');
-  await page.screenshot({ path: path.join(shots, 'settings-restore.png') });
+  await page.screenshot({ path: path.join(shots, 'settings-restore.png'), animations: 'disabled' });
   await restoreDrawer.getByRole('textbox').fill('20260916-030000');
   assert.equal(await confirmButton.isDisabled(), false);
+  restoreFailure = true;
+  await confirmButton.click();
+  await restoreDrawer.getByRole('alert').waitFor();
+  assert.equal(restored, null);
+  restoreFailure = false;
   await confirmButton.click();
   await restoreDrawer.waitFor({ state: 'detached' });
   assert.equal(restored, '20260916-030000');
+  const report = backups.getByRole('alert');
+  await report.waitFor();
+  assert.match(await report.innerText(), /themes\/sunset\.json/);
+  assert.match(await report.innerText(), /Try opening notes again/);
   // It says where the copy of what it replaced went.
   await wide
     .getByText(/pre-restore-20260916-094500/)
@@ -896,6 +928,43 @@ try {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('https://vela.test/settings#backups');
   await dialog.getByRole('button', { name: 'Create backup' }).waitFor();
+  // A long safety-copy name on a short phone must leave the actions reachable.
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).first().click();
+  await restoreDrawer.getByText(/Restore pre-restore-20260916-094500/).waitFor();
+  await page.setViewportSize({ width: 320, height: 390 });
+  await restoreDrawer.getByRole('textbox').click();
+  await restoreDrawer.getByRole('textbox').fill('pre-restore-20260916-094500');
+  await page.screenshot({
+    path: path.join(shots, 'settings-restore-phone.png'),
+    animations: 'disabled',
+  });
+  assert.equal(await confirmButton.isEnabled(), true);
+  const footer = await restoreDrawer.locator('.drawer-footer').boundingBox();
+  const input = await restoreDrawer.getByRole('textbox').boundingBox();
+  assert.ok(input.y + input.height <= footer.y, 'the footer must not cover the confirmation field');
+  for (const control of [restoreDrawer.getByRole('textbox'), confirmButton]) {
+    const box = await control.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 320, 'restore controls fit the phone width');
+    assert.ok(box.y >= 0 && box.y + box.height <= 390, 'restore controls stay in view');
+  }
+  await page.setViewportSize({ width: 390, height: 780 });
+  const keyboardFit = await restoreDrawer.evaluate((el) => {
+    const style = document.documentElement.style;
+    const previous = style.cssText;
+    try {
+      style.setProperty('--vela-visible-height', '420px');
+      style.setProperty('--vela-keyboard-inset', '360px');
+      const body = el.querySelector('.drawer-body');
+      const button = el.querySelector('.drawer-footer button');
+      return { body: body.clientHeight, actionBottom: button.getBoundingClientRect().bottom };
+    } finally {
+      style.cssText = previous;
+    }
+  });
+  assert.ok(keyboardFit.body > 100 && keyboardFit.actionBottom <= 420, JSON.stringify(keyboardFit));
+  await restoreDrawer.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(restored, '20260916-030000');
+  await page.setViewportSize({ width: 390, height: 700 });
   await dialog.getByRole('button', { name: 'Back to Settings' }).click();
   await dialog.getByRole('heading', { name: 'Settings', level: 1 }).waitFor();
   await page.setViewportSize({ width: 1366, height: 900 });

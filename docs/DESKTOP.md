@@ -35,9 +35,8 @@ Windows PC. Each set is called a device. You can have several open at once.
   could not be counted. Vela skips linked folders and inaccessible files.
   Expand **How to back up this library** for instructions.
 - To update, close all devices and run the newest Desktop installer.
-  Uninstalling Desktop leaves device data in your Windows account. To back
-  it up, close Desktop and copy the whole folder
-  `%LOCALAPPDATA%\app.vela.desktop` to a trusted location.
+  Uninstalling Desktop leaves device data in your Windows account.
+  [Back up your library](#back-up-one-device) before changing computers.
 - If you already run Vela Server, **Open existing server** connects to the
   local tray server. Start it from the tray if the window says it is waiting.
   Your existing server and its files stay separate from named devices.
@@ -57,3 +56,15 @@ Devices share Windows and your user permissions. They are for trusted apps
 and do not isolate untrusted programs. Anyone using your Windows account
 can open them. Local devices listen only on this computer. For a dashboard
 you can reach from your phone, use [Vela Server](SERVER.md).
+
+## Back up one device
+
+Open the device you want to protect. In **Settings → Backups & storage**,
+choose **Create backup**, then **Verify** beside the new copy. The backup
+stays on that device. Its daily schedule runs only while the device is awake.
+You can [restore the saved settings, layouts and Vela app data](APPS.md#back-up-and-restore)
+without closing your other devices.
+
+Back up managed web apps from their own settings. To include Files, uploaded
+wallpapers and the rest of your library, close Desktop and copy the entire
+`%LOCALAPPDATA%\app.vela.desktop` folder to a trusted second drive.

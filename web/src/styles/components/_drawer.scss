@@ -1,5 +1,6 @@
 // tokens: spacing
 @use '../wallpapers';
+@use '../../../vendor/cacao-ui/layout' as layout;
 
 /* ---------- Drawer (app detail) ---------- */
 
@@ -115,6 +116,16 @@
   flex: 1;
   overflow-y: auto;
   padding: var(--space-7) var(--space-7);
+}
+
+.drawer-confirmation {
+  @include layout.stack(var(--space-2));
+  overflow-wrap: anywhere;
+
+  input {
+    min-width: 0;
+    scroll-margin-block: var(--space-5);
+  }
 }
 
 .drawer-row {
