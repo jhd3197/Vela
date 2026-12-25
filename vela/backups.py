@@ -16,6 +16,8 @@ import re
 import shutil
 import tempfile
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -151,7 +153,7 @@ class BackupStore:
         except (OSError, sqlite3.Error) as exc:
             shutil.rmtree(target, ignore_errors=True)
             raise BackupError(f"backup failed: {exc}") from exc
-        self._prune()
+        self._prune(preserve=name)
         return {
             "name": name,
             "created_at": _created_at(name),
@@ -181,7 +183,12 @@ class BackupStore:
 
     def verify(self, name: str) -> dict[str, Any]:
         """Restore drill: copy the backup into an isolated temp dir and validate it."""
-        if not _NAME_RE.match(name):
+        with self._verified_copy(name) as (_, report):
+            return report
+
+    @contextmanager
+    def _verified_copy(self, name: str) -> Iterator[tuple[Path, dict[str, Any]]]:
+        if not _NAME_RE.match(name or ""):
             raise BackupError("invalid backup name")
         source = self._dir / name
         if not source.is_dir():
@@ -189,7 +196,10 @@ class BackupStore:
         sandbox = Path(tempfile.mkdtemp(prefix="vela-restore-"))
         try:
             restored = sandbox / name
-            shutil.copytree(source, restored)
+            try:
+                shutil.copytree(source, restored)
+            except OSError as exc:
+                raise BackupError(f"could not copy {name} for verification: {exc}") from exc
             ok = True
             files = []
             for filename in BACKED_UP_DATABASES:
@@ -245,7 +255,7 @@ class BackupStore:
                     except ManifestError as exc:
                         manifests.append({"id": app_dir.name, "ok": False, "error": str(exc)})
                         ok = False
-            return {
+            yield restored, {
                 "name": name,
                 "ok": ok,
                 "verified_at": datetime.now().isoformat(timespec="seconds"),
@@ -276,23 +286,19 @@ class BackupStore:
 
         Order matters and is the whole point: verify before anything is
         touched, stop the apps that are writing, take the safety copy, then
-        replace. A failure at any step leaves the previous state in place, and
-        the safety copy is a real backup that can itself be restored.
+        replace. The safety copy can itself be restored.
         """
-        if not _NAME_RE.match(name or ""):
-            raise BackupError("invalid backup name")
-        source = self._dir / name
-        if not source.is_dir():
-            raise BackupError(f"backup not found: {name}")
+        # 1. Keep the exact files we verified. Taking the safety copy can
+        #    rotate the selected backup out of the retained set.
+        with self._verified_copy(name) as (source, drill):
+            if not drill["ok"]:
+                raise BackupError(
+                    f"{name} did not verify, so nothing was changed. Try another backup."
+                )
+            return self._restore_verified(source, lifecycle, actor)
 
-        # 1. Never restore something that does not read. The drill runs in an
-        #    isolated temp directory and touches nothing live.
-        drill = self.verify(name)
-        if not drill["ok"]:
-            raise BackupError(
-                f"{name} did not verify, so nothing was changed. Try another backup."
-            )
-
+    def _restore_verified(self, source: Path, lifecycle, actor: str) -> dict[str, Any]:
+        name = source.name
         # 2. Stop the apps that are writing to what is about to be replaced,
         #    remembering which ones to start again.
         stopped: list[str] = []
@@ -392,8 +398,10 @@ class BackupStore:
         except Exception:  # noqa: BLE001 - a restore must not fail over a listing
             return []
 
-    def _prune(self) -> None:
+    def _prune(self, *, preserve: str) -> None:
         entries = self.list()
+        # A clock adjustment can put the copy we just made behind older ones.
+        entries.sort(key=lambda entry: entry["name"] != preserve)
         # Safety copies are pruned on their own count. Otherwise a few ordinary
         # backups taken after a restore would push out the very copy the
         # restore made to protect the user.

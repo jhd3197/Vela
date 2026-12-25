@@ -62,6 +62,10 @@ until the release workflow prepares a tested server version.
   After reinstalling an app, open its surface again. Old windows can no
   longer read from the replacement installation.
 
+- **Restoring an older backup** now puts back the verified data even when
+  saving the safety copy removes the selected backup under your retention
+  limit. Vela keeps the new safety copy even if the clock moved backwards.
+
 ### Added
 
 - [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by

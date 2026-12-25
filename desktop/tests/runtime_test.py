@@ -22,8 +22,10 @@ class Devices(unittest.TestCase):
         with urlopen(session, timeout=10) as response:
             token = json.load(response)["token"]
 
-        def request(path, method="GET", payload=None):
+        def request(path, method="GET", payload=None, *, confirm=None):
             headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+            if confirm:
+                headers["X-Vela-Confirm"] = confirm
             data = None if payload is None else json.dumps(payload).encode()
             with urlopen(Request(base + path, data, headers, method=method), timeout=10) as response:
                 return json.load(response)
@@ -138,6 +140,43 @@ class Devices(unittest.TestCase):
         after = check_device(self.dashboard(reopened), "Studio", "light", "canaima", False, "library")
         self.assertEqual(after, before)
         self.assertEqual(check_device(travel, "Travel", "dark", "choroni", True, "ask"), peer)
+
+    def test_backup_restore_and_undo_affect_only_the_selected_device(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        studio, first = self.launch(root / "Studio")
+        _, second = self.launch(root / "Travel")
+        home, travel = self.dashboard(first), self.dashboard(second)
+        travel("/api/settings", "PATCH", {"theme": "dark"})
+        home("/api/settings", "PATCH", {"theme": "light"})
+        saved = home("/api/backups", "POST")["name"]
+        home("/api/settings", "PATCH", {"theme": "dark"})
+        extra = home("/api/desktops", "POST", {"name": "Sketches"})
+
+        def restore(api, name):
+            path = f"/api/backups/{name}"
+            self.assertTrue(api(path + "/verify", "POST")["ok"])
+            report = api(path + "/restore", "POST", confirm="restore")
+            self.assertIn("settings.json", report["restored"])
+            self.assertIn("desktops.sqlite", report["restored"])
+            return report["safety"]
+
+        safety = restore(home, saved)
+        self.assertEqual(home("/api/settings")["theme"], "light")
+        self.assertEqual(len(home("/api/desktops")["desktops"]), 1)
+        self.sleep(studio)
+        self.assertEqual(travel("/api/settings")["theme"], "dark")
+        _, reopened = self.launch(root / "Studio")
+        home = self.dashboard(reopened)
+        self.assertEqual(home("/api/settings")["theme"], "light")
+        self.assertEqual(len(home("/api/desktops")["desktops"]), 1)
+        restore(home, safety)
+        self.assertEqual(home("/api/settings")["theme"], "dark")
+        self.assertIn(extra["id"], [d["id"] for d in home("/api/desktops")["desktops"]])
+        self.assertEqual(travel("/api/backups")["backups"], [])
+        self.assertEqual(len(travel("/api/desktops")["desktops"]), 1)
+        self.assertEqual(travel("/api/settings")["identity"]["serverName"], "Travel")
 
     def test_incomplete_restore_does_not_initialize_a_blank_device(self):
         tmp = tempfile.TemporaryDirectory()

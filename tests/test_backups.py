@@ -315,6 +315,43 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(kept), 2)
         self.assertEqual(sorted(kept), sorted(names[-2:]))
 
+    def test_restoring_the_oldest_safety_copy_survives_rotation(self):
+        for n in range(KEEP_SAFETY):
+            self.write_state(f"saved-{n}")
+            self.store.create(prefix=SAFETY_PREFIX)
+        oldest = self.store.list()[-1]["name"]
+        self.write_state("live")
+        result = self.store.restore(oldest)
+        self.assertEqual(self.read_marker(), "saved-0")
+        self.assertEqual(self.read_document(), "saved-0")
+        self.assertIn("app-data.sqlite", result["restored"])
+        kept = [entry["name"] for entry in self.store.list()]
+        self.assertEqual(len(kept), KEEP_SAFETY)
+        self.assertNotIn(oldest, kept)
+        self.store.restore(result["safety"])
+        self.assertEqual(self.read_document(), "live")
+
+    def test_restoring_the_oldest_backup_after_lowering_retention(self):
+        original = self.store.create()
+        self.write_state("changed")
+        self.store.create()
+        self.store.set_keep(1)
+        self.store.restore(original["name"])
+        self.assertEqual(self.read_marker(), "original")
+        self.assertEqual(self.read_document(), "original")
+
+    def test_restore_keeps_its_safety_copy_when_clock_moves_back(self):
+        made = self.store.create()
+        self.write_state("before restore")
+        with mock.patch("vela.backups.datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime(2030, 1, 1)
+            for _ in range(KEEP_SAFETY):
+                self.store.create(prefix=SAFETY_PREFIX)
+            clock.now.return_value = datetime(2029, 1, 1)
+            result = self.store.restore(made["name"])
+        self.assertTrue(self.store.verify(result["safety"])["ok"])
+        self.assertEqual(sum(e["safety"] for e in self.store.list()), KEEP_SAFETY)
+
     def test_safety_copies_are_bounded_on_their_own_count(self):
         store = BackupStore(self.config, keep=2)
         made = store.create()
