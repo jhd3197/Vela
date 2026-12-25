@@ -119,6 +119,23 @@ app's database and attachment, then reopens that device on a different
 port. It checks that the other device stays signed in throughout. It uses
 two Chrome profiles and does not require an installed Vela Desktop.
 
+To repeat this check inside Windows WebView2, first build the
+[Windows preview](#portable-windows-preview) above. From the desktop
+directory, with Vela's virtual environment active, run these commands
+one at a time. Adjust the paths if you set `CARGO_TARGET_DIR` or chose
+another output directory.
+
+```powershell
+cargo build --manifest-path src-tauri/Cargo.toml --locked --release --features bundled-runtime,smoke-test
+python tests/managed_webview.py src-tauri/target/release/vela-desktop.exe target/portable
+```
+
+The test copies the driver and the preview's `VelaDevice` folder to a
+temporary directory. It checks the release link in Settings and opens
+Fixture Notes in each device window without a debugging port. Only the
+temporary copy contains the test scripts. Keep the smoke driver out of
+distributions.
+
 After `cargo build --features smoke-test`, run `node tests/devices.cjs`
 and `python tests/windows_smoke.py` from this desktop directory. The library
 test uses a temporary WebView2 profile. The test executable reports the

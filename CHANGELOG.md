@@ -122,6 +122,8 @@ until the release workflow prepares a tested server version.
 - **Desktop contributors** can run `python tests/managed_test.py` from
   the desktop directory to check managed app recovery on two disposable
   devices. See [Desktop verification](desktop/README.md#verification).
+  A packaged WebView2 test also checks the release link and recovery
+  inside both device windows without opening a debugging port.
 
 - **Dashboard contributors** can verify the pinned Cacao UI files from the
   reviewed Cacao checkout. The design guide covers shared controls, form

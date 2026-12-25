@@ -33,7 +33,6 @@ Run it by hand:
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import mimetypes
 import os
@@ -218,6 +217,10 @@ class Handler(BaseHTTPRequestHandler):
                 f"<p>{len(store.notes())} notes</p>"
                 f"<p>public url: {self.server.public_url}</p>"  # type: ignore[attr-defined]
             ).encode("utf-8")
+            # Optional in-frame checks for a WebView without a debugging port.
+            script = Path(__file__).with_name("fixture-ui.js")
+            if script.is_file():
+                body += b"<script>" + script.read_bytes() + b"</script>"
             return self._send(200, body, content_type="text/html; charset=utf-8")
 
         if path == "/api/login" and method == "POST":

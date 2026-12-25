@@ -45,7 +45,9 @@ def _launcher_name(system: str) -> str:
     return "run.cmd" if system == "windows" else "run.sh"
 
 
-def build_artifact(target_dir: Path, *, service: Path | None = None) -> Path:
+def build_artifact(
+    target_dir: Path, *, service: Path | None = None, page_script: Path | None = None
+) -> Path:
     """Write the release archive this computer can run, and return its path."""
     system, _arch = host_target()
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -53,6 +55,8 @@ def build_artifact(target_dir: Path, *, service: Path | None = None) -> Path:
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     shutil.copyfile(service or SERVICE, staging / "service.py")
+    if page_script is not None:
+        shutil.copyfile(page_script, staging / "fixture-ui.js")
     name = _launcher_name(system)
     template = WINDOWS_LAUNCHER if system == "windows" else POSIX_LAUNCHER
     launcher = staging / name
@@ -158,13 +162,13 @@ def manifest(
     }
 
 
-def build_package(root: Path, **options) -> Path:
+def build_package(root: Path, *, page_script: Path | None = None, **options) -> Path:
     """A package directory ready to be reviewed. Returns the folder to import."""
     root = Path(root)
     package = root / APP_ID
     shutil.rmtree(package, ignore_errors=True)
     package.mkdir(parents=True)
-    archive = build_artifact(root)
+    archive = build_artifact(root, page_script=page_script)
     delivery = options.get("delivery", "bundled")
     if delivery == "bundled":
         (package / "artifacts").mkdir()

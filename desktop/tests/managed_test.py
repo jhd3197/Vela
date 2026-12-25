@@ -1,5 +1,4 @@
 """Managed app snapshots and independent device logins in a real browser."""
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -14,6 +13,16 @@ sys.path[:0] = [str(HUB), str(HUB / "tests/fixtures/managed-web")]
 import fixture_build  # noqa: E402
 
 
+def install_fixture(hub, package):
+    hub("/api/settings", "PATCH", {"updates": {"check": False}})
+    review = hub("/api/managed/review", "POST", {"folder": str(package)})
+    hub(f"/api/managed/review/{review['review']}/install", "POST", {
+        "artifactDigest": review["artifactDigest"],
+        "packageDigest": review["packageDigest"],
+        "trust": "trusted-native",
+    })
+
+
 class ManagedDevices(DeviceFixture):
     def test_restore_and_reopen_one_device_while_the_other_stays_signed_in(self):
         temp = tempfile.TemporaryDirectory(prefix="vela-managed-devices-")
@@ -25,13 +34,7 @@ class ManagedDevices(DeviceFixture):
         start = f"/api/managed/{fixture_build.APP_ID}/start"
         for url in (first, second):
             hub = self.dashboard(url)
-            hub("/api/settings", "PATCH", {"updates": {"check": False}})
-            review = hub("/api/managed/review", "POST", {"folder": str(package)})
-            hub(f"/api/managed/review/{review['review']}/install", "POST", {
-                "artifactDigest": review["artifactDigest"],
-                "packageDigest": review["packageDigest"],
-                "trust": "trusted-native",
-            })
+            install_fixture(hub, package)
             hub(start, "POST")
 
         # The browser holds Travel open during the restart. Only the new
