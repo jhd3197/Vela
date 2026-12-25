@@ -34,7 +34,12 @@ Windows PC. Each set is called a device. You can have several open at once.
   again without waking a sleeping device. **At least** means some files
   could not be counted. Vela skips linked folders and inaccessible files.
   Expand **How to back up this library** for instructions.
-- To update, close all devices and run the newest Desktop installer.
+- To update, open **Settings → Updates** inside a device and select
+  **Copy release link**. Paste the link into your browser and download
+  **Vela-Desktop-Setup.exe**. If copying fails, select the address and
+  copy it by hand. Save your work, close Desktop and run the installer.
+  The update applies to all devices. Each device has its own preference
+  for checking for new versions.
   Uninstalling Desktop leaves device data in your Windows account.
   [Back up your library](#back-up-one-device) before changing computers.
 - If you already run Vela Server, **Open existing server** connects to the

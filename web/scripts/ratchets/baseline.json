@@ -18,9 +18,7 @@
     "web/src/shell/QuickSettings.jsx": 1
   },
   "orphan-partials": {},
-  "settings-kit": {
-    "web/src/components/UpdatesSection.jsx": 3
-  },
+  "settings-kit": {},
   "status-vocabulary": {},
   "style-ownership": {},
   "themes": {},

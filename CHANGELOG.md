@@ -74,6 +74,10 @@ until the release workflow prepares a tested server version.
   turn checking off or a check fails. Named Desktop devices leave installation
   to the Desktop installer even if a saved preference requests automatic updates.
 
+- **Updates in Vela Desktop** now lets you copy the release link into
+  your browser and identifies the Windows installer. If an update check
+  fails, Settings shows the error without claiming you have the latest version.
+
 ### Added
 
 - [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by

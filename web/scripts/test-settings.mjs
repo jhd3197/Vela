@@ -88,6 +88,7 @@ try {
     hour: 3,
   };
   let updateChecks = 0;
+  let failUpdates = false;
   let updateJob = { state: 'idle', percent: 0, message: '', rollback: false };
   let applied = false;
 
@@ -120,7 +121,10 @@ try {
       );
     }
     if (url.pathname.startsWith('/api/')) {
-      if (url.pathname === '/api/updates') return route.fulfill({ json: updateState });
+      if (url.pathname === '/api/updates') {
+        if (failUpdates) return route.fulfill({ status: 503, json: { detail: 'Unavailable' } });
+        return route.fulfill({ json: updateState });
+      }
       if (url.pathname === '/api/updates/job') return route.fulfill({ json: updateJob });
       if (url.pathname === '/api/updates/report') return route.fulfill({ json: {} });
       if (url.pathname === '/api/updates/apply') {
@@ -777,8 +781,19 @@ try {
 
   // Installing is offered where Vela can actually do it, and says what will
   // happen before it starts.
-  await wide.getByRole('button', { name: 'Update now' }).click();
-  await page.getByRole('heading', { name: 'Install Vela 0.2.0?' }).waitFor();
+  const updateNow = wide.getByRole('button', { name: 'Update now' });
+  const installDialog = page.getByRole('dialog', { name: 'Install Vela 0.2.0?' });
+  await updateNow.click();
+  await installDialog.waitFor();
+  assert.ok(
+    await installDialog
+      .getByRole('button', { name: 'Cancel' })
+      .evaluate((el) => el === document.activeElement),
+  );
+  await page.keyboard.press('Escape');
+  await installDialog.waitFor({ state: 'hidden' });
+  assert.ok(await updateNow.evaluate((el) => el === document.activeElement));
+  await updateNow.click();
   await page.getByText('check it against its published checksum', { exact: false }).waitFor();
   assert.equal(applied, false, 'the dialog must not install anything by opening');
   await page.screenshot({ path: path.join(shots, 'settings-update-confirm.png') });
@@ -815,6 +830,73 @@ try {
   assert.equal(updateChecks, 1, 'turning it off must not check');
 
   await page.goto('https://vela.test/');
+
+  // Named devices have no popup or server installer. Exercise copying and
+  // the manual fallback with an in-page clipboard that never touches the OS.
+  const desktopUpdates = await context.newPage();
+  desktopUpdates.setDefaultTimeout(10000);
+  desktopUpdates.on('pageerror', (error) => errors.push(error.message));
+  await desktopUpdates.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(value) {
+          if (window.refuseCopy) throw new Error('Denied');
+          window.copiedLink = value;
+        },
+      },
+    });
+    document.execCommand = () => false;
+  });
+  const previousUpdate = updateState;
+  updateState = {
+    ...previousUpdate,
+    capability: 'desktop',
+    available: false,
+    latest: null,
+    error: 'Offline',
+    check: true,
+  };
+  failUpdates = true;
+  await desktopUpdates.goto('https://vela.test/settings#updates');
+  const device = desktopUpdates.locator('#settings-updates');
+  await device.getByText('Could not load update settings.').waitFor();
+  assert.equal(await device.getByText('Never', { exact: true }).count(), 0);
+  failUpdates = false;
+  await device.getByRole('button', { name: 'Try again' }).click();
+  await device.getByText(/could not check for updates/).waitFor();
+  assert.equal(await device.getByText(/is the latest release/).count(), 0);
+  await device.getByText(/Vela-Desktop-Setup.exe/).waitFor();
+  const releaseLink = 'https://github.com/jhd3197/Vela/releases/latest';
+  const copyLink = device.getByRole('button', { name: 'Copy release link' });
+  await copyLink.click();
+  await device.getByText('Release link copied.').waitFor();
+  assert.equal(await desktopUpdates.evaluate(() => window.copiedLink), releaseLink);
+  updateState = { ...previousUpdate, capability: 'desktop', check: false };
+  await desktopUpdates.setViewportSize({ width: 420, height: 480 });
+  await desktopUpdates.goto('https://vela.test/');
+  await desktopUpdates.goto('https://vela.test/settings#updates');
+  await device.getByRole('heading', { name: 'Vela 0.2.0 is available' }).waitFor();
+  assert.equal(await device.getByRole('button', { name: 'Update now' }).count(), 0);
+  assert.equal(await device.getByText(/Install automatically|vela-server-0.2.0/).count(), 0);
+  await desktopUpdates.evaluate(() => {
+    window.refuseCopy = true;
+  });
+  await copyLink.click();
+  await device.getByText('Select and copy the address above.').waitFor();
+  const address = device.getByRole('textbox', { name: 'Vela releases page' });
+  assert.equal(await address.inputValue(), releaseLink);
+  assert.equal(await address.isEditable(), false);
+  const mobileUpdates = desktopUpdates
+    .getByRole('dialog', { name: 'Settings', exact: true })
+    .locator('#settings-updates');
+  assert.equal(await mobileUpdates.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+  assert.equal(updateChecks, 1);
+  await desktopUpdates.screenshot({
+    path: path.join(shots, 'settings-device-updates.png'),
+    animations: 'disabled',
+  });
+  await desktopUpdates.close();
+  updateState = previousUpdate;
 
   // Backups: what is protected, the schedule, and a restore that asks for the
   // backup's name before it replaces anything.

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowsClockwise } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api, relTime } from '../api.js';
+import { copyText } from '../clipboard.js';
 import { useApps } from '../store.jsx';
 import Button from './ui/Button.jsx';
 import Dialog from './ui/Dialog.jsx';
 import {
   SettingRow,
+  SettingsActions,
   SettingsGroup,
   SettingsNote,
   SettingsPage,
@@ -18,7 +20,39 @@ import {
 // computer, because one request a day to a third party is the only network
 // call Vela makes on its own behalf — and the switch that stops it sits beside
 // the sentence that describes it.
-const DOWNLOADS = 'https://github.com/jhd3197/vela/releases/latest';
+const DOWNLOADS = 'https://github.com/jhd3197/Vela/releases/latest';
+
+// A device WebView deliberately blocks popups and off-origin navigation.
+// Give the user the official address even when update checks are off.
+function DesktopDownloads({ latest }) {
+  const id = useId();
+  const [copied, setCopied] = useState(null);
+  return (
+    <SettingsGroup
+      title={latest ? `Vela ${latest} is available` : 'Vela Desktop downloads'}
+      description="Paste this address into your browser. For installed Desktop, download Vela-Desktop-Setup.exe, close all devices and run the installer. Portable workspaces need their own matching build."
+      footer={
+        copied !== null && (
+          <SettingsStatus tone={copied ? 'ok' : 'info'}>
+            {copied ? 'Release link copied.' : 'Select and copy the address above.'}
+          </SettingsStatus>
+        )
+      }
+    >
+      <SettingRow
+        title="Vela releases page"
+        htmlFor={id}
+        control={
+          <Button size="small" onClick={async () => setCopied(await copyText(DOWNLOADS))}>
+            Copy release link
+          </Button>
+        }
+      >
+        <input id={id} readOnly value={DOWNLOADS} onFocus={(event) => event.target.select()} />
+      </SettingRow>
+    </SettingsGroup>
+  );
+}
 
 // Release notes are written by the maintainer, but they are rendered as
 // untrusted text all the same: images are dropped rather than fetched, and
@@ -33,7 +67,6 @@ const MARKDOWN_COMPONENTS = {
 };
 
 const CAPABILITY_NOTE = {
-  desktop: 'Close all devices and run the latest Vela Desktop installer to update.',
   installer: 'This copy was installed with the Windows installer.',
   portable: 'This is the portable Windows folder.',
   tarball: 'This copy was unpacked from a .tar.gz.',
@@ -88,6 +121,7 @@ function useRestartWatch(active, expected, onBack) {
 export default function UpdatesSection({ onPendingChange }) {
   const { pushToast } = useApps();
   const [status, setStatus] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [job, setJob] = useState(null);
   const [report, setReport] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -95,6 +129,7 @@ export default function UpdatesSection({ onPendingChange }) {
   const [confirming, setConfirming] = useState(false);
   const [starting, setStarting] = useState(false);
   const cancelRef = useRef(null);
+  const confirmTitle = useId();
 
   const busy = checking || saving || starting;
   useEffect(() => {
@@ -103,10 +138,14 @@ export default function UpdatesSection({ onPendingChange }) {
   }, [busy, onPendingChange]);
 
   const refresh = useCallback(() => {
+    setLoadFailed(false);
     api
       .getUpdates()
       .then(setStatus)
-      .catch(() => setStatus(null));
+      .catch(() => {
+        setStatus(null);
+        setLoadFailed(true);
+      });
     api
       .updateJob()
       .then(setJob)
@@ -222,32 +261,51 @@ export default function UpdatesSection({ onPendingChange }) {
                     : `The last update stopped: ${report.message}`}
               </SettingsStatus>
             )}
+            {loadFailed && (
+              <SettingsStatus tone="error">Could not load update settings.</SettingsStatus>
+            )}
             {status?.error && (
               <SettingsStatus tone="error">
-                The last check did not get through: {status.error}. Vela kept what it knew before.
+                Vela could not check for updates. {status.error}
               </SettingsStatus>
             )}
             {job?.state === 'error' && <SettingsStatus tone="error">{job.message}</SettingsStatus>}
-            {!status?.available && (
+            {status && !status.error && !status.available && (
               <SettingsNote>
-                {!status?.check
+                {!status.check
                   ? 'Vela is not checking for new versions.'
-                  : status?.checkedAt
+                  : status.latest
                     ? `Vela ${status.current} is the latest release.`
-                    : 'Vela has not checked yet.'}
+                    : status.checkedAt
+                      ? 'Vela could not identify the latest release.'
+                      : 'Vela has not checked yet.'}
               </SettingsNote>
             )}
           </>
         }
       >
         <SettingRow title="Version" value={status?.current || '—'} mono />
-        <SettingRow title="Latest release" value={status?.latest || 'Not checked'} mono />
+        <SettingRow
+          title="Latest release"
+          value={status?.latest || (status && !status.checkedAt ? 'Not checked' : '—')}
+          mono
+        />
         <SettingRow
           title="Last checked"
-          value={status?.checkedAt ? relTime(status.checkedAt) : 'Never'}
+          value={status?.checkedAt ? relTime(status.checkedAt) : status ? 'Never' : '—'}
         />
+        {loadFailed && (
+          <SettingRow
+            title="Reload update settings"
+            control={
+              <Button size="small" onClick={refresh}>
+                Try again
+              </Button>
+            }
+          />
+        )}
         {/* Rolling back is offered only where there is a previous version kept. */}
-        {job?.rollback && (
+        {installable && job?.rollback && (
           <SettingRow
             title="Previous version"
             description="Vela kept the version it replaced."
@@ -260,28 +318,32 @@ export default function UpdatesSection({ onPendingChange }) {
         )}
       </SettingsGroup>
 
-      {status?.available && (
-        <SettingsGroup title={`Vela ${status.latest} is available`}>
-          <SettingRow
-            title="Update"
-            description={`You are running ${status.current}. ${CAPABILITY_NOTE[status.capability] || ''}`}
-            control={
-              installable ? (
-                <Button
-                  variant="primary"
-                  disabled={busy || restarting}
-                  onClick={() => setConfirming(true)}
-                >
-                  Update now
-                </Button>
-              ) : (
-                <a className="btn btn-primary" href={DOWNLOADS} target="_blank" rel="noreferrer">
-                  {status.asset ? `Download ${status.asset.name}` : 'Open the releases page'}
-                </a>
-              )
-            }
-          />
-        </SettingsGroup>
+      {status?.capability === 'desktop' ? (
+        <DesktopDownloads latest={status.available ? status.latest : null} />
+      ) : (
+        status?.available && (
+          <SettingsGroup title={`Vela ${status.latest} is available`}>
+            <SettingRow
+              title="Update"
+              description={`You are running ${status.current}. ${CAPABILITY_NOTE[status.capability] || ''}`}
+              control={
+                installable ? (
+                  <Button
+                    variant="primary"
+                    disabled={busy || restarting}
+                    onClick={() => setConfirming(true)}
+                  >
+                    Update now
+                  </Button>
+                ) : (
+                  <a className="btn btn-primary" href={DOWNLOADS} target="_blank" rel="noreferrer">
+                    {status.asset ? `Download ${status.asset.name}` : 'Open the releases page'}
+                  </a>
+                )
+              }
+            />
+          </SettingsGroup>
+        )
       )}
 
       {status?.available && status.notes && (
@@ -339,24 +401,25 @@ export default function UpdatesSection({ onPendingChange }) {
           will happen before it starts. */}
       <Dialog
         open={confirming}
+        aria-labelledby={confirmTitle}
         onClose={() => setConfirming(false)}
         pending={starting}
         initialFocusRef={cancelRef}
       >
-        <h2>Install Vela {status?.latest}?</h2>
-        <p className="panel-note">
+        <h2 id={confirmTitle}>Install Vela {status?.latest}?</h2>
+        <SettingsNote>
           Vela will download the release, check it against its published checksum, back itself up,
-          then close and reopen as the new version. Your apps and everything they saved are not
-          touched. This usually takes under a minute; the page will reconnect on its own.
-        </p>
-        <div className="actions">
+          then close and reopen as the new version. Save your work first. This page reconnects when
+          Vela restarts.
+        </SettingsNote>
+        <SettingsActions>
           <Button ref={cancelRef} disabled={starting} onClick={() => setConfirming(false)}>
             Cancel
           </Button>
           <Button variant="primary" pending={starting} onClick={install}>
             Install it
           </Button>
-        </div>
+        </SettingsActions>
       </Dialog>
 
       {/* The restart overlay. Not a dialog to dismiss: there is nothing to do
@@ -377,9 +440,9 @@ export default function UpdatesSection({ onPendingChange }) {
                 <span style={{ width: `${job.percent}%` }} />
               </div>
             )}
-            <p className="panel-note">
+            <SettingsNote>
               Vela is closing and reopening as {status?.latest}. This page reconnects on its own.
-            </p>
+            </SettingsNote>
           </div>
         </div>
       )}
