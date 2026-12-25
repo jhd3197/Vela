@@ -95,6 +95,9 @@ until the release workflow prepares a tested server version.
   device. If one device’s name cannot be read, the others stay available.
   Desktop warns you when a saved device’s settings are missing or damaged
   so you can check the drive or restore a backup before reopening it.
+  New devices appear only after their name and initial settings are saved
+  together. If the bundled server is missing, Desktop explains how to
+  repair the installation and reopen the same device.
   **Storage** shows the device and dashboard sizes and free drive space
   without waking the device.
   **Sleep all** lets you review and stop multiple devices together while

@@ -12,6 +12,7 @@ tauri = "2"
 tauri-plugin-single-instance = "2"
 ureq = { version = "2", default-features = false }
 serde_json = "1"
+tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
 
 [features]

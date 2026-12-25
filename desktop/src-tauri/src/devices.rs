@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::{Child, Command, Stdio},
     sync::{mpsc, Mutex},
@@ -21,7 +21,7 @@ use uuid::Uuid;
 type Result<T> = std::result::Result<T, String>;
 const STORAGE: &str = "Could not access the local device library.";
 const START: &str =
-    "The device could not start. Check the Vela runtime and dashboard build, then try again.";
+    "The device could not start. Check that its drive is available and has free space, then try again.";
 
 fn library_url(url: &Url) -> bool {
     matches!(
@@ -92,7 +92,6 @@ fn test_pipe() -> bool {
 
 #[cfg(feature = "smoke-test")]
 fn test_step(snapshot: &str) -> Result<Value> {
-    use std::io::Write;
     const CLOSED: &str = "Library test pipe closed.";
     writeln!(std::io::stdout(), "VELA_TEST {snapshot}").map_err(|_| CLOSED)?;
     std::io::stdout().flush().map_err(|_| CLOSED)?;
@@ -154,7 +153,15 @@ impl Runtime {
     fn command() -> Result<Command> {
         let executable = std::env::current_exe().map_err(|_| START)?;
         let directory = executable.parent().ok_or(START)?.join("VelaDevice");
-        let mut command = Command::new(directory.join("VelaDevice.exe"));
+        let server = directory.join("VelaDevice.exe");
+        if !server.is_file() {
+            return Err(if cfg!(feature = "portable") {
+                "Vela can’t find its device server. Restore the VelaDevice folder beside the launcher, then try again. Keep your workspace intact."
+            } else {
+                "Vela can’t find its device server. Restore the VelaDevice folder beside Vela Desktop or reinstall Desktop, then reopen your saved device."
+            }.into());
+        }
+        let mut command = Command::new(server);
         command.current_dir(directory);
         Ok(command)
     }
@@ -321,6 +328,32 @@ fn records(root: &Path) -> Result<Vec<Device>> {
     Ok(entries)
 }
 
+// Only a complete device is visible to records(). An interrupted write must
+// never reserve the name or leave an unreadable card in the library.
+fn save_new_device(root: &Path, id: &str, name: &str) -> std::io::Result<()> {
+    let temp = tempfile::Builder::new()
+        .prefix(".creating-")
+        .tempdir_in(root)?;
+    let stage = temp.path().join("device");
+    fs::create_dir(&stage)?;
+    fs::create_dir(stage.join("data"))?;
+    let settings = json!({"identity": {"serverName": name}}).to_string();
+    for (file, contents) in [
+        ("name", name),
+        ("data/settings.json", settings.as_str()),
+        ("initialized", ""),
+    ] {
+        let mut output = fs::File::create_new(stage.join(file))?;
+        output.write_all(contents.as_bytes())?;
+        output.sync_all()?;
+    }
+    let target = root.join(id);
+    if target.try_exists()? {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(stage, target)
+}
+
 fn create(root: &Path, raw: &str) -> Result<Device> {
     let name = validated(raw)?;
     let folded = name.to_lowercase();
@@ -332,10 +365,9 @@ fn create(root: &Path, raw: &str) -> Result<Device> {
         return Err("A device already has this name.".into());
     }
     let id = Uuid::new_v4().simple().to_string();
-    let dir = root.join(&id);
-    fs::create_dir(&dir).map_err(|_| STORAGE)?;
-    fs::write(dir.join("name.tmp"), &name).map_err(|_| STORAGE)?;
-    fs::rename(dir.join("name.tmp"), dir.join("name")).map_err(|_| STORAGE)?;
+    save_new_device(root, &id, &name).map_err(|_| {
+        "Could not save the new device. Check the drive is writable and has free space, then try again."
+    })?;
     Ok(Device {
         id,
         name: Some(name),
@@ -542,6 +574,42 @@ mod tests {
             assert!(!library_url(&Url::parse(raw).unwrap()));
         }
     }
+    #[test]
+    fn incomplete_creation_cannot_appear_or_replace_an_existing_device() {
+        let root = tempfile::tempdir().unwrap();
+        let pending = root.path().join(".creating-interrupted");
+        fs::create_dir(&pending).unwrap();
+        fs::write(pending.join("name"), "Studio").unwrap();
+        assert!(records(root.path()).unwrap().is_empty());
+
+        let device = create(root.path(), "Studio").unwrap();
+        let dir = root.path().join(&device.id);
+        let original = fs::read(dir.join("data/settings.json")).unwrap();
+        assert!(save_new_device(root.path(), &device.id, "Other").is_err());
+        assert_eq!(fs::read(dir.join("data/settings.json")).unwrap(), original);
+        assert_eq!(read_name(&dir).as_deref(), Some("Studio"));
+        assert_eq!(records(root.path()).unwrap().len(), 1);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_new_device_has_its_identity_before_the_server_can_start() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let name = r#"Juan's "Studio" 🧭"#;
+        let device = create(&root, name).unwrap();
+        let directory = root.join(device.id);
+        let settings = fs::read(directory.join("data/settings.json"));
+        let initialized = directory.join("initialized").is_file();
+        let saved_name = read_name(&directory);
+        fs::remove_dir_all(root).unwrap();
+        assert_eq!(saved_name.as_deref(), Some(name));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&settings.unwrap()).unwrap(),
+            json!({"identity": {"serverName": name}})
+        );
+        assert!(initialized);
+    }
+
     #[test]
     fn persistent_devices_have_generated_ids_and_unique_names() {
         let root = std::env::temp_dir().join(Uuid::new_v4().to_string());

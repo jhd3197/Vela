@@ -48,12 +48,16 @@ def library(process):
 
     threading.Thread(target=receive, daemon=True).start()
 
-    def step(**command):
+    def step(*, expected_error=None, **command):
         if command:
             process.stdin.write(json.dumps(command) + "\n")
             process.stdin.flush()
         state = states.get(timeout=80)
-        assert not any(state.get(key) for key in ("failure", "problem", "error")), state
+        assert not (state.get("failure") or state.get("problem")), state
+        if expected_error:
+            assert expected_error in state["error"], state
+        else:
+            assert not state.get("error"), state
         print("PASS", command or "library", state["count"], flush=True)
         return state
 
@@ -61,9 +65,8 @@ def library(process):
 
 
 class Device:
-    def __init__(self, root, step, name, package=None):
+    def __init__(self, root, opened, name, package=None):
         self.name = name
-        opened = step(name=name) if package else step(click=f"Wake and open {name}")
         assert f"Sleep {name}" in opened["buttons"]
         self.folder = next(
             p
@@ -140,9 +143,29 @@ def sleep_pair(step):
 
 def exercise(root, step, package):
     assert step()["count"] == 0
-    studio = Device(root, step, "Studio", package)
+    # Only the temporary bundle is affected. The first Create must save a
+    # complete record even when the runtime cannot be found until retry.
+    runtime = root.parent / "VelaDevice"
+    offline = runtime.rename(root.parent / "missing-runtime")
+    try:
+        failed = step(name="Studio", expected_error="can’t find its device server")
+        assert failed["count"] == 1 and "Try again" in failed["buttons"]
+        assert "Wake and open Studio" in failed["buttons"]
+        (saved,) = (root / "devices").iterdir()
+        assert not (saved / "port").exists()
+        assert (saved / "initialized").is_file()
+        settings = json.loads(
+            (saved / "data/settings.json").read_text(encoding="utf-8")
+        )
+        assert settings["identity"]["serverName"] == "Studio"
+    finally:
+        offline.rename(runtime)
+    opened = step(click="Try again")
+    assert opened["count"] == 1
+    studio = Device(root, opened, "Studio", package)
+    assert studio.folder == saved
     step(click="New device")
-    travel = Device(root, step, "Travel", package)
+    travel = Device(root, step(name="Travel"), "Travel", package)
     snapshots = APP + "/snapshots"
     original = studio.hub(snapshots, "POST", {"note": "Original"})
     step(click="Sleep Studio")
@@ -218,7 +241,7 @@ def run(tmp, driver, bundle):
         with launch(exe, restored) as step:
             assert step()["count"] == len(saved)
             for name, (device_id, port) in saved.items():
-                device = Device(restored, step, name)
+                device = Device(restored, step(click=f"Wake and open {name}"), name)
                 assert device.folder.name == device_id and device.port != port
                 assert (restored / f"dashboard-device-{device_id}").is_dir()
             sleep_pair(step)

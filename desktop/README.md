@@ -134,7 +134,9 @@ python tests/managed_webview.py src-tauri/target/release/vela-desktop.exe target
 ```
 
 The test copies the driver and the preview's `VelaDevice` folder to a
-temporary directory. It checks the release link in Settings and opens
+temporary directory. It briefly moves the copied server aside and verifies
+that **Try again** opens the original device once the server is back.
+It checks the release link in Settings and opens
 Fixture Notes in each device window without a debugging port. After
 **Sleep all**, the test restores both device folders into a fresh library
 on the same computer. It checks that the saved notes and attachments

@@ -17,6 +17,12 @@ Windows PC. Each set is called a device. You can have several open at once.
 4. Return to **Devices** and select **New device** to create another.
    Open **Files** in each device to see its own documents.
 
+If the first window fails to open, look for the saved device in **Devices**
+and select **Try again**. If Vela cannot find its device server, close
+Desktop and run **Vela-Desktop-Setup.exe** again to repair the installation.
+Reopen the saved device with **Wake and open**. Named devices include
+their own server and do not need the separate tray server.
+
 ## Daily use
 
 - **Open** brings an active device to the front. Closing a dashboard window
