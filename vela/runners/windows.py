@@ -26,7 +26,7 @@ class WindowsRunner(Runner):
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | _NO_WINDOW,
             )
         finally:
             log.close()
@@ -40,6 +40,7 @@ class WindowsRunner(Runner):
             ["taskkill", "/PID", str(pid), "/T", "/F"],
             capture_output=True,
             check=False,
+            creationflags=_NO_WINDOW,
         )
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:

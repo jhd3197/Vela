@@ -6,6 +6,7 @@ Nothing here contacts GitHub. Every test drives a stub transport, and the one
 that proves the switch works fails loudly if any request is attempted.
 """
 
+import asyncio
 import json
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ import test_app_contract as base
 from fastapi.testclient import TestClient
 from vela.api import create_app
 from vela.config import Config
+from vela.notify import NotifyScheduler
 from vela.settings import SettingsStore
 from vela.updates import (
     CACHE_SECONDS,
@@ -221,6 +223,37 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(status["skipped"], "off")
         self.assertIsNone(status["latest"])
         self.assertFalse(self.checker._cache.exists(), "nothing should have been written")
+
+    def test_scheduled_checks_ignore_disabled_or_failed_cached_updates(self):
+        self.settings.patch({"updates": {"mode": "auto", "hour": 3}})
+        for case in ("off", "failed", "desktop", "enabled"):
+            with self.subTest(case=case), mock.patch(
+                "vela.updates.capability", return_value="desktop" if case == "desktop" else "portable"
+            ):
+                self.settings.patch({"updates": {"check": True}})
+                self.checker.check(force=True, transport=stub(RELEASE))
+                if case == "off":
+                    self.settings.patch({"updates": {"check": False}})
+                notifier = mock.Mock()
+                notifier.config.return_value = {"server": "example.test", "topic": "updates"}
+                notifier.publish = mock.AsyncMock()
+                job = mock.Mock()
+                job.busy.return_value = False
+                scheduler = NotifyScheduler(notifier, mock.Mock(), self.config)
+                scheduler.attach_updates(self.checker)
+                scheduler.attach_update_job(job)
+                check = self.checker.check
+                transport = stub({}, status=503) if case == "failed" else refusing_transport()
+                with mock.patch("vela.notify.datetime") as clock, mock.patch.object(
+                    self.checker, "check", side_effect=lambda: check(
+                        force=case == "failed", transport=transport
+                    )
+                ):
+                    clock.now.return_value = datetime(2026, 1, 1, 3)
+                    status = asyncio.run(scheduler.run_update_check())
+                self.assertTrue(status["available"], "the cached release stays visible")
+                self.assertEqual(notifier.publish.await_count, int(case in ("desktop", "enabled")))
+                self.assertEqual(job.apply.call_count, int(case == "enabled"))
 
     def test_a_second_check_inside_six_hours_uses_the_cached_answer(self):
         calls = []

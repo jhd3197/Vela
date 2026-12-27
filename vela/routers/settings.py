@@ -80,12 +80,14 @@ def router(settings, desktops, config, backups, conversations, agent_runs, notif
                 update["identity"] = normalize_identity(update["identity"])
             except ValueError as exc:
                 raise Unprocessable(str(exc), code="settings.identity_invalid") from exc
-        # A share names a folder on this computer, so it is checked before it is
-        # stored rather than failing later inside the Files app.
         share_update = update.get("files")
         if isinstance(share_update, dict) and "shares" in share_update:
+            current = settings.get("files")
             try:
-                share_update["shares"] = validate_shares(share_update["shares"], config.data_dir)
+                share_update["shares"] = validate_shares(
+                    share_update["shares"], config.data_dir,
+                    previous=current.get("shares") if isinstance(current, dict) else None,
+                )
             except ValueError as exc:
                 raise Unprocessable(str(exc), code="settings.shares_invalid") from exc
         # Rail pins are a list of app ids; store the shape, not the meaning —

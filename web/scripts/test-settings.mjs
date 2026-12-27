@@ -70,6 +70,8 @@ try {
     nextRunAt: null,
   };
   let restored = null;
+  let backupFailure = '';
+  let restoreFailure = false;
 
   // Updates: nothing known until Check now, then a newer release with notes.
   let updateState = {
@@ -86,6 +88,7 @@ try {
     hour: 3,
   };
   let updateChecks = 0;
+  let failUpdates = false;
   let updateJob = { state: 'idle', percent: 0, message: '', rollback: false };
   let applied = false;
 
@@ -118,7 +121,10 @@ try {
       );
     }
     if (url.pathname.startsWith('/api/')) {
-      if (url.pathname === '/api/updates') return route.fulfill({ json: updateState });
+      if (url.pathname === '/api/updates') {
+        if (failUpdates) return route.fulfill({ status: 503, json: { detail: 'Unavailable' } });
+        return route.fulfill({ json: updateState });
+      }
       if (url.pathname === '/api/updates/job') return route.fulfill({ json: updateJob });
       if (url.pathname === '/api/updates/report') return route.fulfill({ json: {} });
       if (url.pathname === '/api/updates/apply') {
@@ -147,6 +153,11 @@ try {
         };
         return route.fulfill({ json: updateState });
       }
+      if (
+        (url.pathname === '/api/backups' && backupFailure === 'all') ||
+        (url.pathname === '/api/backups/stats' && backupFailure)
+      )
+        return route.fulfill({ status: 503, json: { detail: 'Temporarily unavailable' } });
       if (url.pathname === '/api/backups') return route.fulfill({ json: { backups: backupList } });
       if (url.pathname === '/api/backups/stats')
         return route.fulfill({
@@ -162,6 +173,8 @@ try {
       if (url.pathname.endsWith('/restore')) {
         if (route.request().headers()['x-vela-confirm'] !== 'restore')
           return route.fulfill({ status: 428, json: { detail: 'Confirm restoring this backup' } });
+        if (restoreFailure)
+          return route.fulfill({ status: 409, json: { detail: 'Backup did not verify.' } });
         restored = url.pathname.split('/')[3];
         backupList = [
           {
@@ -179,7 +192,8 @@ try {
             restored: ['settings.json'],
             stopped: [],
             restarted: [],
-            failedToRestart: [],
+            skipped: ['themes/sunset.json'],
+            failedToRestart: ['notes'],
           },
         });
       }
@@ -701,13 +715,13 @@ try {
   // An open keyboard shrinks the scrolling body, not the header. A headless
   // browser has no keyboard, so the measurement service's own variables stand
   // in for one; the layout rules that read them are the real ones.
-  await still.evaluate(() => {
+  const withKeyboard = await stillDialog.evaluate(async (el) => {
     // The measurement service publishes these as inline custom properties, so
     // the stand-in writes them the same way.
     document.documentElement.style.setProperty('--vela-visible-height', '420px');
     document.documentElement.style.setProperty('--vela-keyboard-inset', '360px');
-  });
-  const withKeyboard = await stillDialog.evaluate((el) => {
+    // Reduced motion leaves a 0.01ms transition until the next painted frame.
+    await Promise.all(el.getAnimations().map((animation) => animation.finished));
     const box = el.getBoundingClientRect();
     const header = el.querySelector('.settings-header').getBoundingClientRect();
     const content = el.querySelector('.settings-content');
@@ -767,8 +781,19 @@ try {
 
   // Installing is offered where Vela can actually do it, and says what will
   // happen before it starts.
-  await wide.getByRole('button', { name: 'Update now' }).click();
-  await page.getByRole('heading', { name: 'Install Vela 0.2.0?' }).waitFor();
+  const updateNow = wide.getByRole('button', { name: 'Update now' });
+  const installDialog = page.getByRole('dialog', { name: 'Install Vela 0.2.0?' });
+  await updateNow.click();
+  await installDialog.waitFor();
+  assert.ok(
+    await installDialog
+      .getByRole('button', { name: 'Cancel' })
+      .evaluate((el) => el === document.activeElement),
+  );
+  await page.keyboard.press('Escape');
+  await installDialog.waitFor({ state: 'hidden' });
+  assert.ok(await updateNow.evaluate((el) => el === document.activeElement));
+  await updateNow.click();
   await page.getByText('check it against its published checksum', { exact: false }).waitFor();
   assert.equal(applied, false, 'the dialog must not install anything by opening');
   await page.screenshot({ path: path.join(shots, 'settings-update-confirm.png') });
@@ -806,13 +831,92 @@ try {
 
   await page.goto('https://vela.test/');
 
+  // Named devices have no popup or server installer. Exercise copying and
+  // the manual fallback with an in-page clipboard that never touches the OS.
+  const desktopUpdates = await context.newPage();
+  desktopUpdates.setDefaultTimeout(10000);
+  desktopUpdates.on('pageerror', (error) => errors.push(error.message));
+  await desktopUpdates.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(value) {
+          if (window.refuseCopy) throw new Error('Denied');
+          window.copiedLink = value;
+        },
+      },
+    });
+    document.execCommand = () => false;
+  });
+  const previousUpdate = updateState;
+  updateState = {
+    ...previousUpdate,
+    capability: 'desktop',
+    available: false,
+    latest: null,
+    error: 'Offline',
+    check: true,
+  };
+  failUpdates = true;
+  await desktopUpdates.goto('https://vela.test/settings#updates');
+  const device = desktopUpdates.locator('#settings-updates');
+  await device.getByText('Could not load update settings.').waitFor();
+  assert.equal(await device.getByText('Never', { exact: true }).count(), 0);
+  failUpdates = false;
+  await device.getByRole('button', { name: 'Try again' }).click();
+  await device.getByText(/could not check for updates/).waitFor();
+  assert.equal(await device.getByText(/is the latest release/).count(), 0);
+  await device.getByText(/Vela-Desktop-Setup.exe/).waitFor();
+  const releaseLink = 'https://github.com/jhd3197/Vela/releases/latest';
+  const copyLink = device.getByRole('button', { name: 'Copy release link' });
+  await copyLink.click();
+  await device.getByText('Release link copied.').waitFor();
+  assert.equal(await desktopUpdates.evaluate(() => window.copiedLink), releaseLink);
+  updateState = { ...previousUpdate, capability: 'desktop', check: false };
+  await desktopUpdates.setViewportSize({ width: 420, height: 480 });
+  await desktopUpdates.goto('https://vela.test/');
+  await desktopUpdates.goto('https://vela.test/settings#updates');
+  await device.getByRole('heading', { name: 'Vela 0.2.0 is available' }).waitFor();
+  assert.equal(await device.getByRole('button', { name: 'Update now' }).count(), 0);
+  assert.equal(await device.getByText(/Install automatically|vela-server-0.2.0/).count(), 0);
+  await desktopUpdates.evaluate(() => {
+    window.refuseCopy = true;
+  });
+  await copyLink.click();
+  await device.getByText('Select and copy the address above.').waitFor();
+  const address = device.getByRole('textbox', { name: 'Vela releases page' });
+  assert.equal(await address.inputValue(), releaseLink);
+  assert.equal(await address.isEditable(), false);
+  const mobileUpdates = desktopUpdates
+    .getByRole('dialog', { name: 'Settings', exact: true })
+    .locator('#settings-updates');
+  assert.equal(await mobileUpdates.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+  assert.equal(updateChecks, 1);
+  await desktopUpdates.screenshot({
+    path: path.join(shots, 'settings-device-updates.png'),
+    animations: 'disabled',
+  });
+  await desktopUpdates.close();
+  updateState = previousUpdate;
+
   // Backups: what is protected, the schedule, and a restore that asks for the
   // backup's name before it replaces anything.
   await page.setViewportSize({ width: 1366, height: 900 });
+  backupFailure = 'all';
   await page.goto('https://vela.test/');
   await page.goto('https://vela.test/settings#backups');
-  await wide.locator('#settings-backups').waitFor();
+  const backups = wide.locator('#settings-backups');
+  await backups.getByText('Could not load backups or schedule').waitFor();
+  for (const text of ['No backups yet', 'Never', 'Not scheduled'])
+    assert.equal(await backups.getByText(text, { exact: true }).count(), 0);
+  const retry = backups.getByRole('button', { name: 'Try again' });
+  backupFailure = 'stats';
+  await retry.click();
+  await backups.getByText('Could not load backup status').waitFor();
+  await backups.getByText('20260916-030000', { exact: true }).waitFor();
+  backupFailure = '';
+  await retry.click();
   await wide.getByText('Not scheduled').waitFor();
+  await backups.getByText(/Back up Files, uploaded wallpapers/).waitFor();
   await wide.getByRole('button', { name: 'Create backup' }).waitFor();
 
   // The schedule is off until someone turns it on, and then says when.
@@ -833,17 +937,27 @@ try {
   await wide.getByRole('button', { name: 'Restore' }).first().click();
   const restoreDrawer = page.getByRole('dialog', { name: 'Restore a backup' });
   await restoreDrawer.waitFor();
-  await restoreDrawer.getByText('everything your apps saved').waitFor();
+  await restoreDrawer.getByText('App data stored through Vela').waitFor();
+  await restoreDrawer.getByText(/managed web app databases and attachments/).waitFor();
   const confirmButton = restoreDrawer.getByRole('button', { name: 'Restore this backup' });
   assert.equal(await confirmButton.isDisabled(), true, 'the name must be typed first');
   await restoreDrawer.getByRole('textbox').fill('not-the-name');
   assert.equal(await confirmButton.isDisabled(), true, 'the wrong name must not enable it');
-  await page.screenshot({ path: path.join(shots, 'settings-restore.png') });
+  await page.screenshot({ path: path.join(shots, 'settings-restore.png'), animations: 'disabled' });
   await restoreDrawer.getByRole('textbox').fill('20260916-030000');
   assert.equal(await confirmButton.isDisabled(), false);
+  restoreFailure = true;
+  await confirmButton.click();
+  await restoreDrawer.getByRole('alert').waitFor();
+  assert.equal(restored, null);
+  restoreFailure = false;
   await confirmButton.click();
   await restoreDrawer.waitFor({ state: 'detached' });
   assert.equal(restored, '20260916-030000');
+  const report = backups.getByRole('alert');
+  await report.waitFor();
+  assert.match(await report.innerText(), /themes\/sunset\.json/);
+  assert.match(await report.innerText(), /Try opening notes again/);
   // It says where the copy of what it replaced went.
   await wide
     .getByText(/pre-restore-20260916-094500/)
@@ -896,11 +1010,75 @@ try {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('https://vela.test/settings#backups');
   await dialog.getByRole('button', { name: 'Create backup' }).waitFor();
+  // A long safety-copy name on a short phone must leave the actions reachable.
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).first().click();
+  await restoreDrawer.getByText(/Restore pre-restore-20260916-094500/).waitFor();
+  await page.setViewportSize({ width: 320, height: 390 });
+  await restoreDrawer.getByRole('textbox').click();
+  await restoreDrawer.getByRole('textbox').fill('pre-restore-20260916-094500');
+  await page.screenshot({
+    path: path.join(shots, 'settings-restore-phone.png'),
+    animations: 'disabled',
+  });
+  assert.equal(await confirmButton.isEnabled(), true);
+  const footer = await restoreDrawer.locator('.drawer-footer').boundingBox();
+  const input = await restoreDrawer.getByRole('textbox').boundingBox();
+  assert.ok(input.y + input.height <= footer.y, 'the footer must not cover the confirmation field');
+  for (const control of [restoreDrawer.getByRole('textbox'), confirmButton]) {
+    const box = await control.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 320, 'restore controls fit the phone width');
+    assert.ok(box.y >= 0 && box.y + box.height <= 390, 'restore controls stay in view');
+  }
+  await page.setViewportSize({ width: 390, height: 780 });
+  const keyboardFit = await restoreDrawer.evaluate((el) => {
+    const style = document.documentElement.style;
+    const previous = style.cssText;
+    try {
+      style.setProperty('--vela-visible-height', '420px');
+      style.setProperty('--vela-keyboard-inset', '360px');
+      const body = el.querySelector('.drawer-body');
+      const button = el.querySelector('.drawer-footer button');
+      return { body: body.clientHeight, actionBottom: button.getBoundingClientRect().bottom };
+    } finally {
+      style.cssText = previous;
+    }
+  });
+  assert.ok(keyboardFit.body > 100 && keyboardFit.actionBottom <= 420, JSON.stringify(keyboardFit));
+  await restoreDrawer.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(restored, '20260916-030000');
+  await page.setViewportSize({ width: 390, height: 700 });
   await dialog.getByRole('button', { name: 'Back to Settings' }).click();
   await dialog.getByRole('heading', { name: 'Settings', level: 1 }).waitFor();
   await page.setViewportSize({ width: 1366, height: 900 });
   await dialog.getByRole('button', { name: 'Done', exact: true }).waitFor();
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  // The engine limits share IDs to 40 characters. Two long display names
+  // can have identical prefixes, including after reconnecting a drive.
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('https://vela.test/settings#files');
+  const folders = dialog.locator('#settings-files');
+  const downloads = folders.getByText('Vela Downloads', { exact: true });
+  await downloads.waitFor();
+  const prefix = 'photographs'.repeat(4);
+  for (const year of [2024, 2025]) {
+    await folders.getByRole('textbox', { name: 'Folder', exact: true }).fill(`D:\\Albums\\${year}`);
+    await folders.getByRole('textbox', { name: 'Display name' }).fill(prefix + year);
+    await folders.getByRole('button', { name: 'Add share' }).click();
+    await folders.getByRole('button', { name: 'Remove ' + prefix + year }).waitFor();
+    assert(await downloads.isHidden());
+  }
+  assert.deepEqual(
+    settings.files.shares.map((share) => share.id),
+    [prefix.slice(0, 40), prefix.slice(0, 38) + '-2'],
+  );
+  for (const year of [2024, 2025]) {
+    const remove = folders.getByRole('button', { name: 'Remove ' + prefix + year });
+    await remove.click();
+    await remove.waitFor({ state: 'detached' });
+  }
+  await downloads.waitFor();
+  assert.deepEqual(settings.files.shares, []);
+  console.log('PASS: shared folders with long names and the default Downloads folder on a phone');
   assert.deepEqual(errors, []);
   console.log(
     'PASS: settings as one desk window (named in the top bar and rail, raised at the asked-for section, kept across reloads), the update check with its privacy copy and switch, the backup schedule and a confirmed restore, Health checks with Run now and Repair, saves and rollback, category search, Escape leaving a window open, deep links, the developer-tools preference across reloads/tabs/denied storage, the phone screens with Back and Escape, and 320/390/430/768/860/861/1440, short landscape, 200% zoom, reduced motion and an open keyboard keeping one draft',

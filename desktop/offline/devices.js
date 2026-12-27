@@ -3,6 +3,7 @@ const byId = id => document.getElementById(id);
 const call = (action, value = "") => window.__TAURI_INTERNALS__.invoke("devices", { action, value });
 const dialog = byId("modal").closest("dialog");
 const restart = byId("restart");
+const sleepGroup = byId("sleep-group");
 const storage = byId("storage");
 const form = byId("editor").content.querySelector("form").cloneNode(true);
 const input = form.querySelector("input");
@@ -47,7 +48,7 @@ function showStorage(id, label) {
     ? "Stop all devices and lock the vault. After the launcher confirms closure, copy Personal.vela to a separate drive."
     : window.velaPortable
       ? "Choose Stop all & close, then copy the entire Workspace folder beside Vela.exe to a trusted drive. The copy is unencrypted."
-      : "Close all Desktop windows. In File Explorer, enter %LOCALAPPDATA% and copy the entire app.vela.desktop folder to a trusted drive.";
+      : "Save your work. Use Sleep or Sleep all and wait for every device to show Asleep. Close Desktop. In File Explorer, enter %LOCALAPPDATA% and copy the entire app.vela.desktop folder to a trusted drive.";
   storage.querySelector("details").open = false;
   const refreshButton = byId("measure");
   const note = byId("storage-note");
@@ -86,6 +87,17 @@ function render(devices) {
   const first = !devices.length;
   byId(first ? "first" : "modal").append(form);
   byId("cancel").hidden = first;
+  const awake = devices.filter(device => device.running && !device.stopping);
+  byId("sleep-all").hidden = !!window.velaPortable || awake.length < 2;
+  byId("sleep-all").onclick = () => {
+    byId("sleep-names").replaceChildren(...awake.map(({ name, id }) => {
+      const item = document.createElement("li");
+      item.dir = "auto";
+      item.textContent = name ?? "Device " + id.slice(0, 8);
+      return item;
+    }));
+    sleepGroup.showModal();
+  };
   const rows = devices.map(({ name, id, running, stopping }) => {
     const row = byId("card").content.querySelector("article").cloneNode(true);
     const label = name ?? "Device " + id.slice(0, 8);
@@ -144,7 +156,7 @@ async function change(action, value = "") {
   const status = byId("status");
   status.textContent = {
     open: "Opening device…", create: "Creating device…", sleep: "Putting device to sleep…",
-    restart: "Restarting device…",
+    restart: "Restarting device…", "sleep-all": "Putting devices to sleep…",
     finish: "Stopping devices… Keep this drive connected.", personal: "Opening server…", list: "Loading devices…"
   }[action];
   const focus = document.activeElement;
@@ -171,7 +183,7 @@ async function change(action, value = "") {
     completed = true;
     if (action === "finish") return;
     await refresh();
-    selected = byId("open-" + value);
+    selected = action === "sleep-all" ? document.querySelector(".open") : byId("open-" + value);
   } catch (error) {
     if (editing) {
       byId("problem").textContent = String(error);
@@ -179,7 +191,7 @@ async function change(action, value = "") {
     } else {
       // A failed wake can leave the device asleep. A slow shutdown can
       // leave it stopping. Preserve the original error if storage is gone.
-      if (action === "open" || action === "restart" || action === "sleep") {
+      if (["open", "restart", "sleep", "sleep-all", "finish"].includes(action)) {
         await refresh().catch(() => {});
       }
       byId("message").hidden = false;
@@ -202,6 +214,11 @@ async function change(action, value = "") {
 
 byId("personal").onclick = () => change("personal");
 byId("keep-running").onclick = () => restart.close();
+byId("cancel-sleep").onclick = () => sleepGroup.close();
+byId("confirm-sleep").onclick = () => {
+  sleepGroup.close();
+  change("sleep-all");
+};
 byId("storage-done").onclick = () => storage.close();
 byId("add").onclick = () => {
   form.reset();
