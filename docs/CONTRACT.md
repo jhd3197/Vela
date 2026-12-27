@@ -733,6 +733,97 @@ run on both hosts should ask for it under `capabilities.optional` and check
 than failing the app. `Vela.topbar.publish` needs SDK `0.5.0` or later; nothing
 else in the SDK changed.
 
+### App tabs in the window bar
+
+An app with several screens usually draws a row of tabs of its own, which puts
+two bars at the top of its window: Vela's, with the name and the controls, and
+the app's. It can hand that row over instead. The app sends the names, Vela draws
+them in the window's bar beside the app's name, and the app is told which one was
+pressed.
+
+```js
+let current = 'today';
+
+async function publishTabs() {
+  let shown = false;
+  try {
+    ({ shown } = await Vela.tabs.publish(
+      [
+        { id: 'today', label: 'Today', icon: 'sun-horizon' },
+        { id: 'week', label: 'Week', icon: 'kanban' },
+      ],
+      {
+        active: current,
+        status: 'Saved',
+        action: { id: 'add', label: 'New task', icon: 'plus' },
+        onSelect: (id) => { current = id; showScreen(id); publishTabs(); },
+        onAction: () => openEditor(),
+      },
+    ));
+  } catch { /* A host without this keeps the app's own tabs. */ }
+  document.querySelector('.my-tabs').hidden = shown;
+}
+```
+
+**Nothing has to be granted.** The bar belongs to the window the app is already
+in. It is the widget bargain again: the app supplies data and the host draws it,
+so nothing here is rendered as markup, carries a URL or names a colour.
+
+**Keep your own tabs until `shown` is true.** A host with no bar for them answers
+`shown: false`, and an older one refuses the call, as does the SDK in an app that
+was opened outside Vela. An app that hides its own row first is an app nobody can
+get around in.
+
+| Field | What it is |
+| --- | --- |
+| `tabs` | Up to eight `{ id, label, icon? }`. `id` matches `^[a-z][a-z0-9-]{0,31}$` and is unique; `label` is at most 32 characters |
+| `active` | The id of the tab showing. It has to be one of `tabs`; leave it out when none is |
+| `status` | A few words beside the tabs, at most 40 characters: "Saved", "Updated 3:01 PM" |
+| `action` | One button, `{ id, label, icon?, disabled? }` |
+
+The whole message is at most 2048 bytes. Publishing replaces what was there, so
+the app publishes again whenever any of it changes, and `tabs: []` clears the
+row. In a narrow window the icons go first, then the app's name and the status,
+and a row that still does not fit scrolls, with the active tab in view. So never
+put something in `status` that is said nowhere else. Without an icon the action
+shows its label; with one, the label is its tooltip and its accessible name.
+
+Pressing a tab does not change the bar by itself: the app shows that screen and
+publishes the new `active`, so the bar never claims a screen the app did not
+open. The app is told with `vela:tab` or `vela:tab-action`, each with the `id`;
+the SDK turns those into `onSelect` and `onAction`. After a press with a pointer
+the host gives the keyboard back to the app; from the keyboard the focus stays in
+the bar, so the next tab is one key away.
+
+`icon` names a mark the host ships, by its [Phosphor](https://phosphoricons.com)
+name: `archive`, `arrows-clockwise`, `article`, `backpack`, `basket`, `bell`,
+`book-open`, `book-open-text`, `bookmark-simple`, `books`, `broom`,
+`calendar-dots`, `cards-three`, `chalkboard`, `chart-bar`, `chart-line`,
+`chart-line-up`, `chat-circle`, `check-circle`, `clock`,
+`clock-counter-clockwise`, `code`, `columns`, `envelope-simple`, `file-text`,
+`files`, `folder`, `gauge`, `gear-six`, `grid-nine`, `hard-drives`, `heart`,
+`hourglass-medium`, `house`, `images`, `info`, `kanban`, `keyboard`, `lightbulb`,
+`link-simple`, `list`, `list-bullets`, `list-checks`, `magnifying-glass`,
+`map-pin`, `music-notes`, `package`, `paint-brush`, `plug`, `plus`,
+`potted-plant`, `pulse`, `receipt`, `repeat`, `scan`, `scribble`, `signpost`,
+`sliders-horizontal`, `spade`, `squares-four`, `star`, `suitcase-rolling`, `sun`,
+`sun-horizon`, `tag`, `timer`, `tray`, `user`, `users` and `wallet`. Six short
+names work as well: `bulb`, `chart`, `refresh`, `search`, `settings` and
+`sliders`. An app and a dashboard are updated apart, so a name this host does not
+have is left out rather than refused.
+
+| Operation | Authorization / behavior |
+| --------- | ------------------------ |
+| `tabs.publish` (bridge) | Any app session. Answers `{ ok, shown }`; 422 for an unknown field, a repeated or malformed id, an `active` that is not one of the tabs or an over-length string; 413 over 2048 bytes |
+
+Like status items, tabs are not stored. They belong to one open view and go with
+it, so publish them again from `Vela.ready`. An app's own page shows them in the
+same bar; a seamless view has no bar, and the agent's browser shows none.
+
+**Versioning.** `Vela.tabs` arrived with this hub's copy of the SDK, which every
+app is served from `_vela/sdk.js`; check for it before calling, as above. A host
+that knows `tabs.publish` lists it in [service discovery](#service-discovery-and-local-file-preview).
+
 ### App-served surface windows
 
 A surface is a screen described as data — the `surface-v1` format in
@@ -1134,13 +1225,14 @@ request line no longer appears for every poll.
 
 An embedded SDK app can use `await Vela.system.info()` after the handshake.
 The result describes the current frame. A version 1 response lists
-`storage.read`, `storage.write`, `widgets.publish`, `topbar.publish` and
-`surfaces.open` under `services`. Each entry has its own version,
-`granted` for the session capability and `available` for view support.
-An agent window has neither a top bar nor a surface opener. A full-screen
-dashboard app page supports the top bar, while a dashboard app window also
-supports opening surfaces. Check both fields. Each operation still checks the
-session, request and required approvals when it runs.
+`storage.read`, `storage.write`, `widgets.publish`, `topbar.publish`,
+`tabs.publish` and `surfaces.open` under `services`. Each entry has its own
+version, `granted` for the session capability and `available` for view support.
+`tabs.publish` needs no capability, so it is always granted.
+An agent window has no top bar, no bar for tabs and no surface opener. A
+full-screen dashboard app page supports the top bar and tabs, while a dashboard
+app window also supports opening surfaces. Check both fields. Each operation still
+checks the session, request and required approvals when it runs.
 
 The SDK announces `system.info` in the protocol 1 ready message. An older
 host omitting the descriptor yields version 0 with an empty service map.

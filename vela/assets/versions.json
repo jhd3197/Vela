@@ -3,7 +3,7 @@
     "repository": "vela-sdk",
     "source": "vela.js",
     "version": "0.5.0",
-    "sha256": "ae76f6c318e9bb5ac42afa26f2a8d2b471f4debec0ab34b17def39e3b836a2a8"
+    "sha256": "0b9f7f48e88ff6ea869dbe5913a63f29aeabd39339bfa09fdf340308846ac945"
   },
   "manifest-v2.schema.json": {
     "repository": "vela-contracts",

@@ -8,6 +8,17 @@ until the release workflow prepares a tested server version.
 
 ### Added
 
+- **An app's tabs can stand in the bar of its window.** A window then has one
+  bar, with the app's name, its tabs and the window's controls, where there used
+  to be two. Apps hand their tabs over with `Vela.tabs.publish`, which asks for
+  no permission; an app that has not been updated keeps its tabs inside the
+  window as before. See
+  [App tabs in the window bar](docs/CONTRACT.md#app-tabs-in-the-window-bar).
+
+- **A Today card for the desk** shows the date, the temperature when the weather
+  is on, what your apps have on today and what needs you. Apps take part by
+  naming a desk widget `today` or `agenda`.
+
 - **Sleep all in Vela Desktop** lets you review and stop multiple devices
   together while keeping the library open. A separate Vela Server keeps
   running.

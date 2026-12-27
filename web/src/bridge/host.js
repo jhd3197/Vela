@@ -1,4 +1,5 @@
 // Host-only bridge. Never include this module or the bearer token in app content.
+import { validateTabs } from '../shell/tabs-contract.js';
 import { validateItems } from '../shell/topbar-contract.js';
 
 // The site an http connection belongs to: its host without the first label
@@ -40,6 +41,11 @@ export function createBridge({
   // host holds them, and the bridge closing takes them down — see decision D05
   // in `plans/TOP-BAR-PROGRESS.md`.
   onTopBarItems,
+  // Draw this app's own tabs in the bar of the window it is in, as
+  // `{ tabs, active, status, action }`, or null when the app is gone. Provided
+  // by whatever has such a bar; it may return false when it is not showing one.
+  // Held here like the items above and for the same reason.
+  onTabs,
   // Ask the page hosting this bridge to open a surface window for
   // `{ appId, source, title }`. Only the dashboard provides one: inside the
   // agent's browser there is no owner session to open windows with, so the
@@ -216,6 +222,8 @@ export function createBridge({
             'storage.write': service('storage'),
             'widgets.publish': service('widgets'),
             'topbar.publish': service('topbar', Boolean(onTopBarItems)),
+            // An app's own window is not something it has to be granted.
+            'tabs.publish': { version: 1, granted: true, available: Boolean(onTabs) },
             'surfaces.open': service('surfaces', Boolean(appId && onOpenSurface)),
           },
         };
@@ -361,6 +369,12 @@ export function createBridge({
           // something this host will not show should be told so.
           onTopBarItems?.(validateItems(payload.items ?? []));
           result = { ok: true, items: (payload.items ?? []).length };
+        } else if (message.operation === 'tabs.publish') {
+          const state = validateTabs(payload);
+          // Whether the host has them is the answer an app waits for: it goes
+          // on drawing its own until it is told they are drawn here. The agent's
+          // browser and a window with no bar say no.
+          result = { ok: true, shown: Boolean(onTabs) && onTabs(state) !== false };
         } else if (message.operation === 'surfaces.open') {
           // Declared in the manifest and granted at install, exactly like the
           // top bar. The document itself is fetched by the hub through the
@@ -448,6 +462,14 @@ export function createBridge({
         send({ type: 'vela:save', id });
       });
     },
+    /** Somebody chose one of the tabs this app published. */
+    chooseTab(id) {
+      if (connected) send({ type: 'vela:tab', id });
+    },
+    /** Somebody pressed the action beside them. */
+    runTabAction(id) {
+      if (connected) send({ type: 'vela:tab-action', id });
+    },
     close() {
       if (closed) return;
       closed = true;
@@ -457,6 +479,7 @@ export function createBridge({
       // courtesy: an item left behind would name an app that is no longer
       // there and raise a window that no longer exists.
       onTopBarItems?.([]);
+      onTabs?.(null);
       // A question asked by a window that is closing has nobody left to answer
       // for. Withdraw each one; the engine cancels them too when the view
       // record closes, and neither side relies on the other remembering.
