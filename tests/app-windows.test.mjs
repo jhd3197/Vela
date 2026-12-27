@@ -191,13 +191,13 @@ describe('what a window comes back to', () => {
   };
 
   test('a minimized window is placed nowhere, which is what minimized means', () => {
-    assert.equal(placeView(away, { layout, area, index: 0 }), null);
+    assert.equal(placeView(away, { layout, area }), null);
   });
 
   test('so the motion that brings it back asks where it is going instead', () => {
     // Asking the arrangement would answer "nowhere", and a window flying out of
     // nowhere does not fly at all — which is how restoring lost its motion.
-    const bounds = restorePatch(away, area, 0).bounds;
+    const bounds = restorePatch(away, area).bounds;
     assert.deepEqual(bounds, away.window.restoreBounds);
     assert.ok(collapseTransform(bounds, { x: 12, y: 300, width: 40, height: 40 }));
   });
@@ -276,7 +276,7 @@ describe('a window the shape its app says it is', () => {
   const size = { width: 320, height: 460 };
 
   test('a declared size is what a new window opens at', () => {
-    const bounds = placeView(view(), { layout, area, index: 0, size });
+    const bounds = placeView(view(), { layout, area, size });
     assert.equal(bounds.width, 320);
     assert.equal(bounds.height, 460);
     // Centred, like any other new window, rather than parked in a corner.
@@ -284,7 +284,7 @@ describe('a window the shape its app says it is', () => {
   });
 
   test('an app that declares nothing still gets a window', () => {
-    const bounds = placeView(view(), { layout, area, index: 0 });
+    const bounds = placeView(view(), { layout, area });
     assert.ok(bounds.width > 320, 'the fraction of the work area, as before');
     assert.deepEqual(bounds, defaultBounds(area, 0));
   });
@@ -293,7 +293,7 @@ describe('a window the shape its app says it is', () => {
     // The one that would be maddening: resize a window, come back, and find it
     // the size the manifest wanted. Seeding happens once.
     const moved = view({ bounds: { x: 40, y: 40, width: 900, height: 620 } });
-    assert.deepEqual(placeView(moved, { layout, area, index: 0, size }), {
+    assert.deepEqual(placeView(moved, { layout, area, size }), {
       x: 40,
       y: 40,
       width: 900,
@@ -303,7 +303,7 @@ describe('a window the shape its app says it is', () => {
 
   test('a declared size is still clamped to the screen in front of somebody', () => {
     const small = { width: 400, height: 300 };
-    const huge = placeView(view(), { layout, area: small, index: 0, size: { width: 4000, height: 3000 } });
+    const huge = placeView(view(), { layout, area: small, size: { width: 4000, height: 3000 } });
     assert.equal(huge.width, 400);
     assert.equal(huge.height, 300);
     // And a size below what the desk can draw does not make a smaller window.
@@ -322,12 +322,12 @@ describe('a window the shape its app says it is', () => {
     // Only when there is nothing remembered — a window put away on a screen
     // that is no longer attached, say. Otherwise its own place wins.
     const away = { id: 'v1', window: { minimized: true } };
-    assert.deepEqual(restorePatch(away, area, 0, size).bounds, defaultBounds(area, 0, size));
+    assert.deepEqual(restorePatch(away, area, size).bounds, defaultBounds(area, 0, size));
     const remembered = {
       id: 'v1',
       window: { minimized: true, restoreBounds: { x: 10, y: 10, width: 800, height: 600 } },
     };
-    assert.deepEqual(restorePatch(remembered, area, 0, size).bounds, remembered.window.restoreBounds);
+    assert.deepEqual(restorePatch(remembered, area, size).bounds, remembered.window.restoreBounds);
   });
 });
 

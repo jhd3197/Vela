@@ -357,7 +357,7 @@ try {
   await checkLayout();
   await page.screenshot({ path: path.join(shots, 'conversation-phone.png') });
   // On a phone the header's one control opens the conversation list in a
-  // drawer beside the rail, which stays on screen.
+  // drawer. The rail along the bottom stays on screen.
   assert.equal(await page.getByRole('button', { name: 'Open navigation' }).count(), 0);
   assert.equal(await page.locator('.rail').isVisible(), true);
   await page.getByRole('button', { name: 'Show conversations' }).click();

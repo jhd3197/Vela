@@ -245,8 +245,8 @@ export default function PersonaliseFields({ weather: savedWeather, onWeatherChan
           />
         </SettingRow>
         <SettingRow
-          title="Dim the wallpaper"
-          description="Keeps widget text readable over a bright picture."
+          title="Darken at night"
+          description="In the dark theme, shows the wallpaper as it would look after sunset."
           toggle={{
             checked: desk.dim !== false,
             disabled: busy,

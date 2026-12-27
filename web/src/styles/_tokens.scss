@@ -14,7 +14,7 @@
    may ask for a dark title bar under a light base, and that override is what
    scopes it. */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root,
 [data-theme='light'] {
@@ -22,7 +22,7 @@
      rail itself, the workspace beside it, an optional context panel, then
      cards, inset fields and overlays. */
   --bg: #e4e7f5;
-  --bg-rail: rgba(222, 226, 243, 0.85);
+  --bg-rail: #e4e7f5;
   --bg-workspace: #f3f5fe;
   --bg-panel: rgba(255, 255, 255, 0.72);
   --bg-header: rgba(255, 255, 255, 0.65);
@@ -116,13 +116,11 @@
   --nav-active-bar: #7b4dff;
 
   /* The same three colours as bare channels, for `rgba(var(--scrim-rgb), 0.5)`.
-     A veil over a photograph has to composite and interpolate exactly as it
+     Shade over a photograph has to composite and interpolate exactly as it
      always did; `color-mix()` reaches the colour but not the gradient. */
   --scrim-rgb: 18, 20, 32;
   --glass-rgb: 252, 252, 255;
   --on-wall-rgb: 255, 255, 255;
-  --veil: linear-gradient(100deg, rgba(18, 20, 32, 0.5), rgba(18, 20, 32, 0.14) 40%, rgba(18, 20, 32, 0.06) 62%, rgba(18, 20, 32, 0.34));
-  --veil-plain: linear-gradient(100deg, rgba(18, 20, 32, 0.24), rgba(18, 20, 32, 0.04) 45%, rgba(18, 20, 32, 0.16));
 
   /* Legacy names the stylesheet still reads, kept as aliases. */
   --radius: 14px;
@@ -156,8 +154,13 @@
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
   /* Fixed dimensions. Not rhythm, and not a theme’s business. */
-  --rail-w: 62px;
-  --rail-control: 42px;
+  --rail-w: 64px;
+  --rail-control: 46px;
+  --rail-h: 60px;
+  --topbar-h: 44px;
+  --stage-gap: 8px;
+  --stage-radius: 14px;
+  --stage-below: max(var(--stage-gap), env(safe-area-inset-bottom));
   --panel-w: 252px;
   --header-pad: 11px 20px;
   --content-pad: 22px 26px;
@@ -175,7 +178,7 @@
      rail itself, the workspace beside it, an optional context panel, then
      cards, inset fields and overlays. */
   --bg: #111a27;
-  --bg-rail: rgba(9, 15, 24, 0.85);
+  --bg-rail: #111a27;
   --bg-workspace: #16202f;
   --bg-panel: rgba(29, 41, 57, 0.72);
   --bg-header: rgba(22, 32, 47, 0.72);
@@ -269,13 +272,11 @@
   --nav-active-bar: #a78bff;
 
   /* The same three colours as bare channels, for `rgba(var(--scrim-rgb), 0.5)`.
-     A veil over a photograph has to composite and interpolate exactly as it
+     Shade over a photograph has to composite and interpolate exactly as it
      always did; `color-mix()` reaches the colour but not the gradient. */
   --scrim-rgb: 10, 11, 20;
   --glass-rgb: 30, 32, 48;
   --on-wall-rgb: 255, 255, 255;
-  --veil: linear-gradient(100deg, rgba(10, 11, 20, 0.72), rgba(10, 11, 20, 0.42) 40%, rgba(10, 11, 20, 0.34) 62%, rgba(10, 11, 20, 0.6));
-  --veil-plain: linear-gradient(100deg, rgba(10, 11, 20, 0.42), rgba(10, 11, 20, 0.08) 45%, rgba(10, 11, 20, 0.28));
 
   /* Legacy names the stylesheet still reads, kept as aliases. */
   --radius: 14px;

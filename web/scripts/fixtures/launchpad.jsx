@@ -13,6 +13,7 @@ import { EngineProvider } from '../../src/engine.jsx';
 import SettingsProvider from '../../src/components/SettingsProvider.jsx';
 import DesktopsProvider from '../../src/desktops/DesktopsProvider.jsx';
 import AppsOverlayProvider from '../../src/desktops/AppsOverlay.jsx';
+import AppSummariesProvider from '../../src/desk/AppSummariesProvider.jsx';
 import Shell from '../../src/components/Shell.jsx';
 import AppView from '../../src/pages/AppView.jsx';
 import WorkspacePage from '../../src/components/WorkspacePage.jsx';
@@ -180,11 +181,13 @@ const router = createMemoryRouter(
         <EngineProvider>
           <AppsProvider>
             <DesktopsProvider>
-              <SettingsProvider>
-                <AppsOverlayProvider>
-                  <Outlet />
-                </AppsOverlayProvider>
-              </SettingsProvider>
+              <AppSummariesProvider>
+                <SettingsProvider>
+                  <AppsOverlayProvider>
+                    <Outlet />
+                  </AppsOverlayProvider>
+                </SettingsProvider>
+              </AppSummariesProvider>
             </DesktopsProvider>
           </AppsProvider>
         </EngineProvider>

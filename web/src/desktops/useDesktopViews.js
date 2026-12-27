@@ -8,7 +8,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { desktopsApi } from './desktopsApi.js';
 import { exitPatch, freeSlotFor, snapPatch, swapPatch, vacatePatch } from './snap.js';
-import { maximizePatch, minimizePatch, restorePatch, stackOrder } from './window-state.js';
+import {
+  isPlaced,
+  maximizePatch,
+  minimizePatch,
+  restorePatch,
+  stackOrder,
+} from './window-state.js';
 import { restoreFromSnapshot, showDesktopSnapshot, vacateAllPatch } from './window-commands.js';
 
 const EMPTY = {
@@ -54,8 +60,14 @@ export default function useDesktopViews(desktopId) {
     }
   }, [desktopId]);
 
+  // Where this screen last went: a window's id, null for the desk, undefined
+  // before either. The saved selection belongs to every screen looking at this
+  // desktop. A phone draws one window at a time, so it needs to know its own.
+  const [went, setWent] = useState(undefined);
+
   useEffect(() => {
     setState({ ...EMPTY, loaded: false, error: null });
+    setWent(undefined);
     load();
   }, [load]);
 
@@ -78,12 +90,22 @@ export default function useDesktopViews(desktopId) {
   /** Change a window locally now, and tell the server shortly. */
   const patchView = useCallback(
     (viewId, patch, { immediate = false } = {}) => {
-      setState((previous) => ({
-        ...previous,
-        views: previous.views.map((view) =>
-          view.id === viewId ? { ...view, window: { ...view.window, ...patch } } : view,
-        ),
-      }));
+      setState((previous) => {
+        // A window comes forward at the press, not when the server has written
+        // it down. The place it is given is the one the server will: over
+        // everything else on this desktop.
+        const others = previous.views.filter((view) => view.id !== viewId);
+        const over = Math.max(0, ...others.map((view) => view.window?.stack || 0));
+        return {
+          ...previous,
+          views: previous.views.map((view) => {
+            if (view.id !== viewId) return view;
+            const window = { ...view.window, ...patch };
+            if (patch.raise && !((window.stack || 0) > over)) window.stack = over + 1;
+            return { ...view, window };
+          }),
+        };
+      });
       const merged = { ...(pending.current.get(viewId) || {}), ...patch };
       pending.current.set(viewId, merged);
       clearTimeout(timers.current.get(viewId));
@@ -116,6 +138,7 @@ export default function useDesktopViews(desktopId) {
       await flush();
       const view = await desktopsApi.openView(desktopId, request);
       await load();
+      setWent(view?.id);
       return view;
     },
     [desktopId, flush, load],
@@ -123,6 +146,7 @@ export default function useDesktopViews(desktopId) {
 
   const select = useCallback(
     async (viewId) => {
+      setWent(viewId);
       setState((previous) => ({
         ...previous,
         layout: { ...previous.layout, selectedView: viewId },
@@ -183,11 +207,14 @@ export default function useDesktopViews(desktopId) {
   const [windowMotion, setWindowMotion] = useState(null);
 
   /** Ask for this window to be put away, or brought back if it is away. */
+  const asks = useRef(0);
   const toggleWindow = useCallback((viewId) => {
-    // A nonce, so asking twice for the same window is two asks. Without it the
-    // second minimize of the same window would look like the first one still
-    // sitting there and would never be performed.
-    setWindowMotion((previous) => ({ viewId, nonce: (previous?.nonce || 0) + 1 }));
+    // A number for each ask, so asking twice for the same window is two asks.
+    // It is counted here and not from the ask before, which is gone once it has
+    // been performed: starting again from one would make every second press
+    // look like the one the host has just dealt with.
+    asks.current += 1;
+    setWindowMotion({ viewId, nonce: asks.current });
   }, []);
 
   /** The host reporting that it has performed the ask, so it is not repeated. */
@@ -201,13 +228,18 @@ export default function useDesktopViews(desktopId) {
       // would take the slot the person expects to restore into.
       const vacated = vacatePatch(state.layout, view.id);
       if (vacated) saveLayout({ arrangement: 'split', ...vacated });
+      // The next one down is now in front, and says so.
+      const next = stackOrder(state.views)
+        .filter((entry) => entry.id !== view.id && !entry.window?.minimized)
+        .pop();
+      if (next && state.layout.selectedView === view.id) select(next.id);
       return patchView(view.id, minimizePatch(view, area.current), { immediate: true });
     },
-    [patchView, saveLayout, state.layout],
+    [patchView, saveLayout, select, state.layout, state.views],
   );
 
   const restore = useCallback(
-    (view, index, size = null) => {
+    (view, size = null) => {
       // Back into its own slot if that slot is still free, and floating
       // otherwise — never evicting whatever took its place in the meantime.
       const slot = freeSlotFor(state.layout, view.id);
@@ -218,9 +250,7 @@ export default function useDesktopViews(desktopId) {
       // `size` is the app's declared default, used only if this window has no
       // remembered place at all — which is the case a window put away before
       // the screen changed can still land in.
-      return patchView(view.id, restorePatch(view, area.current, index, size), {
-        immediate: true,
-      });
+      return patchView(view.id, restorePatch(view, area.current, size), { immediate: true });
     },
     [patchView, saveLayout, state.layout],
   );
@@ -290,12 +320,12 @@ export default function useDesktopViews(desktopId) {
   // ---- a window in a layout cell
   //
   // A cell other than the two halves is an ordinary floating window at that
-  // rectangle. Getting there from a split or from maximized means leaving that
-  // arrangement first, which is one layout save, and then placing the window,
-  // which is the same patch a drag would make.
+  // rectangle. For a window that is in a split or maximized, getting there means
+  // leaving that arrangement first, which is one layout save, and then placing
+  // the window, which is the same patch a drag would make.
   const place = useCallback(
     async (viewId, bounds) => {
-      if (state.layout.arrangement !== 'floating') {
+      if (isPlaced(viewId, state.layout)) {
         await saveLayout({
           arrangement: 'floating',
           maximizedView: null,
@@ -305,7 +335,7 @@ export default function useDesktopViews(desktopId) {
       }
       patchView(viewId, { bounds, minimized: false, raise: true }, { immediate: true });
     },
-    [patchView, saveLayout, state.layout.arrangement],
+    [patchView, saveLayout, state.layout],
   );
 
   // ---- split placement
@@ -362,6 +392,8 @@ export default function useDesktopViews(desktopId) {
     desktopId,
     ordered,
     refresh: load,
+    went,
+    goTo: setWent,
     open,
     close,
     select,

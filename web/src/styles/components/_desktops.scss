@@ -1,44 +1,13 @@
 // tokens: spacing
-/* ---------- Desktops: the rail switcher and its menu ---------- */
+/* ---------- Desktops: the switcher's menu ---------- */
 
-/* The anchor for the menu. The rail itself is a narrow column, so the list
-   opens beside it rather than inside it. */
-.rail-desktops {
-  position: relative;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.rail-desktop-item {
-  color: var(--text-dim);
-  /* The agent badge is placed against this item's box. */
-  position: relative;
-}
-
-.rail-desktop-mark {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: inherit;
-}
-
-.rail-item-active .rail-desktop-mark {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent-strong);
-}
-
-/* Beside the rail, above the workspace. Wide enough for a real name and no
-   wider: a workspace name is a label, not a sentence. */
+/* It drops from the switcher at the start of the top bar. Wide enough for a
+   real name and no wider: a workspace name is a label, not a sentence. */
 .desktop-menu {
   position: absolute;
-  left: calc(100% + 10px);
-  top: 0;
-  z-index: 60;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: var(--layer-menu);
   width: 232px;
   padding: var(--space-3);
   border-radius: 12px;
@@ -173,27 +142,54 @@
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
-/* On a phone the rail is a drawer, so the menu has no room to sit beside it.
-   It drops below the trigger and takes the drawer's width instead. */
+/* On a phone the switcher stands near the end of the bar, so its menu opens
+   back towards the middle of the screen. */
 @media (max-width: 860px) {
   .desktop-menu {
-    left: 0;
-    top: calc(100% + 6px);
+    left: auto;
+    right: 0;
     width: min(260px, 74vw);
   }
 }
 
 /* ---------- All apps: the grid over whatever is underneath ---------- */
 
-/* Over the workspace, not over the rail: the rail is how you leave, so it stays
-   live and reachable while the grid is up. */
+/* Over the stage and nothing else: the rail and the top bar are how you leave,
+   so they stay live and reachable while the grid is up. */
 .apps-overlay {
   position: fixed;
-  inset: 0 0 0 var(--rail-w);
+  top: calc(var(--topbar-h) + env(safe-area-inset-top));
+  right: var(--stage-gap);
+  bottom: var(--stage-below);
+  left: var(--rail-w);
   z-index: var(--layer-overlay);
   display: flex;
   flex-direction: column;
   min-height: 0;
+  border-radius: var(--stage-radius);
+  overflow: hidden;
+  overflow: clip;
+}
+
+body[data-stage] .apps-overlay {
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
+  border-radius: 0;
+}
+
+@media (max-width: 860px) {
+  .apps-overlay {
+    left: var(--stage-gap);
+  }
+
+  /* An app's own page has no top bar over it here, so the grid starts at the
+     top of the screen. */
+  body[data-stage] .apps-overlay {
+    top: 0;
+    bottom: var(--stage-below);
+    left: 0;
+    padding-top: env(safe-area-inset-top);
+  }
 }
 
 .apps-overlay > * {
@@ -304,11 +300,12 @@
 /* Over the board, under the rail. A window is not part of the desk's
    arrangement, so it does not take part in the grid; it is placed by
    `window-state.js` in this element's coordinates, which is why `.desk` is the
-   positioned ancestor — set where the desk is styled, in pages/_desk.scss. */
-
+   positioned ancestor — set where the desk is styled, in pages/_desk.scss.
+   While a window fills the stage the stage grows under the top bar, and this
+   stays the size it was, so the windows beside that one do not move. */
 .view-host {
   position: absolute;
-  inset: 0;
+  inset: var(--grow-top, 0px) var(--grow-right, 0px) var(--grow-bottom, 0px) var(--grow-left, 0px);
   /* Above the desk's own search row, which claims 10 so search results are not
      swallowed by the board; below All apps. A window is foreground content, so
      it goes over the board rather than under it. */
@@ -318,6 +315,34 @@
   pointer-events: none;
 }
 
+/* What a window is painted in. `appTint.js` works both themes' tones out of the
+   app's colour and puts them on the element; this chooses. An app's own page
+   has the same bar, so it takes the same colours. */
+.window-frame,
+.app-titlebar {
+  --frame: var(--tone-frame);
+  --bar: var(--tone-bar);
+  --mark: var(--tone-mark);
+  --bar-hover: rgba(var(--scrim-rgb), 0.08);
+  --window-edge: rgba(var(--scrim-rgb), 0.12);
+  /* The ground the apps' shared kit draws on. An app follows light and dark and
+     not the rest of a theme, so a tab that joins onto its page does as well. */
+  --app-ground: #f3f5fe; // ratchet: allow tokens the apps' own ground
+}
+
+[data-theme='dark'] .window-frame,
+[data-theme='dark'] .app-titlebar,
+.app-titlebar[data-theme='dark'] {
+  --frame: var(--tone-frame-dark);
+  --bar: var(--tone-bar-dark);
+  --mark: var(--tone-mark-dark);
+  --bar-hover: rgba(var(--on-wall-rgb), 0.12);
+  --window-edge: rgba(var(--on-wall-rgb), 0.08);
+  --app-ground: #16202f; // ratchet: allow tokens the apps' own ground
+}
+
+/* The bar and the mat round the content are one piece in the app's colour:
+   pale while the window is behind, deep while it is the one in use. */
 .window-frame {
   position: absolute;
   pointer-events: auto;
@@ -329,19 +354,57 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 12px;
+  padding: 0 var(--space-2) var(--space-2);
+  border-radius: 16px;
   overflow: hidden;
-  background: var(--bg-card);
+  overflow: clip;
+  background: var(--bar);
+  color: var(--mark);
   box-shadow:
-    0 18px 48px rgba(var(--scrim-rgb), 0.34),
-    inset 0 0 0 1px var(--border);
+    0 0 0 1px var(--window-edge),
+    0 10px 28px rgba(var(--scrim-rgb), 0.28);
   /* The frame is up in 220 ms whether or not the app has answered, so the
      click feels received immediately. */
   animation: window-enter 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
+/* The one in front, and an app's own page. The colour is not the only sign of
+   it: the ink on it turns from dark to light, and it stands higher off the
+   desk. */
+.window-frame.is-selected,
+.window-frame.is-maximized,
+.window-bar.app-titlebar {
+  --bar-hover: rgba(var(--on-wall-rgb), 0.16);
+
+  background: var(--frame);
+  color: var(--on-wall);
+}
+
+.window-frame.is-selected {
+  box-shadow:
+    0 2px 6px rgba(var(--scrim-rgb), 0.28),
+    0 30px 80px rgba(var(--scrim-rgb), 0.5);
+}
+
+/* Maximized, it is the stage: the bar stands exactly where the top bar was and
+   there is nothing round the content to frame. */
+.window-frame.is-maximized {
+  inset: calc(-1 * var(--grow-top, 0px)) calc(-1 * var(--grow-right, 0px))
+    calc(-1 * var(--grow-bottom, 0px)) calc(-1 * var(--grow-left, 0px));
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 .window-frame[hidden] {
   display: none;
+}
+
+/* Put away, or under one that covers the desk. Still laid out, so the app in it
+   is not told its window became nothing and then something again. */
+.window-frame.is-away {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 @keyframes window-enter {
@@ -374,42 +437,39 @@
    but a window that is somehow mid-transform when the preference changes should
    arrive rather than crawl. */
 
-/* Selection is a shadow and an edge, never colour alone. */
-.window-frame.is-selected {
-  box-shadow:
-    0 24px 64px rgba(var(--scrim-rgb), 0.44),
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-
-/* The title bar: identity on the left, the three controls on the right. They
-   are 38px tall to match the reference, with larger hit areas on touch. */
+/* The one bar: whose window it is, that app's tabs, and the three controls. It
+   is as tall as the top bar, whose place it takes when the window fills the
+   stage, and its own width decides what it leaves out. */
 .window-bar {
   flex: none;
-  height: 38px;
+  height: 44px;
+  margin: 0 -6px;
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-1) 0 var(--space-4);
-  /* The header token, not the popover one. `--bg-header` is a wash, so the bar
-     reads as a lighter strip over the window's own surface rather than as a
-     second panel laid on top of it -- and a theme that decides what a header
-     looks like decides what a window's title bar looks like too. */
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border);
+  gap: 2px;
+  padding: 0 2px 0 var(--space-5);
   cursor: default;
   user-select: none;
   touch-action: none;
+  container-type: inline-size;
+}
+
+.window-frame.is-maximized > .window-bar,
+.window-bar.app-titlebar {
+  height: calc(var(--topbar-h) + env(safe-area-inset-top));
+  margin: 0;
+  padding-top: env(safe-area-inset-top);
 }
 
 /* `is-placed` is the arrangement holding this window, not the app declaring a
    fixed size: a fixed-size window is still one you pick up and move, so it
    keeps the grab cursor. */
-.window-frame:not(.is-placed) .window-bar {
+.window-frame:not(.is-placed) > .window-bar {
   cursor: grab;
 }
 
-.window-frame:not(.is-placed) .window-bar:active {
+.window-frame:not(.is-placed) > .window-bar:active {
   cursor: grabbing;
 }
 
@@ -417,30 +477,138 @@
   flex: none;
   display: grid;
   place-items: center;
+  margin-right: var(--space-2);
 }
 
 .window-title {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  padding-right: var(--space-5);
+  font-size: 13.5px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* A window behind the one in use says so quietly, so the one in front is the
-   one that reads as active even before anybody looks at the shadow. */
-.window-frame:not(.is-selected) .window-title {
-  color: var(--text-dim);
+/* What the app is saying in a few words, beside its tabs or its name. */
+.window-status,
+.window-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.window-status {
-  flex: none;
-  font-size: var(--text-xs);
-  color: var(--text-faint);
+/* Everything after the tabs, or after the name when there are none, goes to the
+   far side. What is left between is the part to drag the window by. */
+.window-title:not(:has(+ .window-tabs)),
+.window-tabs {
+  margin-right: auto;
 }
+
+/* ---------- An app's tabs in its window's bar ---------- */
+
+/* The current one stands on the content below in the content's own colour, like
+   the tab of a folder. More than fit are reached by scrolling the row. */
+.window-tabs {
+  flex: 0 1 auto;
+  align-self: stretch;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  animation: window-tabs-in var(--motion-base) ease-out;
+}
+
+@keyframes window-tabs-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.window-tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 180px;
+  height: 32px;
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.window-tab:hover {
+  background: var(--bar-hover);
+}
+
+.window-tab[aria-current] {
+  height: 38px;
+  margin-bottom: 0;
+  padding-bottom: var(--space-2);
+  border-radius: 10px 10px 0 0;
+  background: var(--app-ground);
+  color: var(--mark);
+  font-weight: 500;
+}
+
+.window-tab-mark {
+  flex: none;
+}
+
+.window-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Focus is drawn inside a tab: the row clips what is past its edges. */
+.window-tab:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@container (max-width: 680px) {
+  .window-tab-mark {
+    display: none;
+  }
+
+  .window-action .window-tab-mark {
+    display: block;
+  }
+}
+
+@container (max-width: 560px) {
+  .window-title:has(+ .window-tabs) {
+    display: none;
+  }
+
+  .window-tabs ~ .window-note {
+    display: none;
+  }
+
+  .window-tab {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* ---------- The controls ---------- */
 
 .window-controls {
   flex: none;
@@ -448,27 +616,52 @@
   gap: 2px;
 }
 
+/* The top bar's own items are laid over this bar beside the controls, so the
+   tabs and the name stop short of them. */
+.window-frame.is-maximized .window-controls,
+.app-titlebar .window-controls {
+  margin-left: calc(var(--topbar-side, 0px) + var(--space-2));
+}
+
 .window-control {
+  flex: none;
   appearance: none;
   border: none;
   background: none;
   cursor: pointer;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  color: var(--text-dim);
+  border-radius: 9px;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
 }
 
-.window-control:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
+.window-control:hover:not(:disabled) {
+  background: var(--bar-hover);
+}
+
+.window-control:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.window-control:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+/* An action with no mark is its word. */
+.window-action:not(:has(.window-tab-mark)) {
+  width: auto;
+  padding: 0 var(--space-4);
 }
 
 /* Close is the only one of the three that ends anything, and it is the only
    one that looks like it might. */
-.window-close:hover {
+.window-close:hover:not(:disabled) {
   background: var(--red);
   color: var(--on-accent);
 }
@@ -477,8 +670,8 @@
    takes its place in the row when keyboard focus lands on it. */
 .window-menu:focus-visible {
   position: static;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   margin: 0;
   overflow: visible;
   clip-path: none;
@@ -492,10 +685,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .window-busy-bar::after {
@@ -504,7 +697,7 @@
   top: 0;
   bottom: 0;
   width: 40%;
-  background: linear-gradient(90deg, transparent, var(--accent), var(--cyan), transparent);
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
   animation: window-busy-sweep 1s cubic-bezier(0.3, 0.7, 0.2, 1) infinite;
 }
 
@@ -517,11 +710,31 @@
   }
 }
 
+/* On a phone a control is as big as a thumb needs it to be. */
+@media (max-width: 860px) {
+  .window-control {
+    width: 42px;
+    height: 44px;
+  }
+
+  .window-icon {
+    margin-right: var(--space-1);
+  }
+}
+
 .window-body {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  background: var(--bg);
+  border-radius: 11px;
+  overflow: hidden;
+  overflow: clip;
+  background: var(--bg-workspace);
+  color: var(--text);
+}
+
+.window-frame.is-maximized > .window-body {
+  border-radius: 0;
 }
 
 .window-frame-app {
@@ -632,8 +845,10 @@
   }
 }
 
-/* The grips are invisible; what they do is give the edges a few pixels of
-   tolerance so resizing does not need a steady hand. */
+/* The grips are invisible, and inside the frame, which clips what is outside it.
+   Beside and under the content they are the mat in the app's colour, so all of
+   that edge can be taken hold of and none of the app is covered. Around the bar
+   they stop short of its buttons. */
 .window-grip {
   position: absolute;
   touch-action: none;
@@ -641,79 +856,61 @@
 
 .window-grip-n,
 .window-grip-s {
-  left: 8px;
-  right: 8px;
-  height: 6px;
+  left: 12px;
+  right: 12px;
 }
 .window-grip-n {
-  top: -3px;
+  top: 0;
+  height: 6px;
 }
 .window-grip-s {
-  bottom: -3px;
+  bottom: 0;
+  height: var(--space-2);
 }
 
 .window-grip-e,
 .window-grip-w {
-  top: 8px;
-  bottom: 8px;
-  width: 6px;
+  top: 12px;
+  bottom: 12px;
+  width: 4px;
+
+  /* As wide as the mat from where the bar ends. */
+  &::after {
+    content: '';
+    position: absolute;
+    top: 32px;
+    bottom: 0;
+    width: var(--space-2);
+  }
 }
-.window-grip-e {
-  right: -3px;
+.window-grip-e,
+.window-grip-e::after {
+  right: 0;
 }
-.window-grip-w {
-  left: -3px;
+.window-grip-w,
+.window-grip-w::after {
+  left: 0;
 }
 
 .window-grip-ne,
-.window-grip-nw,
+.window-grip-nw {
+  top: 0;
+  width: 10px;
+  height: 10px;
+}
 .window-grip-se,
 .window-grip-sw {
+  bottom: 0;
   width: 12px;
   height: 12px;
 }
-.window-grip-ne {
-  top: -3px;
-  right: -3px;
-}
-.window-grip-nw {
-  top: -3px;
-  left: -3px;
-}
+.window-grip-ne,
 .window-grip-se {
-  bottom: -3px;
-  right: -3px;
+  right: 0;
 }
+.window-grip-nw,
 .window-grip-sw {
-  bottom: -3px;
-  left: -3px;
-}
-
-/* A rail entry for an open window. A minimized one keeps its entry — it is
-   still open, which is the point of minimizing — and says so quietly. */
-.rail-views {
-  width: 100%;
-}
-
-.rail-view-item[data-state='minimized'] {
-  opacity: 0.55;
-}
-
-.rail-view-item[data-state='minimized']:hover,
-.rail-view-item[data-state='minimized']:focus-visible {
-  opacity: 1;
-}
-
-.rail-view-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  font-size: var(--text-md);
-  font-weight: 600;
-  text-transform: uppercase;
+  left: 0;
 }
 
 /* ------------------------------------------------- split panes and snapping -- */
@@ -768,9 +965,10 @@
   pointer-events: auto;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  border: 1px dashed var(--border);
-  background: color-mix(in srgb, var(--bg-card) 60%, transparent);
+  border-radius: 16px;
+  /* Enough of the card to be read over any picture, and little enough of it to
+     be a place rather than a thing. */
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
   overflow: auto;
 }
 
@@ -837,14 +1035,15 @@
   overflow: auto;
 }
 
-/* What a drop would do, drawn before it happens. Decoration only: it takes no
-   pointer input and holds no focus. */
+/* What a drop would do, drawn before it happens: a pane of light over the
+   picture, the shape the window would take. Decoration only: it takes no pointer
+   input and holds no focus. */
 .snap-preview {
   position: absolute;
   pointer-events: none;
-  border-radius: 12px;
-  border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 16px;
+  border: 2px solid var(--on-wall);
+  background: rgba(var(--on-wall-rgb), 0.28);
   z-index: var(--layer-snap-preview);
 }
 

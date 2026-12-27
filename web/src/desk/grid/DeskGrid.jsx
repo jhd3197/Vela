@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getWidgetType } from '../registry.js';
 import { pushDown } from './layout.js';
+import { ROW_GAP, ROW_HEIGHT } from './size.js';
 import WidgetFrame from './WidgetFrame.jsx';
 import { carriesApp, readAppReference } from '../../desktops/app-reference.js';
 
@@ -20,15 +21,18 @@ import { carriesApp, readAppReference } from '../../desktops/app-reference.js';
 const HOST_PAD = 8;
 // Fallback minimum span when a widget type declares none.
 const FALLBACK_MIN = [1, 1];
+// Below this a column is too narrow for a card of two of them to be read
+// comfortably, so columns nobody is using are given up. See `drawnCols`.
+const NARROW_CELL = 164;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 export default function DeskGrid({
   widgets = [],
   types = [],
-  cols = 6,
-  rowHeight = 150,
-  gap = 16,
+  cols: allCols = 6,
+  rowHeight = ROW_HEIGHT.desktop,
+  gap = ROW_GAP.desktop,
   edit = false,
   selectedId = null,
   onSelect,
@@ -69,7 +73,14 @@ export default function DeskGrid({
     [],
   );
 
-  const cell = hostWidth > 0 ? (hostWidth - gap * (cols - 1)) / cols : 0;
+  // A board that leaves its last columns empty shows the picture there. In a
+  // window too narrow for all six, its cards take that width instead. While
+  // arranging, every column is a place something can go, so all of them are drawn.
+  const used = Math.max(0, ...widgets.map((widget) => widget.x + widget.w));
+  const least = Math.ceil((allCols * 2) / 3);
+  const widthOf = (count) => (hostWidth - gap * (count - 1)) / count;
+  const cols = !edit && widthOf(allCols) < NARROW_CELL ? Math.max(used, least) : allCols;
+  const cell = hostWidth > 0 ? widthOf(cols) : 0;
   const stepX = cell + gap;
   const stepY = rowHeight + gap;
 
@@ -158,10 +169,15 @@ export default function DeskGrid({
       left: widget.x * stepX,
       top: widget.y * stepY,
       width: widget.w * cell + (widget.w - 1) * gap,
-      height: widget.h * rowHeight + (widget.h - 1) * gap,
+      // Arranging needs the cells a widget holds to be seen, so there it has its
+      // full height whatever is in it.
+      height:
+        !edit && getWidgetType(types, widget.type)?.hug?.(widget)
+          ? undefined
+          : widget.h * rowHeight + (widget.h - 1) * gap,
       zIndex: drag?.id === widget.i ? 5 : 1,
     }),
-    [drag, cell, gap, rowHeight, stepX, stepY],
+    [drag, cell, edit, gap, rowHeight, stepX, stepY, types],
   );
 
   // An app tile dragged from elsewhere in the dashboard. This is the HTML drag

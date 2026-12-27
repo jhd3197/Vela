@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 
-// The Launchpad against disposable app records in an isolated Vite fixture. It
+// All apps against disposable app records in an isolated Vite fixture. It
 // never contacts a Vela server or a user's installed apps. Screenshots go to
 // docs/screenshots/launchpad/.
 const web = fileURLToPath(new URL('..', import.meta.url));
@@ -52,16 +52,15 @@ try {
   await page.locator('.launch-tile').first().waitFor();
   await shot('launchpad-1440');
 
-  // The sections, in order, and their contents. `innerText` reflects the
-  // uppercase transform the section labels carry.
-  const sectionLabels = await page.locator('.launch-section-label').allInnerTexts();
-  assert.deepEqual(sectionLabels, ['OPEN', 'APPS', 'VELA', 'GET MORE APPS']);
+  // The sections, in order, and their contents. What is running has a tab of
+  // its own, so here every app is listed once.
+  const sectionLabels = await page.locator('.launch-section-label').allTextContents();
+  assert.deepEqual(sectionLabels, ['Apps', 'Vela', 'Get more apps']);
 
   const sectionTiles = async (label) => {
     const section = page.locator('.launch-section', { hasText: label }).first();
     return section.locator('.launch-tile .launch-label').allInnerTexts();
   };
-  assert.deepEqual(await sectionTiles('Open'), ['Alpha', 'Health']);
   assert.deepEqual(await sectionTiles('Apps'), ['Alpha', 'Beta', 'Health', 'Notes', 'Zeta']);
   assert.deepEqual(await sectionTiles('Vela'), [
     'Ask',
@@ -74,27 +73,12 @@ try {
   // An app the user has not installed belongs in the Marketplace, never here.
   assert.equal(await page.getByText('Shoppe', { exact: true }).count(), 0);
 
-  // The running dot appears on the open apps; the attention dot only on the
-  // app that published `attention` in its summary. A running app is listed in
-  // both Open and Apps, so its dots are counted once per tile.
-  assert.ok((await page.locator('.launch-dot-running').count()) >= 2);
-  assert.ok((await page.locator('.launch-dot-attention').count()) >= 1);
-  // Only the app that asked for attention has the dot.
+  // The dot is on the app that published `attention` in its summary, and on no
+  // other: running is not something to look at.
+  assert.equal(await page.locator('.launch-dot').count(), 1);
   assert.equal(
-    await page
-      .locator('.launch-tile', { hasText: 'Health' })
-      .first()
-      .locator('.launch-dot-attention')
-      .count(),
+    await page.locator('.launch-tile', { hasText: 'Health' }).locator('.launch-dot').count(),
     1,
-  );
-  assert.equal(
-    await page
-      .locator('.launch-tile', { hasText: 'Beta' })
-      .first()
-      .locator('.launch-dot-attention')
-      .count(),
-    0,
   );
 
   // --- tabs, badges ------------------------------------------------------
@@ -147,7 +131,7 @@ try {
   // Running shows only what is open; Updates only what has a newer release.
   await page.getByRole('tab', { name: /^Running/ }).click();
   await page.waitForFunction(
-    () => document.querySelector('.launch-section-label')?.innerText === 'RUNNING',
+    () => document.querySelector('.launch-section-label')?.textContent === 'Running',
   );
   assert.deepEqual(await page.locator('.launch-tile .launch-label').allInnerTexts(), [
     'Alpha',
@@ -156,7 +140,7 @@ try {
 
   await page.getByRole('tab', { name: /^Updates/ }).click();
   await page.waitForFunction(
-    () => document.querySelector('.launch-section-label')?.innerText === 'READY TO UPDATE',
+    () => document.querySelector('.launch-section-label')?.textContent === 'Ready to update',
   );
   assert.deepEqual(await page.locator('.launch-tile .launch-label').allInnerTexts(), ['Zeta']);
 
@@ -164,7 +148,7 @@ try {
   // same list: Notes 12, Ask 7, Beta 4.
   await page.getByRole('tab', { name: 'Frequent' }).click();
   await page.waitForFunction(
-    () => document.querySelector('.launch-section-label')?.innerText === 'MOST OPENED',
+    () => document.querySelector('.launch-section-label')?.textContent === 'Most opened',
   );
   assert.deepEqual(await page.locator('.launch-tile .launch-label').allInnerTexts(), [
     'Notes',
@@ -186,13 +170,10 @@ try {
   await page.goto(base);
   await page.locator('.launch-tile').first().waitFor();
   // The filter says how many apps are in front of you.
-  assert.equal(
-    await page.getByRole('searchbox', { name: 'Search' }).getAttribute('placeholder'),
-    'Type to filter 5 apps',
-  );
+  const search = page.locator('.launchpad').getByRole('searchbox', { name: 'Search' });
+  assert.equal(await search.getAttribute('placeholder'), 'Type to filter 5 apps');
 
   // --- live search --------------------------------------------------------
-  const search = page.getByRole('searchbox', { name: 'Search' });
   await search.fill('bet');
   await page.waitForFunction(
     () => document.querySelectorAll('.launch-tile .launch-label').length === 1,
@@ -234,7 +215,7 @@ try {
   ]);
   await shot('launchpad-menu');
 
-  // Pinning from the Launchpad adds the app to the rail's pinned group, and the
+  // Pinning from All apps adds the app to the rail's pinned group, and the
   // menu then offers to unpin it.
   await page.getByRole('menuitem', { name: 'Pin to rail' }).click();
   await page.getByRole('menu').waitFor({ state: 'detached' });
@@ -249,7 +230,7 @@ try {
     (await page.getByRole('menu').getByRole('menuitem').allInnerTexts()).includes(
       'Unpin from rail',
     ),
-    'a pinned app can be unpinned from the Launchpad',
+    'a pinned app can be unpinned from All apps',
   );
   await page.keyboard.press('Escape');
   await page.getByRole('menu').waitFor({ state: 'detached' });
@@ -282,10 +263,10 @@ try {
   await notes.focus();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.launchpad'));
-  assert.equal(await page.locator('.launchpad').count(), 0, 'Escape leaves the Launchpad');
+  assert.equal(await page.locator('.launchpad').count(), 0, 'Escape leaves All apps');
 
   // --- Ctrl+Space toggles from anywhere -----------------------------------
-  // Now on the Desk stub; the shortcut opens the Launchpad and toggles it back.
+  // Now on the Desk stub; the shortcut opens All apps and toggles it back.
   await page.locator('.page-inner').waitFor();
   await page.keyboard.press('Control+Space');
   await page.locator('.launchpad').waitFor();

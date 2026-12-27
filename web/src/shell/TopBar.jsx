@@ -1,22 +1,23 @@
-// Vela's top bar: what has focus, what it can do, and what is going on.
+// Vela's top bar: where you are, how to find anything, and what is going on.
 //
-// It reads like a menu bar on a Mac and it works like one. The left names
-// whatever has focus — the selected window on the desk, or the page you are
-// on — and carries that app's declared menus. An empty desk leaves it blank. The right is the rail of things
-// that must be reachable from anywhere: items apps have published while they
-// run, search, notifications, and the time.
+// It is the top edge of the frame, in the same material as the rail beside it.
+// The left says which desktop this is and carries the menus of the app in
+// front, when that app declares any. The middle is search, which is also how
+// you ask. The right holds what must be reachable from anywhere: items apps
+// have published while they run, quick settings, notifications, and the time.
 //
-// Two rules hold it together. **The bar is shell chrome, not page content**:
-// it is rendered once, by `Shell`, above the workspace, and it does not remount
-// when you navigate. **The bar draws; apps do not.** An app declares menu
-// labels in its manifest and publishes status items as data; every pixel here
-// is a host component, and nothing an app sends is ever interpreted as markup,
-// as a URL or as a colour.
+// Three rules hold it together. **The bar is shell chrome, not page content**:
+// it is rendered once, by `Shell`, and it does not remount when you navigate.
+// **The bar draws; apps do not.** An app declares menu labels in its manifest
+// and publishes status items as data; every pixel here is a host component, and
+// nothing an app sends is ever interpreted as markup, as a URL or as a colour.
+// **There is one bar.** A window that fills the stage has its own, so this one
+// then draws nothing of itself: it lays its right-hand items over that bar,
+// beside the window's controls, and folds search into an icon among them.
 //
-// It is not rendered at phone widths. There the rail is the only chrome, a
-// second strip would take a line of screen that is already short, and every
-// control here is still reachable from the workspace header.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// On a phone it is the mark, search and the bell. The rest is one tap away on
+// the rail or in the desk's own menu, and there is no second line for it.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BatteryHigh,
@@ -42,13 +43,19 @@ import {
 } from '@phosphor-icons/react';
 import AppIcon from '../components/AppIcon.jsx';
 import GlobalSearch from '../components/GlobalSearch.jsx';
+import HomeMark from '../components/HomeMark.jsx';
 import NotificationBell from '../components/NotificationBell.jsx';
 import QuickSettings from './QuickSettings.jsx';
 import ContextMenu from '../components/ui/ContextMenu.jsx';
+import DesktopSwitcher from '../desktops/DesktopSwitcher.jsx';
+import { useAppsOverlay } from '../desktops/apps-overlay-context.js';
 import { useDesktops } from '../desktops/DesktopsProvider.jsx';
-import { coreById, dashboardPages } from '../navigation.js';
+import useMediaQuery from '../hooks/useMediaQuery.js';
+import { PHONE } from '../breakpoints.js';
+import { dashboardPages } from '../navigation.js';
 import { useApps } from '../store.jsx';
 import { resolveFocus } from './focus.js';
+import { useStageFilled } from './stage.js';
 import { MENU_ACTIONS } from './topbar-contract.js';
 import { useTopBarItems } from './TopBarProvider.jsx';
 
@@ -103,7 +110,7 @@ function useMinute() {
 /**
  * One published item: a mark, a word, or both.
  *
- * Whose it is is part of it. There is no room in a 36-pixel strip to write an
+ * Whose it is is part of it. There is no room in a 44-pixel strip to write an
  * app's name beside a temperature, so it goes in the tooltip and in the
  * accessible name instead — a thing in somebody's menu bar should never be
  * anonymous, which is the same rule the desk's widgets follow.
@@ -131,8 +138,11 @@ export default function TopBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { apps } = useApps();
-  const { views } = useDesktops();
+  const { desktops, views } = useDesktops();
   const { items } = useTopBarItems();
+  const phone = useMediaQuery(PHONE);
+  const filled = useStageFilled();
+  const { appsOpen, closeApps } = useAppsOverlay();
   const now = useMinute();
   // An app's own full-screen page. Its id is not in the page table — that
   // route is not a dashboard page — so it is read from the path here and
@@ -165,15 +175,6 @@ export default function TopBar() {
 
   const app = focus.appId ? apps?.find((entry) => entry.id === focus.appId) : null;
   const menus = app?.topbarMenus || [];
-
-  // The tile beside the name: the app's own icon, a core tool's mark, or
-  // nothing at all for the desk, which is not a thing with an icon.
-  const core = focus.kind === 'page' && focus.id ? coreById(focus.id) : null;
-  const identity = app
-    ? app
-    : core
-      ? { id: core.id, name: core.label, glyph: core.icon, color: core.color }
-      : null;
 
   /** What a menu item's action does. Two verbs, both of them the host's own. */
   const perform = (action) => {
@@ -211,42 +212,88 @@ export default function TopBar() {
     views.patchView(item.viewId, { minimized: false, raise: true }, { immediate: true });
   };
 
-  // An empty desk has nothing in focus, so the bar says nothing rather than
-  // naming the desk you are already looking at.
-  const named = focus.kind !== 'desk' && focus.kind !== 'vela';
+  // How much of the bar underneath these items cover, so the window that fills
+  // the stage can keep its tabs out from under them. Measured rather than
+  // assumed: apps add and remove status items while they run.
+  const side = useRef(null);
+  useLayoutEffect(() => {
+    const element = side.current;
+    if (!filled || !element) return undefined;
+    const root = document.documentElement;
+    const measure = () =>
+      root.style.setProperty('--topbar-side', `${Math.ceil(element.offsetWidth)}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--topbar-side');
+    };
+  }, [filled]);
 
   const open = menus.find((entry) => entry.id === menu) || null;
   const anchor = menu ? menuButtons.current.get(menu) : null;
   const box = anchor?.getBoundingClientRect();
 
-  return (
-    <header className="topbar">
-      <div className="topbar-lead">
-        {identity ? <AppIcon app={identity} size={18} /> : null}
-        {named ? <span className="topbar-name">{focus.name}</span> : null}
-        {menus.length ? (
-          <nav className="topbar-menus" aria-label={`${focus.name} menus`}>
-            {menus.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                className={`topbar-menu${menu === entry.id ? ' is-open' : ''}`}
-                aria-haspopup="menu"
-                aria-expanded={menu === entry.id}
-                ref={(node) => {
-                  if (node) menuButtons.current.set(entry.id, node);
-                  else menuButtons.current.delete(entry.id);
-                }}
-                onClick={() => openMenu(entry.id)}
-              >
-                {entry.label}
-              </button>
-            ))}
-          </nav>
-        ) : null}
-      </div>
+  // All apps is a launcher, so reaching for anything else on the frame puts it
+  // away first. On the press rather than the click, and without taking focus
+  // back: a press on the search field is about to put the caret there.
+  const leaveApps = appsOpen ? () => closeApps({ refocus: false }) : undefined;
 
-      <div className="topbar-rail">
+  const menuBar = menus.length ? (
+    <nav className="topbar-menus" aria-label={`${focus.name} menus`}>
+      {menus.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          className={`topbar-menu${menu === entry.id ? ' is-open' : ''}`}
+          aria-haspopup="menu"
+          aria-expanded={menu === entry.id}
+          ref={(node) => {
+            if (node) menuButtons.current.set(entry.id, node);
+            else menuButtons.current.delete(entry.id);
+          }}
+          onClick={() => openMenu(entry.id)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </nav>
+  ) : null;
+
+  if (phone) {
+    return (
+      <header className="topbar topbar-phone" onPointerDownCapture={leaveApps}>
+        <HomeMark />
+        <GlobalSearch />
+        {desktops.length > 1 ? <DesktopSwitcher /> : null}
+        <NotificationBell />
+      </header>
+    );
+  }
+
+  return (
+    <header className={`topbar${filled ? ' is-over-window' : ''}`} onPointerDownCapture={leaveApps}>
+      {filled ? null : (
+        <>
+          <div className="topbar-lead">
+            <DesktopSwitcher />
+            {/* Menus need to say whose they are. An app that declares none is
+                already named by its own window, so the bar does not repeat it. */}
+            {menuBar ? (
+              <>
+                <AppIcon app={app} size={20} />
+                <span className="topbar-name">{focus.name}</span>
+                {menuBar}
+              </>
+            ) : null}
+          </div>
+          <GlobalSearch />
+        </>
+      )}
+
+      <div className="topbar-side" ref={side}>
+        {filled ? menuBar : null}
         {items.length ? (
           <div className="topbar-statuses">
             {items.map((item) => (
@@ -259,7 +306,7 @@ export default function TopBar() {
             ))}
           </div>
         ) : null}
-        <GlobalSearch compact centered />
+        {filled ? <GlobalSearch compact centered /> : null}
         <QuickSettings />
         <NotificationBell />
         <time className="topbar-clock" dateTime={now.toISOString()}>

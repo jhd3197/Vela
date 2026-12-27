@@ -257,6 +257,16 @@ provider pauses while the tab is hidden. Widgets an app provides are not added
 here: they arrive from the app's manifest and render through
 `desk/widgets/AppWidget.jsx`.
 
+What apps have published is read once for the whole dashboard, by
+`desk/AppSummariesProvider.jsx`, because the desk, the rail's dots, the bell and
+All apps all need it. How it is read is in `desk/summaries.js`, with no React in
+it, and `tests/desk-summaries.test.mjs` checks it. A row of apps or of text draws
+only as many lines as fit its card: ask `desk/grid/size.js` for the number.
+
+The desk nobody has arranged is laid out by `default_boards` in `vela/desk.py`,
+each time the board is read, from the apps that have published something. Nothing
+is stored until somebody saves.
+
 ### Add a dashboard page
 
 For example, a read-only system-status page can use the existing engine API:
@@ -289,12 +299,13 @@ export default function SystemStatus() {
 ```
 
 Import the page in `navigation.js` and add an entry to `dashboardPages`, for
-example `{ to: '/system-status', label: 'Status', icon: HardDrives,
-rail: 'tools', railOrder: 5, component: SystemStatus }`.
+example `{ to: '/system-status', label: 'Status', icon: HardDrives, core: true,
+id: 'status', color: '#21a377', component: SystemStatus }`.
 `HardDrives` is already imported there. The shell and router both use this
-definition. `rail` places the destination in the narrow rail (`primary` above
-the installed-app shortcuts, `tools` below the separator, `foot` at the bottom)
-and `railOrder` sorts within a group. The rail stays on screen at every width,
+definition. `core: true` makes it one of Vela's own tools: it is listed in All
+apps, found by search and can be pinned to the rail like any app, by its `id` and
+with a tile in its `color`. `rail: 'foot'` puts it at the bottom of the rail for
+everybody, as Settings is. The rail stays on screen at every width,
 phones included; a page that needs a panel of its own on a phone renders
 `NavDrawer` with a `panel` and a `label`, as Ask does with its conversations.
 `childPaths` adds extra routes that render the same page, as
@@ -311,10 +322,9 @@ content surface:
 ```
 
 Pass `panel` for a route that needs a context column beside its content (Ask
-does), `scroll={false}` when the page owns its own scrolling regions, and
-`compactSearch` when the header is too busy for the inline search box. Host
+does) and `scroll={false}` when the page owns its own scrolling regions. Host
 pages keep their own `<h1>` in the content; the header carries a `title` only
-where the content does not, such as Ask and app workspaces.
+where the content does not, as in Ask, and is not drawn with nothing in it.
 
 `Button` defaults to `type="button"`; form submissions explicitly use
 `type="submit"`. Use `variant="primary"`, `variant="danger"`, or
@@ -344,6 +354,14 @@ app's name and its state around that frame instead of the app carrying its own
 bar, declare `"view": {"surface": "embedded", "chrome": "hub"}` in `app.json`.
 `compact` (the default) and `seamless` keep their existing standalone chrome, so
 this is an explicit, per-app choice and nothing changes until a manifest opts in.
+
+An app with a row of tabs can hand it to the bar of its window with
+`Vela.tabs.publish`, which leaves one bar there instead of two. See
+[App tabs in the window bar](CONTRACT.md#app-tabs-in-the-window-bar). The host's
+side is `web/src/shell/tabs-contract.js` (what may be sent),
+`web/src/shell/AppTabs.jsx` (how it is drawn) and `web/src/shell/tab-icons.js`.
+The icons are generated: to offer another, add its name to
+`web/scripts/build-tab-icons.mjs`, run it, and list the name in the contract.
 
 [The design system guide](DESIGN.md) describes the tokens the server draws
 itself with, and what a theme may change. An app does not receive them: it is
@@ -736,6 +754,12 @@ It runs once, on the way up, and is lossless: both boards, every widget id and
 position, the chosen wallpaper and the uploaded image. `desk.json` and the old
 `wallpaper.*` file are left where they are.
 
+A board with nothing stored is one nobody has arranged, and `boards()` lays it
+out when it is read. Every Vela up to 0.3.1 wrote its starting board down on the
+first run whether or not anyone touched it, so a stored board that is still
+exactly that one counts as never arranged too (`never_arranged` in
+`vela/desk.py`). Any other board is left as it is.
+
 A widget whose type no longer exists is *not* dropped during migration —
 unknown types are dropped when a board is read, which is where that decision has
 always been. The order is deliberate: the image is copied and verified first,
@@ -804,7 +828,8 @@ rotates a tablet, zooms to 200% or opens a layout saved on a monitor they no
 longer own, and `tests/desktop-window-state.test.mjs` can ask it all of those
 questions in milliseconds instead of only in a browser at one size.
 
-`DesktopViewHost` draws the windows over the desk, `WindowFrame` is the chrome,
+`DesktopViewHost` draws the windows over the desk, `WindowFrame` is the chrome
+(its colours come from `toneStyle` in `web/src/appTint.js`),
 `AppWindow` is what goes inside an app window, and `useDesktopViews` keeps a
 fast local copy of the server's records: a window follows the pointer at the
 refresh rate and the write happens once, on a trailing edge, because a gesture
@@ -814,6 +839,13 @@ that emitted a request per frame would be a request storm.
 the end of both. The full-screen app page and the desktop's windows share it;
 two copies of "open a session, attach a bridge, revoke on the way out" would be
 two places for the revoke to be forgotten.
+
+A window that is put away or covered stays mounted, at its own place and size, and
+is only not shown: taking its frame out of the document would restart the app and
+lose what was typed. For the same reason a window keeps its element when it comes
+forward and carries its place in the stack as a style. `web/src/shell/stage.js`
+says when a window or a page fills the stage, which is when the top bar gives its
+place to that one's bar.
 
 ### What an agent is allowed to change
 
@@ -879,7 +911,7 @@ covers that exact request and nothing else.
 | --- | --- |
 | `desktopsApi.js` | The scoped routes. Every call names a desktop, so a caller cannot forget which one |
 | `DesktopsProvider.jsx` | The list, the selection and the appearance, above the routes |
-| `DesktopSwitcher.jsx` | The rail entry and its menu, plus create/rename/delete |
+| `DesktopSwitcher.jsx` | The desktop menu in the top bar, plus create/rename/delete |
 | `DesktopRoute.jsx` | `/desktops/:id` — selects that desktop and shows the ordinary desk |
 | `AppsOverlay.jsx` | All apps, drawn over the current page rather than replacing it |
 
@@ -888,13 +920,12 @@ are two viewers of one server, and one of them choosing Desktop 2 must not move
 the other. It is re-resolved against the list on every load, so an id deleted
 elsewhere falls back to the first desktop instead of showing an empty board.
 
-The desk waits for its own board before drawing anything. Showing the seeded
-default first and then rearranging it would be wrong on every desk but a brand
-new one, and the board now takes one request longer to arrive because the page
-has to know which desktop it is for.
+The desk waits for its own board before drawing anything, because showing one and
+then rearranging it would be wrong on every desk. The board takes one request
+longer to arrive than the page does: the page has to know which desktop it is for.
 
 All apps follows `SettingsProvider`: `/apps` still works as a link and a
-bookmark, and the rail entry opens the overlay in place. While it is up, the
+bookmark, and the rail's button opens the overlay in place. While it is up, the
 workspace behind is marked `inert` and `aria-hidden` — its own search field must
 not be the second searchbox a screen reader finds — and the rail stays live
 because it is how you leave.

@@ -24,6 +24,7 @@ import PhoneSetup from './pages/PhoneSetup.jsx';
 import AppView from './pages/AppView.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ConfirmProvider from './components/ConfirmProvider.jsx';
+import AppSummariesProvider from './desk/AppSummariesProvider.jsx';
 import OperationsProvider from './operations/OperationsProvider.jsx';
 import { installErrorReporting } from './errors.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -66,13 +67,17 @@ const router = createBrowserRouter(
                         {/* What the engine is doing, read once for the rail's
                             dot, the bell, the desk and the System page. */}
                         <OperationsProvider>
-                          <SettingsProvider>
-                            {/* All apps draws over the page, so its host wraps
-                                the routes rather than being one of them. */}
-                            <AppsOverlayProvider>
-                              <Outlet />
-                            </AppsOverlayProvider>
-                          </SettingsProvider>
+                          {/* And what installed apps have published, for the
+                              same readers. */}
+                          <AppSummariesProvider>
+                            <SettingsProvider>
+                              {/* All apps draws over the page, so its host wraps
+                                  the routes rather than being one of them. */}
+                              <AppsOverlayProvider>
+                                <Outlet />
+                              </AppsOverlayProvider>
+                            </SettingsProvider>
+                          </AppSummariesProvider>
                         </OperationsProvider>
                       </TopBarProvider>
                     </DesktopsProvider>

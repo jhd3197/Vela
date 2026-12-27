@@ -78,13 +78,17 @@ export function WidgetMeter({ percent, label, detail, tone }) {
  * The desk speaks in states (`ok`, `off`, `bad`); the primitive speaks in
  * tones. The translation lives here, in one place, so a widget that means
  * "this one failed" does not have to know that red is the colour for it.
+ *
+ * `room` is how many rows a card has place for. When there are more, a line
+ * under them says how many, rather than half of one showing.
  */
 const TONE_FOR_STATE = { ok: 'green', off: 'neutral', bad: 'red', busy: 'cyan', waiting: 'amber' };
 
-export function WidgetStatus({ cells = [] }) {
-  return (
+export function WidgetStatus({ cells = [], room = cells.length }) {
+  const shown = cells.slice(0, room);
+  const rows = (
     <Rows
-      rows={cells.map((cell) => ({
+      rows={shown.map((cell) => ({
         id: cell.id,
         label: cell.name,
         detail: cell.meta,
@@ -94,11 +98,26 @@ export function WidgetStatus({ cells = [] }) {
       }))}
     />
   );
+  if (shown.length === cells.length) return rows;
+  return (
+    <>
+      {rows}
+      <p className="vela-empty">{`and ${cells.length - shown.length} more`}</p>
+    </>
+  );
 }
 
-/** A short list of label/detail rows. */
-export function WidgetList({ rows = [] }) {
-  return <KeyValue rows={rows.map((row) => ({ label: row.label, value: row.detail }))} />;
+/**
+ * A short list of label/detail rows. In a `list` the label is the thing and the
+ * detail is about it; in a `keyvalue` the detail is the answer.
+ */
+export function WidgetList({ rows = [], kind }) {
+  return (
+    <KeyValue
+      className={kind === 'list' ? 'is-list' : ''}
+      rows={rows.map((row) => ({ label: row.label, value: row.detail }))}
+    />
+  );
 }
 
 /**

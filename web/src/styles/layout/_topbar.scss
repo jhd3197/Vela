@@ -1,10 +1,9 @@
 // tokens: spacing
-/* ---------- The global top bar ---------- */
+/* ---------- The top bar ---------- */
 
-// A translucent strip across the top of the workspace, beside the rail, which
-// runs the full height of the window. Its height is a token because the shell's rows and the
-// window work area are measured against it: a bar that grew without the rest
-// knowing would push the desk's windows off the bottom of the screen.
+// The top of the frame, in the same material as the rail beside it, so it draws
+// no ground and no line of its own. Its height is a token because a window's
+// bar is exactly as tall: when one fills the stage it takes this one's place.
 //
 // Nothing here writes a stacking number. The bar and its menus take their
 // places from the scale in `styles/_layers.scss`, which exists because the
@@ -18,21 +17,21 @@
   min-height: 0;
   position: relative;
   overflow: hidden;
+  background: var(--bg);
 }
 
+/* Search is in the middle of the stage whatever stands beside it, so the two
+   sides are equal until one of them runs out of room. */
 .topbar {
-  --topbar-h: 36px;
   position: relative;
   z-index: var(--layer-topbar);
   flex: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 440px) minmax(max-content, 1fr);
   align-items: center;
   gap: var(--space-4);
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) var(--space-5) 0 var(--space-5);
-  background: var(--bg-header);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--border);
+  padding: env(safe-area-inset-top) var(--space-5) 0 0;
   font-size: var(--text-xs);
   color: var(--text-dim);
 }
@@ -46,9 +45,8 @@
 
 .topbar-name {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
-  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -66,29 +64,24 @@
   background: none;
   font-family: inherit;
   font-size: 12.5px;
-  color: var(--text-dim);
-  padding: var(--space-1) var(--space-3);
-  border-radius: 6px;
+  color: inherit;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    color 140ms ease,
-    background 140ms ease;
+  transition: background 140ms ease;
 }
 
 .topbar-menu:hover,
 .topbar-menu.is-open {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-/* The right rail. `margin-left: auto` rather than a spacer element: the bar
-   deliberately centres nothing, so there is no middle zone to hold open. */
-.topbar-rail {
-  margin-left: auto;
+.topbar-side {
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 2px;
   min-width: 0;
 }
 
@@ -96,6 +89,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  margin-right: var(--space-2);
 }
 
 /* One item an app published. It is a button because the one thing it does is
@@ -109,19 +103,16 @@
   background: none;
   font-family: inherit;
   font-size: 12px;
-  color: var(--text-dim);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 6px;
+  color: inherit;
+  padding: var(--space-2) var(--space-2);
+  border-radius: 7px;
   cursor: pointer;
   max-width: 132px;
-  transition:
-    color 140ms ease,
-    background 140ms ease;
+  transition: background 140ms ease;
 }
 
 .topbar-status:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .topbar-status.is-positive {
@@ -142,18 +133,43 @@
   white-space: nowrap;
 }
 
-.topbar-clock {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
-  white-space: nowrap;
-  padding-left: var(--space-1);
+.topbar .icon-btn {
+  color: inherit;
 }
 
-/* The bar keeps search behind an icon so the field does not hold a column
-   open in a strip 36 pixels tall. Opened, it floats in the middle of the
-   workspace just under the bar, where the desk's own field sits, and over the
-   content rather than pushing it down. The bar is the anchor, not the icon. */
+.topbar .icon-btn:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.topbar-clock {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: var(--space-3);
+}
+
+/* The field itself. It is the brightest thing on the frame because it is the
+   one thing there to be typed into. */
+.topbar > .searchbox {
+  height: 32px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-radius: 9px;
+  background: var(--bg-card);
+
+  input {
+    font-size: 13px;
+  }
+
+  .searchbox-kbd {
+    border-color: transparent;
+    background: var(--bg-inset);
+    font-family: inherit;
+  }
+}
+
+/* Folded behind its icon, the field opens in the middle of the stage under the
+   bar, over the content rather than pushing it down. The bar is the anchor, not
+   the icon. */
 .topbar .searchbox-compact {
   position: static;
 }
@@ -165,6 +181,7 @@
   width: min(560px, calc(100% - var(--space-8)));
   transform: translateX(-50%);
   animation: topbar-search-in var(--motion-base) ease-out;
+  color: var(--text);
 
   .searchbox {
     height: 46px;
@@ -181,5 +198,107 @@
   from {
     opacity: 0;
     transform: translate(-50%, -6px);
+  }
+}
+
+/* A window fills the stage and its bar stands here instead. What is left of
+   this one is its right-hand side, laid beside that window's three controls.
+   The rest lets the pointer through to the bar underneath, which is what gets
+   dragged, double-clicked and right-clicked. */
+.topbar.is-over-window {
+  display: flex;
+  justify-content: flex-end;
+  /* Three controls of 32px, the gaps between them and the bar's own edge. */
+  padding-right: 108px;
+
+  /* An app's own page has two. */
+  body[data-stage='page'] & {
+    padding-right: 74px;
+  }
+
+  color: var(--on-wall);
+  pointer-events: none;
+
+  .topbar-side,
+  .searchbox-compact {
+    pointer-events: auto;
+  }
+
+  /* Tones are tuned for the frame's own ground. On an app's colour the item
+     keeps its icon and its words, and the ink that reads there. */
+  .topbar-status {
+    color: inherit;
+  }
+
+  .btn-icon {
+    border-color: transparent;
+    background: none;
+    color: inherit;
+  }
+
+  /* Its ring is the frame's colour, and here the ground is the app's. */
+  .notif-badge {
+    box-shadow: none;
+  }
+
+  .btn-icon:hover,
+  .icon-btn:hover,
+  .topbar-status:hover,
+  .topbar-menu:hover,
+  .topbar-menu.is-open {
+    background: rgba(var(--on-wall-rgb), 0.16);
+  }
+}
+
+/* ---------- The desktop switcher ---------- */
+
+.desktop-switcher {
+  position: relative;
+  flex: none;
+}
+
+.desktop-switcher-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 200px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.desktop-switcher-button:hover,
+.desktop-switcher-button.is-open {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+
+.desktop-switcher-button > svg {
+  flex: none;
+}
+
+.desktop-switcher-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- On a phone ---------- */
+
+.topbar-phone {
+  display: flex;
+  gap: var(--space-2);
+  padding-inline: var(--space-1) var(--space-3);
+
+  > .searchbox {
+    height: 36px;
+    max-width: none;
   }
 }

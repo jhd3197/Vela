@@ -1,14 +1,23 @@
 // Which desktop you are looking at, and how to get to another one.
 //
-// It lives in the rail because the rail is the one piece of chrome that is
-// there at every width and under every layout. A selector that disappeared
-// when a window was maximized would be a selector you cannot trust.
+// It opens the top bar, because it names the place everything under the bar
+// belongs to. It says that name only once there is another one to tell it from:
+// with a single desktop it is a quiet icon.
 //
 // Choosing a desktop changes only this browser. Creating, renaming and deleting
 // change the server, so they are confirmed and they say what they will do.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Check, Monitor, Pencil, Plus, Robot, SquaresFour, Trash } from '@phosphor-icons/react';
+import {
+  CaretDown,
+  Check,
+  Monitor,
+  Pencil,
+  Plus,
+  Robot,
+  SquaresFour,
+  Trash,
+} from '@phosphor-icons/react';
 import { useDesktops } from './DesktopsProvider.jsx';
 import useAttention, { attentionWord } from './useAttention.js';
 import { openDesktopOverview } from './DesktopOverview.jsx';
@@ -16,8 +25,8 @@ import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import { useConfirm } from '../hooks/useConfirm.js';
 
-/** The rail entry: the current desktop, and a menu of the others. */
-export default function DesktopSwitcher({ onNavigate }) {
+/** The current desktop, and a menu of the others. */
+export default function DesktopSwitcher() {
   const { desktops, selected, selectedId, select, views, remove } = useDesktops();
   const navigate = useNavigate();
   const location = useLocation();
@@ -54,37 +63,40 @@ export default function DesktopSwitcher({ onNavigate }) {
       ? `${working} other desktop${working === 1 ? '' : 's'} working`
       : '';
 
-  // Choosing a desktop shows it: the rail has no separate Home button, so this
-  // is also the way back to the desk from any page.
+  // Choosing a desktop shows it, from whichever page it was chosen on.
   const choose = (id) => {
     select(id);
     setOpen(false);
     if (location.pathname !== '/') navigate('/');
-    onNavigate?.();
     trigger.current?.focus();
   };
 
   return (
-    <div className="rail-desktops">
+    <div className="desktop-switcher">
       <button
         ref={trigger}
         type="button"
-        className={`rail-item rail-desktop-item${open ? ' rail-item-active' : ''}`}
+        className={`desktop-switcher-button${open ? ' is-open' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="rail-desktop-mark" aria-hidden="true">
-          <Monitor size={19} weight="fill" />
-        </span>
-        <span className="rail-tip">{selected ? selected.name : 'Desktops'}</span>
+        <Monitor size={17} aria-hidden="true" />
+        {desktops.length > 1 && selected ? (
+          <>
+            <span className="desktop-switcher-name" aria-hidden="true">
+              {selected.name}
+            </span>
+            <CaretDown size={11} weight="bold" aria-hidden="true" />
+          </>
+        ) : null}
         <span className="sr-only">
           {selected ? `${selected.name} — choose a desktop` : 'Choose a desktop'}
           {elsewhere ? `. ${elsewhere}` : ''}
         </span>
         {elsewhereMark && (
-          <span className="rail-desktop-badge" data-kind={elsewhereMark} aria-hidden="true" />
+          <span className="desktop-switcher-badge" data-kind={elsewhereMark} aria-hidden="true" />
         )}
       </button>
 
@@ -102,7 +114,6 @@ export default function DesktopSwitcher({ onNavigate }) {
             if (desktop.id !== selectedId) select(desktop.id);
             setOpen(false);
             await views?.open?.({ kind: 'agent' });
-            onNavigate?.();
           }}
           onClose={close}
           onAction={async (kind, desktop) => {

@@ -152,9 +152,21 @@ export const SCALES = {
   // Dimensions, not rhythm: the rail is as wide as its controls need to be and
   // a theme has no opinion about it. Kept here so the generated sheet still
   // carries every name the stylesheet reads.
+  //
+  // The rail and the top bar are one frame around the stage, which is whatever
+  // you are looking at: `--stage-gap` is the frame's two thin sides and
+  // `--stage-radius` its corner. `--topbar-h` is also how tall a window's own
+  // bar is, so a maximized window's bar takes the top bar's place exactly.
+  // `--stage-below` is how much of the screen lies under the stage, for what
+  // floats over it or has to clear the on-screen keyboard.
   layout: {
-    '--rail-w': '62px',
-    '--rail-control': '42px',
+    '--rail-w': '64px',
+    '--rail-control': '46px',
+    '--rail-h': '60px',
+    '--topbar-h': '44px',
+    '--stage-gap': '8px',
+    '--stage-radius': '14px',
+    '--stage-below': 'max(var(--stage-gap), env(safe-area-inset-bottom))',
     '--panel-w': '252px',
     '--header-pad': '11px 20px',
     '--content-pad': '22px 26px',
@@ -168,27 +180,6 @@ export const SCALES = {
  * on purpose, so a failure reads as a tint and not as a block of colour.
  */
 export const SOFT_ALPHA = { green: 0.12, amber: 0.12, red: 0.1, accent: 0.12 };
-
-/**
- * The veil a wallpaper is read through, per base: the stops are geometry and
- * fixed, the colour is the theme's `--scrim`.
- *
- * This is derived here rather than written in `_desk.scss` with `var()` stops
- * because a gradient whose stops come from a custom property loses Chrome's
- * dithering: the same colours, but banded across a photograph. Emitted with
- * literal stops, it renders exactly as the hand-written one did and still
- * follows the theme, which is what a derived token is for.
- */
-export const VEIL = {
-  light: { angle: '100deg', stops: [[0.5], [0.14, '40%'], [0.06, '62%'], [0.34]] },
-  dark: { angle: '100deg', stops: [[0.72], [0.42, '40%'], [0.34, '62%'], [0.6]] },
-};
-
-/** The same veil with the dimming turned off: present, but barely. */
-export const VEIL_PLAIN = {
-  light: { angle: '100deg', stops: [[0.24], [0.04, '45%'], [0.16]] },
-  dark: { angle: '100deg', stops: [[0.42], [0.08, '45%'], [0.28]] },
-};
 
 /** The colours the stylesheet also needs as bare channels, for `rgba(…)`. */
 export const CHANNEL_TOKENS = ['--scrim', '--glass', '--on-wall'];
@@ -253,7 +244,7 @@ export function derive(tokens, base) {
 
   // Channel companions for the three colours that are almost always drawn at
   // an alpha: `rgba(var(--scrim-rgb), 0.5)` is the form the stylesheet already
-  // used, so a veil over a photograph composites and interpolates exactly as it
+  // used, so shade over a photograph composites and interpolates exactly as it
   // did. `color-mix()` reaches the same colour but not the same gradient --
   // Chrome interpolates the mixed stops differently, and over a wallpaper that
   // shows as a shift across the whole picture.
@@ -262,19 +253,6 @@ export function derive(tokens, base) {
     if (!value) continue;
     const rgb = parse(value);
     if (rgb) out[`${name}-rgb`] = [rgb.r, rgb.g, rgb.b].map((c) => Math.round(c * 255)).join(', ');
-  }
-
-  const veil = (recipe) =>
-    `linear-gradient(${recipe.angle}, ` +
-    recipe.stops
-      .map(([opacity, position]) =>
-        [withAlpha(tokens['--scrim'], opacity), position].filter(Boolean).join(' '),
-      )
-      .join(', ') +
-    ')';
-  if (tokens['--scrim'] && VEIL[base]) {
-    out['--veil'] = veil(VEIL[base]);
-    out['--veil-plain'] = veil(VEIL_PLAIN[base]);
   }
 
   for (const [alias, canonical] of Object.entries(ALIASES)) {

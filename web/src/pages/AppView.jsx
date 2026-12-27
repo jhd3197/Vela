@@ -15,6 +15,7 @@ import AppSettingsDrawer from '../components/AppSettingsDrawer.jsx';
 import { PermissionNotice } from '../components/AppPermissions.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import useAppFrame from '../desktops/view-lifecycle.js';
+import { useFillStage } from '../shell/stage.js';
 import { useTopBarItems } from '../shell/TopBarProvider.jsx';
 import useViewport from '../hooks/useViewport.js';
 import { intersectRect, occlusionOf, visibleRect } from '../viewport.js';
@@ -68,6 +69,11 @@ function Workspace({ id, retry }) {
     : requestedMode === 'seamless' && compact
       ? 'compact'
       : requestedMode;
+  // Everything but `seamless` is hosted by the shell: the rail names and selects
+  // the app; the bar above the frame carries the app's own controls, and stands
+  // where the top bar was.
+  const hosted = mode !== 'seamless';
+  useFillStage(hosted ? 'page' : null);
   const [menu, setMenu] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dirty, setDirty] = useState({ dirty: false, canSave: false });
@@ -108,11 +114,23 @@ function Workspace({ id, retry }) {
   // current one.
   const contextRef = useRef(() => ({}));
   const topbar = useTopBarItems();
+  // The app's own tabs, once it has handed them over for the bar.
+  const [tabs, setTabs] = useState(null);
 
   // The session, the bridge and their teardown are shared with the desktop's
   // windows: two copies of "open a session, attach a bridge, revoke on the way
   // out" would be two places for the revoke to be forgotten.
-  const { session, ready, error, setError, save, updateContext, disconnect } = useAppFrame({
+  const {
+    session,
+    ready,
+    error,
+    setError,
+    save,
+    updateContext,
+    disconnect,
+    chooseTab,
+    runTabAction,
+  } = useAppFrame({
     appId: id,
     enabled: running && isolated,
     frameRef: frame,
@@ -129,6 +147,13 @@ function Workspace({ id, retry }) {
     // They still clear when the bridge does; there is simply no window for
     // clicking one to raise, which is right — you are already in the app.
     onTopBarItems: (items) => topbar.publish(`page:${id}`, id, items),
+    // An app that has the whole screen to itself has no bar to put them in, so
+    // it is told that they are not showing and keeps drawing its own.
+    onTabs: (state) => {
+      const drawn = Boolean(state) && hosted;
+      setTabs(drawn ? { ...state, choose: chooseTab, act: runTabAction } : null);
+      return drawn;
+    },
   });
 
   // The shared service already coalesces viewport events; the app only needs
@@ -256,7 +281,8 @@ function Workspace({ id, retry }) {
       state={pillState}
       loading={loading}
       appearance={appearance}
-      onBack={requestLeave}
+      tabs={tabs}
+      onLeaveBar={() => frame.current?.focus()}
       onClose={requestLeave}
       pinned={pinned.includes(id)}
       onPin={() => pinApp(id)}
@@ -271,9 +297,6 @@ function Workspace({ id, retry }) {
       onStop={() => runAction(id, 'stop')}
     />
   );
-  // Everything but `seamless` is hosted by the shell: the rail names and selects
-  // the app; the title bar above the frame carries the app's own controls.
-  const hosted = mode !== 'seamless';
   const content = (
     <div className={`appview appview-${mode}${hosted ? ' appview-hosted' : ''}`}>
       {mode === 'seamless' && (
@@ -481,19 +504,13 @@ function Workspace({ id, retry }) {
     </div>
   );
   if (!hosted) return content;
-  // The rail already names and selects the open app; the hosted workspace gives
-  // it a real title bar of its own — back, identity, state, its actions and a
-  // window menu — instead of a second contextual header. The rail stays on
-  // screen at phone widths, so switching apps is one tap away while the app's
-  // own panes change beneath. A seamless app asked to show the bar can hide it
-  // again from the window menu.
+  // The rail already names and selects the open app, and the bar above it is the
+  // one its window has. The rail stays on screen at phone widths, so switching
+  // apps is one tap away while the app's own panes change beneath. A seamless
+  // app asked to show the bar can hide it again from the app menu.
   return (
     <Shell>
-      <div
-        className={`workspace-main app-workspace app-workspace-${mode}${
-          appearance === 'dark' ? ' app-workspace-dark' : ''
-        }`}
-      >
+      <div className={`workspace-main app-workspace app-workspace-${mode}`}>
         {titleBar}
         <main className="workspace-content workspace-content-fixed">{content}</main>
       </div>

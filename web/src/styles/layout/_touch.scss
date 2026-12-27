@@ -12,6 +12,21 @@
     padding: var(--space-2) var(--space-4);
   }
 
+  /* A button that is only its icon has no words to pad, and the padding above
+     would leave the icon no width at all. */
+  .btn-icon {
+    min-width: 44px;
+    padding: 0;
+  }
+
+  /* The same for one that has dropped its label (see `_controls.scss`). */
+  @media (max-width: 640px) {
+    .btn-compact {
+      min-width: 44px;
+      padding: 0;
+    }
+  }
+
   .drawer-close {
     min-width: 44px;
     min-height: 44px;
@@ -29,7 +44,6 @@
     min-height: 44px;
   }
 
-  .tile-card,
   .group-row {
     touch-action: manipulation;
   }

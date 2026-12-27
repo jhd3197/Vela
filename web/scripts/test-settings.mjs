@@ -281,8 +281,8 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', (error) => errors.push(error.message));
-  // On a wide screen Settings is a window on the desk: one of it, named in the
-  // rail and the top bar, closed by its own title bar rather than a Done.
+  // On a wide screen Settings is a window on the desk: one of it, named by its
+  // own bar, shown on the rail, and closed from that bar rather than by a Done.
   const win = page.locator('.window-frame', { has: page.locator('.settings-window') });
   const closeWindow = async (target = win) => {
     await target.getByRole('button', { name: 'Close Settings', exact: true }).click();
@@ -294,7 +294,10 @@ try {
   await win.waitFor();
   assert.equal(new URL(page.url()).pathname, '/', 'windows are drawn on the desk');
   assert.equal(await page.getByRole('dialog', { name: 'Settings' }).count(), 0, 'not a popup');
-  assert.equal(await page.locator('.topbar-name').innerText(), 'Settings');
+  assert.equal(await win.locator('.window-title').innerText(), 'Settings');
+  assert.equal(await page.locator('.topbar-name').count(), 0, 'and nowhere else');
+  const inRail = page.locator('.rail-foot .rail-item').first();
+  assert.equal(await inRail.getAttribute('data-state'), 'front');
   assert.equal(await win.getByRole('button', { name: 'Done', exact: true }).count(), 0);
   await win.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
@@ -338,8 +341,12 @@ try {
   await historySwitch.and(page.locator('[aria-checked="false"]:enabled')).waitFor();
   await page.waitForFunction(() => !localStorage.getItem('vela-chat'));
   assert.equal(settings.chat_history, false);
-  // Asking again brings the same window forward rather than opening a second.
-  await opener.click();
+  // Pressing its icon puts the window away, and pressing it again brings the
+  // same one back rather than opening a second.
+  await inRail.click();
+  await win.waitFor({ state: 'hidden' });
+  await inRail.click();
+  await win.waitFor();
   assert.equal(await page.locator('.settings-window').count(), 1, 'there is one Settings');
   const search = win.getByRole('searchbox', { name: 'Find a setting' });
   await search.fill('ollama');
@@ -363,14 +370,12 @@ try {
   await win.getByRole('button', { name: 'Create backup' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/');
   await closeWindow();
-  const topSearch = page.getByRole('button', { name: 'Search apps, notes and settings' });
-  await topSearch.click();
-  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('storage');
+  const topSearch = page.locator('.topbar').getByRole('searchbox', { name: 'Search' });
+  await topSearch.fill('storage');
   await page.getByRole('button', { name: 'Backups & storage Settings' }).click();
   await win.getByText('2.0 KB', { exact: true }).waitFor();
   // Asked for another section while it is open, it goes there.
-  await topSearch.click();
-  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('local ai');
+  await topSearch.fill('local ai');
   await page.getByRole('button', { name: 'Local AI Settings' }).click();
   await win.locator('.settings-nav-item[aria-current="true"]', { hasText: 'Local AI' }).waitFor();
   assert.equal(await page.locator('.settings-window').count(), 1);
@@ -539,7 +544,7 @@ try {
   await phoneDraft.fill('Draft that must survive the phone screens');
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 700 });
-    // The rail stays beside Ask on a phone, so Settings is reached from it; the
+    // The rail stays under Ask on a phone, so Settings is reached from it; the
     // unsent question stays mounted behind the whole journey.
     await page.locator('.rail').getByRole('button', { name: 'Settings', exact: true }).click();
     await dialog.waitFor();
@@ -1081,7 +1086,7 @@ try {
   console.log('PASS: shared folders with long names and the default Downloads folder on a phone');
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: settings as one desk window (named in the top bar and rail, raised at the asked-for section, kept across reloads), the update check with its privacy copy and switch, the backup schedule and a confirmed restore, Health checks with Run now and Repair, saves and rollback, category search, Escape leaving a window open, deep links, the developer-tools preference across reloads/tabs/denied storage, the phone screens with Back and Escape, and 320/390/430/768/860/861/1440, short landscape, 200% zoom, reduced motion and an open keyboard keeping one draft',
+    'PASS: settings as one desk window (named by its bar and shown on the rail, raised at the asked-for section, kept across reloads), the update check with its privacy copy and switch, the backup schedule and a confirmed restore, Health checks with Run now and Repair, saves and rollback, category search, Escape leaving a window open, deep links, the developer-tools preference across reloads/tabs/denied storage, the phone screens with Back and Escape, and 320/390/430/768/860/861/1440, short landscape, 200% zoom, reduced motion and an open keyboard keeping one draft',
   );
 } finally {
   await browser.close();

@@ -9,12 +9,17 @@
 // Minimize, maximize and close are three different things here, and stay three
 // different things all the way down: minimize is presentation, maximize is the
 // arrangement, and close is the only one that ends a view.
+//
+// A maximized window takes the top bar's place too (`shell/stage.js`), so there
+// is one bar over it and not two. On a phone every window is like that, there
+// is one at a time, and it is only ever one that phone went to.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toneStyle } from '../appTint.js';
 import AppIcon from '../components/AppIcon.jsx';
 import { useSettingsPopup } from '../components/SettingsProvider.jsx';
 import Settings from '../pages/Settings.jsx';
-import { coreById } from '../navigation.js';
 import { hostSurfaceName } from '../shell/focus.js';
+import { useFillStage } from '../shell/stage.js';
 import { useApps } from '../store.jsx';
 import AgentWindow from './AgentWindow.jsx';
 import AppWindow from './AppWindow.jsx';
@@ -25,6 +30,8 @@ import WindowFrame from './WindowFrame.jsx';
 import GenieOverlay from './motion/GenieOverlay.jsx';
 import useWindowMotion from './motion/useWindowMotion.js';
 import useFrameFocus from './useFrameFocus.js';
+import usePhoneWindow from './usePhoneWindow.js';
+import { viewColor, viewTile } from './view-tile.js';
 import WindowSwitcher from './WindowSwitcher.jsx';
 import { useAppsOverlay } from './apps-overlay-context.js';
 import { chosenWindow, openSwitcher, stepSwitcher, verticalCommand } from './window-commands.js';
@@ -36,6 +43,9 @@ import { fallbackStyle } from './motion/genie-fallback.js';
 import { panes } from './snap.js';
 import {
   SPLIT_MIN_WIDTH,
+  isPlaced,
+  isUncovered,
+  maximizedBounds,
   placeView,
   restorePatch,
   splitBounds,
@@ -89,25 +99,10 @@ function labelFor(view, apps) {
   return 'Agent';
 }
 
-/** The mark a window carries in its title bar: the app's, or Vela's own tool's. */
+/** The mark a window carries in its bar: the app's, or Vela's own tool's. */
 function iconFor(view, apps, name, size = 20) {
-  if (view.kind === 'app' || view.kind === 'surface') {
-    // A surface names an app exactly like an app view does, and carries its mark.
-    return (
-      <AppIcon
-        app={apps?.find((app) => app.id === view.appId) || { id: view.appId, name }}
-        size={size}
-      />
-    );
-  }
-  const core = view.kind === 'host' ? coreById(view.surface) : null;
-  if (!core) return null;
-  return (
-    <AppIcon
-      app={{ id: core.id, name: core.label, glyph: core.icon, color: core.color }}
-      size={size}
-    />
-  );
+  const tile = viewTile(view, apps, name);
+  return tile ? <AppIcon app={tile} size={size} /> : null;
 }
 
 export default function DesktopViewHost({ views, desktop }) {
@@ -124,12 +119,22 @@ export default function DesktopViewHost({ views, desktop }) {
   // A cold launch's wait belongs to the window's chrome: the app inside says
   // it is still starting and the frame draws the hairline and the label.
   const [busy, setBusy] = useState({});
+  // The tabs each app handed over for its window's bar.
+  const [tabs, setTabs] = useState({});
   const confirm = useConfirm();
+  const { phone, shown: phoneShows } = usePhoneWindow();
   // Which half a drag is currently offering, and the divider position being
   // previewed. Both are local: the person is still deciding.
   const [snapping, setSnapping] = useState(null);
   const [ratioPreview, setRatioPreview] = useState(null);
   const frames = useRef(new Map());
+  // Every window that has been drawn, with where it last was. It stays in the
+  // page until it is closed: putting it away, or another one covering the desk,
+  // is presentation, and must not end what somebody typed into it.
+  const kept = useRef(new Map());
+  // How the content of a window reports back, one set per window that never
+  // changes: an effect in there runs again whenever the callback it calls does.
+  const reports = useRef(new Map());
   // Presentation only. None of this touches an app's process, its session or an
   // agent's task: a minimized remote view is a view the owner is not looking
   // at, and the page it was showing is still open, still observed and still
@@ -156,6 +161,23 @@ export default function DesktopViewHost({ views, desktop }) {
     if (!frames.current.has(viewId)) frames.current.set(viewId, { current: null });
     return frames.current.get(viewId);
   }, []);
+
+  const reportsFor = (viewId) => {
+    if (!reports.current.has(viewId)) {
+      const into = (update) => (value) =>
+        update((previous) =>
+          previous[viewId] === value ? previous : { ...previous, [viewId]: value },
+        );
+      reports.current.set(viewId, {
+        onDirty: into(setDirty),
+        onDisconnect: () => into(setDirty)(null),
+        onBusy: into(setBusy),
+        onTabs: into(setTabs),
+        onLeaveBar: () => frames.current.get(viewId)?.current?.focus(),
+      });
+    }
+    return reports.current.get(viewId);
+  };
 
   const onMove = useCallback(
     (viewId) =>
@@ -202,7 +224,7 @@ export default function DesktopViewHost({ views, desktop }) {
   // The layout change happens first and unconditionally — somebody asked for
   // the window to be minimized, so it is minimized — and the picture follows.
   const putAway = useCallback(
-    (view, index) => {
+    (view) => {
       const minimized = Boolean(view.window?.minimized);
       // Where the window is, or where it is about to be. A minimized window is
       // not placed anywhere at all — that is what minimized means — so asking
@@ -211,12 +233,17 @@ export default function DesktopViewHost({ views, desktop }) {
       // the restore itself will use.
       const size = windowOptionsFor(view, apps).defaultSize || null;
       const bounds = minimized
-        ? restorePatch(view, area, index, size).bounds
-        : placeView(view, { layout: views.layout, area, index, size });
+        ? restorePatch(view, area, size).bounds
+        : placeView(view, {
+            layout: views.layout,
+            area,
+            size,
+            uncovered: isUncovered(view, views.ordered, views.layout),
+          });
       motion.animate(view, minimized ? 'expand' : 'collapse', {
         icon: anchorFor(view.id, host.current),
         bounds,
-        apply: () => (minimized ? views.restore(view, index, size) : views.minimize(view)),
+        apply: () => (minimized ? views.restore(view, size) : views.minimize(view)),
       });
     },
     [apps, area, motion, views],
@@ -241,12 +268,11 @@ export default function DesktopViewHost({ views, desktop }) {
     if (!asked || !area.width || handled.current === asked.nonce) return;
     handled.current = asked.nonce;
     const current = perform.current;
-    const index = current.views.ordered.findIndex((view) => view.id === asked.viewId);
-    const view = index === -1 ? null : current.views.ordered[index];
+    const view = current.views.ordered.find((entry) => entry.id === asked.viewId);
     // A window that has been closed since the ask is not an error; it is just
     // nothing to do. Clearing it either way keeps a stale ask from sitting
     // there and firing at the next window to take that id's place.
-    if (view) current.putAway(view, index);
+    if (view) current.putAway(view);
     current.views.clearWindowMotion(asked.nonce);
   }, [asked, area.width]);
 
@@ -278,11 +304,10 @@ export default function DesktopViewHost({ views, desktop }) {
 
   const bringBack = useCallback(
     (viewId) => {
-      const index = views.ordered.findIndex((view) => view.id === viewId);
-      const view = views.ordered[index];
+      const view = views.ordered.find((entry) => entry.id === viewId);
       if (!view) return;
       if (view.window?.minimized) {
-        putAway(view, index);
+        putAway(view);
         views.select(viewId);
       } else {
         focusView(viewId);
@@ -376,9 +401,8 @@ export default function DesktopViewHost({ views, desktop }) {
     const selectedView = () => {
       const { views: current } = keyboard.current;
       const id = current.layout.selectedView;
-      const index = current.ordered.findIndex((view) => view.id === id);
-      const view = current.ordered[index];
-      return view && !view.window?.minimized ? { view, index } : null;
+      const view = current.ordered.find((entry) => entry.id === id);
+      return view && !view.window?.minimized ? view : null;
     };
 
     const onKeyDown = (event) => {
@@ -419,16 +443,15 @@ export default function DesktopViewHost({ views, desktop }) {
         return;
       }
 
-      const target = selectedView();
-      if (!target) return;
-      const { view, index } = target;
+      const view = selectedView();
+      if (!view) return;
       const options = windowOptionsFor(view, now.apps);
       const maximizable = options.maximizable !== false;
       if (matches(event, 'maximize') || matches(event, 'minimize')) {
         event.preventDefault();
         const direction = matches(event, 'maximize') ? 1 : -1;
         const command = verticalCommand(now.views.layout, view.id, direction, { maximizable });
-        if (command === 'minimize') now.putAway(view, index);
+        if (command === 'minimize') now.putAway(view);
         else if (command) now.views.maximize(view, { maximizable });
         return;
       }
@@ -494,9 +517,32 @@ export default function DesktopViewHost({ views, desktop }) {
 
   keyboard.current.requestClose = requestClose;
 
+  // A phone's one window is the whole stage, whatever arrangement the desktop
+  // was left in on a bigger screen.
+  const layout = phone
+    ? {
+        ...views.layout,
+        arrangement: 'maximized',
+        maximizedView: phoneShows?.id || null,
+        selectedView: phoneShows?.id || null,
+      }
+    : views.layout;
+  // The window with the stage to itself, once it has arrived: while it is still
+  // on its way there the top bar is still the one on screen.
+  const filling =
+    layout.arrangement === 'maximized' &&
+    area.width > 0 &&
+    views.ordered.some(
+      (view) =>
+        view.id === layout.maximizedView &&
+        (phone || !view.window?.minimized) &&
+        motion.animatingViewId !== view.id &&
+        motion.fallback?.viewId !== view.id,
+    );
+  useFillStage(filling ? 'window' : null);
+
   if (!views.loaded || !views.ordered.length) return null;
 
-  const { layout } = views;
   // A split that is too narrow to show as two is still a split. It is drawn as
   // one pane at a time; the divider, the empty slots and the snap preview all
   // belong to the wide presentation and are not drawn here.
@@ -508,6 +554,8 @@ export default function DesktopViewHost({ views, desktop }) {
   // In a stable order, each carrying the depth its stack gives it. Drawing
   // them in stack order would mean raising a window moved its element, which
   // reloads the iframe inside it — see `stackLayers`.
+  const open = new Set(views.ordered.map((view) => view.id));
+  for (const id of kept.current.keys()) if (!open.has(id)) kept.current.delete(id);
   const framesToRender = stackLayers(views.ordered)
     .map(({ view, depth }) => {
       // A window with no picture of itself travels in person: the arrangement
@@ -516,28 +564,34 @@ export default function DesktopViewHost({ views, desktop }) {
       if (travelling?.viewId === view.id) {
         return { view, depth, bounds: travelling.bounds, travel: fallbackStyle(travelling) };
       }
+      if (phone) {
+        const bounds = view.id === phoneShows?.id ? maximizedBounds(area) : null;
+        return { view, depth, bounds };
+      }
       return {
         view,
         depth,
         bounds: placeView(view, {
           layout: drawn,
           area,
-          index: depth,
           size: windowOptionsFor(view, apps).defaultSize || null,
+          uncovered: isUncovered(view, views.ordered, layout),
         }),
       };
     })
-    // Surface mode, nested windows and the producer's refresh clock live in
-    // React. Keep those mounted while minimized or covered by the animation.
-    .filter(
-      (entry) =>
-        entry.view.kind === 'surface' || (entry.bounds && motion.animatingViewId !== entry.view.id),
-    );
+    .map((entry) => {
+      const away = !entry.bounds || motion.animatingViewId === entry.view.id;
+      if (!away) kept.current.set(entry.view.id, entry.bounds);
+      return { ...entry, away, bounds: entry.bounds || kept.current.get(entry.view.id) || null };
+    })
+    // A surface keeps its mode, its nested windows and the producer's refresh
+    // clock from the start, so it is here before it is first drawn.
+    .filter(({ view, away }) => !away || kept.current.has(view.id) || view.kind === 'surface');
   const openElsewhere = views.ordered
     .filter((view) => !view.window?.minimized)
     .map((view) => ({ id: view.id, label: labelFor(view, apps) }));
 
-  const menuFor = (view, depth) => {
+  const menuFor = (view) => {
     const options = windowOptionsFor(view, apps);
     const maximized = layout.arrangement === 'maximized' && layout.maximizedView === view.id;
     // The three controls again, with the keys that do the same: a menu is where
@@ -546,7 +600,7 @@ export default function DesktopViewHost({ views, desktop }) {
       {
         label: 'Minimize',
         shortcut: comboLabel('minimize'),
-        onSelect: () => putAway(view, depth),
+        onSelect: () => putAway(view),
       },
     ];
     if (options.maximizable !== false) {
@@ -622,21 +676,27 @@ export default function DesktopViewHost({ views, desktop }) {
 
   return (
     <div className="view-host" ref={host}>
-      {framesToRender.map(({ view, depth, bounds, travel }) => {
-        const hidden = !bounds || motion.animatingViewId === view.id;
+      {framesToRender.map(({ view, depth, bounds, away, travel }) => {
         const held = dragging?.id === view.id ? dragging.bounds : bounds;
-        const maximized = layout.arrangement === 'maximized' && layout.maximizedView === view.id;
+        const maximized =
+          layout.arrangement === 'maximized' && layout.maximizedView === view.id && !travel;
         // A window in flight is placed by the motion, not by the pointer.
-        const placed = layout.arrangement !== 'floating' || Boolean(travel);
+        const placed = isPlaced(view.id, layout) || Boolean(travel);
         const options = windowOptionsFor(view, apps);
         const name = labelFor(view, apps);
+        const report = reportsFor(view.id);
         return (
           <WindowFrame
             key={view.id}
             title={name}
             icon={iconFor(view, apps, name)}
-            bounds={hidden ? null : held}
+            tones={toneStyle(viewColor(view, apps))}
+            tabs={tabs[view.id] || null}
+            onLeaveBar={report.onLeaveBar}
+            bounds={held}
+            away={away}
             area={area}
+            phone={phone}
             selected={layout.selectedView === view.id}
             maximized={maximized}
             depth={depth}
@@ -651,8 +711,9 @@ export default function DesktopViewHost({ views, desktop }) {
             onMove={onMove(view.id)}
             onDragPoint={onDragPoint(view.id)}
             onMaximizeHover={options.resizable !== false ? hoverMaximize(view.id) : undefined}
-            actions={menuFor(view, depth)}
-            onMinimize={() => putAway(view, depth)}
+            actions={menuFor(view)}
+            // Leaving a window on a phone leaves it as it is everywhere else.
+            onMinimize={() => (phone ? views.goTo(null) : putAway(view))}
             onMaximize={() => views.maximize(view, { maximizable: options.maximizable !== false })}
             onClose={() => requestClose(view)}
           >
@@ -660,9 +721,10 @@ export default function DesktopViewHost({ views, desktop }) {
               <AppWindow
                 view={view}
                 frameRef={frameFor(view.id)}
-                onDirty={(state) => setDirty((previous) => ({ ...previous, [view.id]: state }))}
-                onDisconnect={() => setDirty((previous) => ({ ...previous, [view.id]: null }))}
-                onBusy={(state) => setBusy((previous) => ({ ...previous, [view.id]: state }))}
+                onDirty={report.onDirty}
+                onDisconnect={report.onDisconnect}
+                onBusy={report.onBusy}
+                onTabs={report.onTabs}
               />
             ) : view.kind === 'host' && view.surface === 'settings' ? (
               // Owner chrome in a window, like the agent window below: the
@@ -679,7 +741,7 @@ export default function DesktopViewHost({ views, desktop }) {
             ) : view.kind === 'surface' ? (
               // A document the hub fetches through the owning app's connection
               // and draws itself. Nothing app-supplied executes in here.
-              <SurfaceWindow view={view} desktopId={view.desktopId} hidden={hidden} />
+              <SurfaceWindow view={view} desktopId={view.desktopId} hidden={away} />
             ) : (
               <div className="window-state" role="status">
                 <p>This kind of window is not available yet.</p>

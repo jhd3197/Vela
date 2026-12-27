@@ -318,23 +318,33 @@ try {
       0,
       `${size.label}: no hamburger`,
     );
-    const beside = await page.evaluate(() => {
+    // At these widths the rail is a row along the bottom, where a thumb is, and
+    // the page has the whole width above it.
+    const below = await page.evaluate(() => {
       const rail = document.querySelector('.rail').getBoundingClientRect();
       const main = document.querySelector('.workspace-main').getBoundingClientRect();
       const settings = [...document.querySelectorAll('.rail-foot button')].pop();
+      const utility = settings.getBoundingClientRect();
       return {
-        railRight: rail.right,
-        mainLeft: main.left,
+        railTop: rail.top,
+        railBottom: rail.bottom,
+        railWidth: rail.width,
+        mainBottom: main.bottom,
         mainWidth: main.width,
-        utilityBottom: settings.getBoundingClientRect().bottom,
+        utilityRight: utility.right,
+        utilityBottom: utility.bottom,
+        width: innerWidth,
         height: innerHeight,
       };
     });
-    assert.ok(beside.railRight <= beside.mainLeft + 1, `${size.label}: ${JSON.stringify(beside)}`);
-    assert.ok(beside.mainWidth >= 240, `${size.label}: ${JSON.stringify(beside)}`);
+    const measured = `${size.label}: ${JSON.stringify(below)}`;
+    assert.ok(below.mainBottom <= below.railTop + 1, `the page ends above the rail, ${measured}`);
+    assert.ok(below.railBottom <= below.height + 1, `the rail is on screen, ${measured}`);
+    assert.ok(below.railWidth >= below.width - 1, `the rail is a row, ${measured}`);
+    assert.ok(below.mainWidth >= below.width - 24, `the page has the width, ${measured}`);
     assert.ok(
-      beside.utilityBottom <= beside.height + 1,
-      `${size.label}: the rail's utilities stay reachable ${JSON.stringify(beside)}`,
+      below.utilityRight <= below.width + 1 && below.utilityBottom <= below.height + 1,
+      `the rail's utilities stay reachable, ${measured}`,
     );
     await noOverflow(size.label);
   }

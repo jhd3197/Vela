@@ -3,9 +3,11 @@ import { ID_MARKS } from '../appArtworkKey.js';
 import { tileColor, tileTones } from '../appTint.js';
 import { appArtwork } from './appArtwork.jsx';
 
-// The app tile. Colour comes from the app's declared identity and the
-// silhouette from its own artwork, so two apps are told apart by shape first
-// and hue second — both still legible at rail size. The artwork is decorative,
+// The app tile: the app's own colour, solid, with a white mark on it. That is
+// what the icons apps ship look like, so one Vela draws for an app without an
+// icon, and for Vela's own tools, belongs in the same row. The silhouette comes
+// from the app's own artwork, so two apps are told apart by shape first and hue
+// second — both still legible at rail size. The artwork is decorative,
 // so the tile stays hidden from screen readers and every control that uses it
 // keeps its own accessible name.
 export default function AppIcon({ app, size = 44, plain, badge }) {
@@ -20,7 +22,7 @@ export default function AppIcon({ app, size = 44, plain, badge }) {
   const style = {
     width: size,
     height: size,
-    borderRadius: Math.max(8, size * 0.29),
+    borderRadius: Math.max(5, size * 0.28),
   };
   // A badge is a count an app puts on its own icon. It is three characters at
   // most, so it is drawn rather than truncated, and it stays out of the
@@ -28,12 +30,8 @@ export default function AppIcon({ app, size = 44, plain, badge }) {
   // own name, and that is where the count belongs so it is read once.
   const count = typeof badge === 'string' ? badge.trim().slice(0, 3) : '';
   if (tones) {
-    style['--tile-mark'] = tones.mark;
-    style['--tile-wash'] = tones.wash;
-    style['--tile-line'] = tones.line;
-    style['--tile-mark-dark'] = tones.markDark;
-    style['--tile-wash-dark'] = tones.washDark;
-    style['--tile-line-dark'] = tones.lineDark;
+    style['--tile'] = tones.tile;
+    style['--tile-ink'] = tones.ink;
   }
 
   const countBadge = count ? (
@@ -65,7 +63,7 @@ export default function AppIcon({ app, size = 44, plain, badge }) {
     <span className={`appicon${isPlain ? ' appicon-plain' : ''}`} style={style} aria-hidden="true">
       {countBadge}
       {Glyph ? (
-        <Glyph size={mark} weight="regular" />
+        <Glyph size={mark} weight="fill" />
       ) : (
         <svg
           viewBox="0 0 96 96"

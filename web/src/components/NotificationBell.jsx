@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSettingsPopup } from './SettingsProvider.jsx';
 import { Bell, ChartBar, Flask, PaperPlaneTilt, WarningCircle } from '@phosphor-icons/react';
 import { api, relTime } from '../api.js';
-import { useOperationsContext } from '../operations/OperationsProvider.jsx';
+import useNeedsYou from '../desk/useNeedsYou.js';
 import OperationsList from '../operations/OperationsList.jsx';
 import { readLocal, writeLocal } from '../storage.js';
+import AppIcon from './AppIcon.jsx';
+import Button from './ui/Button.jsx';
 
 const POLL_INTERVAL = 30000;
 const SEEN_KEY = 'vela-notifications-seen';
@@ -20,15 +22,46 @@ const KIND_META = {
 
 const getSeenAt = () => readLocal(SEEN_KEY, '');
 
+// One app that asked for somebody: what it said, and the two things to do about
+// it. Opening it closes the panel, because the answer is in the app.
+function AppAsking({ item, onOpen }) {
+  return (
+    <li className="notif-app">
+      {item.app ? <AppIcon app={item.app} size={32} /> : null}
+      <span className="notif-item-text">
+        <span className="notif-item-title">{item.text}</span>
+        <span className="notif-item-sub">{item.name}</span>
+      </span>
+      <span className="notif-app-actions">
+        <Button size="small" variant="ghost" onClick={item.later}>
+          Later
+        </Button>
+        {item.open ? (
+          <Button
+            size="small"
+            onClick={() => {
+              onOpen();
+              item.open();
+            }}
+          >
+            Open
+          </Button>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
 // Live notification bell: the hub's recent-events feed, badged for anything
-// newer than the last time the panel was opened, and — above it — whatever is
-// waiting on a person right now, from the one list the rail's dot, the desk
-// and the System page also read. An event is something that happened; an
-// operation is something that has not finished, and the second is what a badge
-// is actually for.
+// newer than the last time the panel was opened, and, above it, whatever is
+// waiting on a person right now, from the one list the desk also reads. An
+// event is something that happened; what needs somebody has not finished, and
+// that is what a badge is actually for.
 export default function NotificationBell() {
   const { openSettings } = useSettingsPopup();
-  const { needsAttention } = useOperationsContext();
+  const { items: needs } = useNeedsYou();
+  const asking = needs.filter((item) => !item.operation);
+  const waiting = needs.filter((item) => item.operation).map((item) => item.operation);
   const { data } = useResource(api.getNotifications, { intervalMs: POLL_INTERVAL });
   const items = data?.notifications ?? null;
   const [open, setOpen] = useState(false);
@@ -57,7 +90,7 @@ export default function NotificationBell() {
   }, [items, seenAt]);
   // Opening the panel marks the events as seen; it does not answer anything,
   // so what needs a person keeps counting until it is dealt with.
-  const unread = unseen + needsAttention.length;
+  const unread = unseen + needs.length;
 
   const toggle = () => {
     setOpen((prev) => {
@@ -82,44 +115,50 @@ export default function NotificationBell() {
         aria-expanded={open}
         onClick={toggle}
       >
-        <Bell size={17} weight={unread > 0 ? 'fill' : 'regular'} />
-        {unread > 0 && <span className="notif-badge">{unread > 9 ? '9+' : unread}</span>}
+        <Bell size={19} aria-hidden="true" />
+        {unread > 0 && <span className="notif-badge" />}
       </button>
       {open && (
         <div className="notif-pop" role="dialog" aria-label="Notifications">
-          <div className="notif-head">
-            <h2>Notifications</h2>
-          </div>
-          {needsAttention.length > 0 && (
+          {needs.length > 0 && (
             <div className="notif-attention">
-              <h3 className="notif-section">Needs you</h3>
-              <OperationsList operations={needsAttention} />
+              <h2 className="notif-section">Needs you</h2>
+              {asking.length > 0 && (
+                <ul className="notif-apps">
+                  {asking.map((item) => (
+                    <AppAsking key={item.key} item={item} onOpen={() => setOpen(false)} />
+                  ))}
+                </ul>
+              )}
+              {waiting.length > 0 && <OperationsList operations={waiting} />}
             </div>
           )}
-          {items === null && <p className="notif-empty">Checking…</p>}
-          {items !== null && items.length === 0 && (
-            <p className="notif-empty">No notifications yet.</p>
-          )}
-          {items !== null && items.length > 0 && (
-            <ul className="notif-list">
-              {items.slice(0, MAX_ITEMS).map((n, i) => {
-                const meta = KIND_META[n.kind] || { icon: Bell, label: n.kind || 'Event' };
-                const Icon = meta.icon;
-                return (
-                  <li key={`${n.timestamp}-${i}`} className="notif-item">
-                    <span className="notif-item-icon">
-                      <Icon size={14} />
-                    </span>
-                    <span className="notif-item-text">
-                      <span className="notif-item-title">{n.title}</span>
-                      <span className="notif-item-sub">
-                        {meta.label} · {relTime(n.timestamp)}
+          {items?.length > 0 && (
+            <>
+              <h2 className="notif-section">Notifications</h2>
+              <ul className="notif-list">
+                {items.slice(0, MAX_ITEMS).map((n, i) => {
+                  const meta = KIND_META[n.kind] || { icon: Bell, label: n.kind || 'Event' };
+                  const Icon = meta.icon;
+                  return (
+                    <li key={`${n.timestamp}-${i}`} className="notif-item">
+                      <span className="notif-item-icon">
+                        <Icon size={14} />
                       </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                      <span className="notif-item-text">
+                        <span className="notif-item-title">{n.title}</span>
+                        <span className="notif-item-sub">
+                          {meta.label} · {relTime(n.timestamp)}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {!items?.length && needs.length === 0 && (
+            <p className="notif-empty">{items ? 'Nothing right now.' : 'Checking…'}</p>
           )}
           <button
             type="button"

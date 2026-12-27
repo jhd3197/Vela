@@ -22,7 +22,8 @@ import { createBridge } from '../bridge/host.js';
  * on the frame's measured box, which is not known until after it has rendered,
  * and re-creating the bridge every time the window moved would reload the app.
  *
- * Returns `{ session, ready, error, save, updateContext, clearError }`.
+ * Returns `{ session, ready, error, setError, save, updateContext, disconnect,
+ * chooseTab, runTabAction }`.
  */
 export default function useAppFrame({
   appId,
@@ -41,6 +42,9 @@ export default function useAppFrame({
   // sends when it closes. Dashboard windows and app pages provide this.
   // The agent host has no top bar.
   onTopBarItems,
+  // The app's own tabs, for the bar of the window or page it is in. Called with
+  // null when the app is gone; returning false says this bar is not showing.
+  onTabs,
   // Open a surface window for `{ appId, source, title }`. Provided by the
   // dashboard's window, where the active desktop and an owner session are;
   // the agent host passes nothing and the bridge refuses the operation there.
@@ -53,8 +57,16 @@ export default function useAppFrame({
   const bridge = useRef(null);
   // Held in refs so a changed callback does not tear the bridge down and
   // reload the app underneath the person using it.
-  const handlers = useRef({ onDirty, onNavigate, onReady, onError, onTopBarItems, onOpenSurface });
-  handlers.current = { onDirty, onNavigate, onReady, onError, onTopBarItems, onOpenSurface };
+  const handlers = useRef({});
+  handlers.current = {
+    onDirty,
+    onNavigate,
+    onReady,
+    onError,
+    onTopBarItems,
+    onTabs,
+    onOpenSurface,
+  };
 
   useEffect(() => {
     if (provided) return undefined;
@@ -108,6 +120,7 @@ export default function useAppFrame({
       onTopBarItems: handlers.current.onTopBarItems
         ? (items) => handlers.current.onTopBarItems?.(items)
         : undefined,
+      onTabs: handlers.current.onTabs ? (state) => handlers.current.onTabs?.(state) : undefined,
       onOpenSurface: handlers.current.onOpenSurface
         ? (request) => handlers.current.onOpenSurface?.(request)
         : undefined,
@@ -138,6 +151,9 @@ export default function useAppFrame({
     return bridge.current.save();
   }, []);
 
+  const chooseTab = useCallback((id) => bridge.current?.chooseTab(id), []);
+  const runTabAction = useCallback((id) => bridge.current?.runTabAction(id), []);
+
   /**
    * Tear the bridge down without ending the view.
    *
@@ -150,5 +166,15 @@ export default function useAppFrame({
     bridge.current = null;
   }, []);
 
-  return { session, ready, error, setError, save, updateContext, disconnect };
+  return {
+    session,
+    ready,
+    error,
+    setError,
+    save,
+    updateContext,
+    disconnect,
+    chooseTab,
+    runTabAction,
+  };
 }

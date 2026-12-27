@@ -7,32 +7,35 @@ import { useSettingsPopup } from './SettingsProvider.jsx';
 import { useGlobalShortcuts } from '../shortcuts.js';
 import ShortcutSheet from './ui/ShortcutSheet.jsx';
 import TopBar from '../shell/TopBar.jsx';
+import { useStageFilled } from '../shell/stage.js';
 import useDocumentTitle from '../shell/useDocumentTitle.js';
 import DesktopOverview from '../desktops/DesktopOverview.jsx';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import { PHONE } from '../breakpoints.js';
 
-// The outer shell: a global top bar, and one persistent rail beside the
-// workspace. The rail stays on screen at every width, including phones, so
-// every destination and every ready app is one tap away with no hamburger step;
-// it sits beside the content rather than over it. The shell renders once around
-// every host route and never remounts on navigation. An app workspace that
-// keeps the hub's chrome renders its own `Shell` around itself so the same rail
-// names and selects it.
+// The outer shell: one frame around a stage. The rail and the top bar are the
+// frame, drawn in one material, and the stage is whatever you are looking at:
+// the desk and its painting, a page, or a window that fills it. The frame stays
+// at every width, so every destination and every pinned app is one tap away
+// with no hamburger step. On a phone the rail lies along the bottom, where a
+// thumb is, and the bar keeps to the mark, search and the bell.
 //
-// The rail runs the full height of the window, and the bar sits above the
-// workspace beside it, so the rail reads as one column rather than a strip cut
-// off by the bar. The bar is not rendered at phone widths: there the rail is the only chrome, and everything
-// the bar carries is still in the workspace header. Whether it is rendered is
-// decided here rather than hidden in CSS, so there is one owner per control per
-// layout — one bell polling, one search listening for ⌘K — instead of two
-// copies with one of them invisible.
+// The shell renders once around every host route and never remounts on
+// navigation. An app's own page renders its own `Shell` around itself so the
+// same rail names and selects it.
+//
+// A window that fills the stage brings its own bar, so the top bar gives up its
+// place and lays what is left of it over that one (see `shell/stage.js`). There
+// is no room for both on a phone, so there the app's bar simply replaces it.
+// The bar is not rendered then, rather than hidden: one bell polls and one
+// search listens for the shortcut, never two with one of them invisible.
 export default function Shell({ children }) {
   const location = useLocation();
   const { settingsOpen } = useSettingsPopup();
   const { toasts, toastProps } = useApps();
   const hasChildren = Boolean(children);
   const phone = useMediaQuery(PHONE);
+  const filled = useStageFilled();
   // One shell is mounted at a time (the routed pages, or an app workspace that
   // renders its own), so the global shortcut listener is owned here.
   const { shortcutsOpen, closeShortcuts } = useGlobalShortcuts();
@@ -41,10 +44,9 @@ export default function Shell({ children }) {
   return (
     <div className="shell-top">
       <div className="shell">
-        <div className="ambient-glow" aria-hidden="true" />
         <AppRail />
         <div className="shell-main">
-          {!phone && <TopBar />}
+          {phone && filled ? null : <TopBar />}
           <div className="workspace">{children || <Outlet />}</div>
         </div>
 

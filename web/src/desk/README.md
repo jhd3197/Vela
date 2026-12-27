@@ -18,8 +18,14 @@ What lives here:
 - `grid/DeskGrid.jsx` — the board host: measures itself, positions frames and
   drives pointer move/resize.
 - `grid/WidgetFrame.jsx` — chrome around one widget; headerless in view mode.
+- `grid/size.js` — how many whole lines fit in a card of so many rows.
 - `registry.js` — widget type registry and title derivation.
 - `widgets/primitives.jsx` — presentational pieces every widget draws with.
 - `metrics.js` — pure number helpers (aggregate, delta, formatting).
+- `summaries.js` — reading what apps published: what is stale, what is flagged,
+  and what the `today` and `agenda` widgets say about the day.
+- `AppSummariesProvider.jsx` — those summaries, loaded once for the whole
+  dashboard; `useNeedsYou.js` — what is waiting for a person, as one list.
+- `useSource.js` — one polled source, paused while the tab is hidden.
 - `editing/` — the undo/redo transaction store used by Arrange mode.
 - `tick.js` — one visibility-aware poll tick for the whole desk.

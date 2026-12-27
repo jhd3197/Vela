@@ -22,7 +22,7 @@ const HANDOFF_MS = 240;
 /** How long a wait may be before the loading state renders at all. */
 const OVERLAY_GRACE_MS = 200;
 
-export default function AppWindow({ view, frameRef, onDirty, onDisconnect, onBusy }) {
+export default function AppWindow({ view, frameRef, onDirty, onDisconnect, onBusy, onTabs }) {
   const { apps } = useApps();
   const summary = apps?.find((item) => item.id === view.appId);
   // Reload starts the session, the bridge and the frame over from nothing —
@@ -58,12 +58,22 @@ export default function AppWindow({ view, frameRef, onDirty, onDisconnect, onBus
       onDirty={onDirty}
       onDisconnect={onDisconnect}
       onBusy={onBusy}
+      onTabs={onTabs}
       onReload={() => setAttempt((value) => value + 1)}
     />
   );
 }
 
-function AppWindowContent({ view, summary, frameRef, onDirty, onDisconnect, onBusy, onReload }) {
+function AppWindowContent({
+  view,
+  summary,
+  frameRef,
+  onDirty,
+  onDisconnect,
+  onBusy,
+  onTabs,
+  onReload,
+}) {
   const { status } = useAppStatus(view.appId);
   // The top bar's right rail, for as long as this window is open. The bridge
   // sends an empty list on its way out, so nothing has to remember to clear it.
@@ -96,7 +106,7 @@ function AppWindowContent({ view, summary, frameRef, onDirty, onDisconnect, onBu
   // seamless mode and no exit control inside the frame, so there is no host
   // control to describe. The rest is the same contract.
   const contextRef = useRef(() => ({}));
-  const { session, ready, error, setError, disconnect } = useAppFrame({
+  const { session, ready, error, setError, disconnect, chooseTab, runTabAction } = useAppFrame({
     appId: view.appId,
     enabled: running && isolated,
     frameRef,
@@ -109,6 +119,8 @@ function AppWindowContent({ view, summary, frameRef, onDirty, onDisconnect, onBu
       onDirty?.(state);
     },
     onTopBarItems: (items) => topbar.publish(view.id, view.appId, items),
+    // The window's bar draws them; the app stops drawing its own.
+    onTabs: (state) => onTabs?.(state && { ...state, choose: chooseTab, act: runTabAction }),
     onOpenSurface: openSurface,
   });
 

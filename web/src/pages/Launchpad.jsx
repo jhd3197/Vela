@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowSquareOut,
@@ -10,6 +10,7 @@ import {
   SquaresFour,
   Stop,
   Trash,
+  X,
 } from '@phosphor-icons/react';
 import { useApps } from '../store.jsx';
 import { api, isProcessApp } from '../api.js';
@@ -22,7 +23,6 @@ import useSwipe from '../hooks/useSwipe.js';
 import { PHONE } from '../breakpoints.js';
 import { coreApps } from '../navigation.js';
 import { launchpadReturnTo } from '../shortcuts.js';
-import { useWallpaperBody } from '../desk/wallpaper.js';
 import WorkspacePage from '../components/WorkspacePage.jsx';
 import GlobalSearch from '../components/GlobalSearch.jsx';
 import AppIcon from '../components/AppIcon.jsx';
@@ -30,6 +30,8 @@ import ContextMenu from '../components/ui/ContextMenu.jsx';
 import AppSettingsDrawer from '../components/AppSettingsDrawer.jsx';
 import { useSettingsPopup } from '../components/SettingsProvider.jsx';
 import { addAppWidgetToDesk, firstWidget } from '../desk/addAppWidget.js';
+import { useAppSummaries } from '../desk/AppSummariesProvider.jsx';
+import { flagged } from '../desk/summaries.js';
 import { useDesktops } from '../desktops/DesktopsProvider.jsx';
 import useOpenApp from '../desktops/useOpenApp.js';
 import { useConfirm } from '../hooks/useConfirm.js';
@@ -49,10 +51,11 @@ const TABS = [
 const FREQUENT_MIN_OPENS = 5;
 const FREQUENT_MAX = 12;
 
-// The full-screen app grid. Every installed app, Vela's own tools, and a way to
-// get more, laid out as big icons over the blurred wallpaper. The hero search
-// filters the grid live and Enter opens the first match; a tile opens on click
-// and offers its actions on right-click, Shift+F10 or a long press.
+// All apps: every installed app, Vela's own tools, and a way to get more, in
+// one panel over the stage. What was there goes dark behind it and stays where
+// it is. The field at the top filters the grid live and Enter opens the first
+// match; a tile opens on click and offers its actions on right-click, Shift+F10
+// or a long press.
 // `onClose` is how the overlay host dismisses it. Without one — a page that
 // rendered it directly — it falls back to the route it was opened from, which
 // is what it always did.
@@ -70,18 +73,12 @@ export default function Launchpad({ onClose }) {
     [onClose, navigate],
   );
   const phone = useMediaQuery(PHONE);
-  // The Launchpad floats over the same picture as the desk, so it reads the
-  // selected desktop's appearance rather than keeping its own copy.
-  const { appearance: desk, selectedId } = useDesktops();
+  const { selectedId } = useDesktops();
   // What this computer is called, if the user named it. The Launchpad says it
   // at the top on a phone, where the desk's status strip cannot fit.
   const loadSettings = useCallback((options) => api.getSettings(options), []);
   const { data: settingsData } = useResource(loadSettings);
   const serverName = settingsData?.identity?.serverName || '';
-
-  // The wallpaper flags are set the same way the desk sets them, so the shell
-  // draws the picture and the rail takes its on-wallpaper ink.
-  useWallpaperBody(desk);
 
   // The tab rides in the URL, so a Launchpad opened on Updates can be linked to
   // and survives a reload the way the Marketplace's tabs do.
@@ -90,20 +87,28 @@ export default function Launchpad({ onClose }) {
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState(null); // { item, x, y }
   const [settingsApp, setSettingsApp] = useState(null);
+  const panel = useRef(null);
   const gridRef = useRef(null);
+  const scroller = useRef(null);
   const menuOpener = useRef(null);
+
+  // The keyboard goes where the eyes went, or Escape and Tab would still belong
+  // to the page underneath. On a wide screen that is the search field. On a
+  // phone a focused field brings the keyboard up over half of the grid somebody
+  // opened this to see, so there it is the panel itself.
+  useEffect(() => {
+    if (phone && !panel.current?.contains(document.activeElement)) {
+      panel.current?.focus({ preventScroll: true });
+    }
+  }, [phone]);
 
   // Which apps say they need attention, read from the summaries they publish
   // themselves — the same signal the rail uses for its amber dot.
-  const loadSummaries = useCallback((options) => api.appWidgets(options), []);
-  const { data: summaryData } = useResource(loadSummaries, { intervalMs: 60000 });
-  const attention = useMemo(() => {
-    const ids = new Set();
-    for (const entry of summaryData?.widgets || []) {
-      if (entry?.summary?.attention && !entry.snoozedUntil) ids.add(entry.appId);
-    }
-    return ids;
-  }, [summaryData]);
+  const { data: summaryData } = useAppSummaries();
+  const attention = useMemo(
+    () => new Set(flagged(summaryData?.widgets).map((entry) => entry.appId)),
+    [summaryData],
+  );
 
   // Which icons carry a count. An app publishes it on a widget summary, so the
   // first summary of its that has one wins — an app with several widgets badges
@@ -224,9 +229,12 @@ export default function Launchpad({ onClose }) {
     [needle],
   );
 
-  // Each tab is a different cut of the same set. All keeps the sections it has
-  // always had; the others are one list, because a Frequent tab split into
-  // "Apps" and "Vela" would undo the ranking that is the point of it.
+  // Each tab is a different cut of the same set. All lists every app once, and
+  // Vela's own tools after them: what is running has a tab of its own, so it is
+  // neither listed a second time above itself nor marked, which on a server that
+  // keeps its apps ready would mark nearly all of them. The others are one list,
+  // because a Frequent tab split into "Apps" and "Vela" would undo the ranking
+  // that is the point of it.
   const sections = useMemo(() => {
     if (tab === 'frequent') {
       const items = frequentItems.filter(matches);
@@ -240,11 +248,9 @@ export default function Launchpad({ onClose }) {
       const items = updateItems.filter(matches);
       return items.length ? [{ key: 'updates', label: 'Ready to update', items }] : [];
     }
-    const open = openItems.filter(matches);
     const all = appItems.filter(matches);
     const vela = core.filter(matches);
     const list = [];
-    if (open.length) list.push({ key: 'open', label: 'Open', items: open });
     if (all.length) list.push({ key: 'apps', label: 'Apps', items: all });
     if (vela.length) list.push({ key: 'vela', label: 'Vela', items: vela });
     return list;
@@ -286,7 +292,7 @@ export default function Launchpad({ onClose }) {
     [openApp, openSettings, navigate, phone, onClose],
   );
 
-  const iconSize = phone ? 52 : 72;
+  const iconSize = 48;
 
   // --------------------------------------------------------------- the menu
 
@@ -462,8 +468,7 @@ export default function Launchpad({ onClose }) {
   // the grid is already scrolled to the top, so a normal scroll is untouched.
   const swipeDown = useSwipe({
     onDown: () => {
-      const content = document.querySelector('.launchpad-workspace .workspace-content');
-      if (!content || content.scrollTop <= 2) dismiss();
+      if (!scroller.current || scroller.current.scrollTop <= 2) dismiss();
     },
   });
 
@@ -475,7 +480,6 @@ export default function Launchpad({ onClose }) {
   });
 
   const tile = (item, tabbable) => {
-    const dot = item.kind === 'app' && item.app.running;
     const flag = item.kind === 'app' && attention.has(item.id);
     // The badge is drawn on the icon, which is decorative, so the count is said
     // once here instead — "Notes, 3" rather than a number no reader reaches.
@@ -503,8 +507,7 @@ export default function Launchpad({ onClose }) {
             size={iconSize}
             badge={item.badge}
           />
-          {dot ? <span className="launch-dot launch-dot-running" aria-hidden="true" /> : null}
-          {flag ? <span className="launch-dot launch-dot-attention" aria-hidden="true" /> : null}
+          {flag ? <span className="launch-dot" aria-hidden="true" /> : null}
           {item.kind === 'core' ? (
             <span className="launch-vela" aria-hidden="true">
               <img src="/vela-mark.png" alt="" />
@@ -524,9 +527,14 @@ export default function Launchpad({ onClose }) {
   };
 
   return (
-    <WorkspacePage search={false} scroll className="launchpad-workspace">
+    <WorkspacePage scroll={false} className="launchpad-workspace">
       <div
         className="launchpad"
+        // Pressing the dark around the panel puts it away, as clicking beside a
+        // menu does. The panel's own button and Escape say the same thing.
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dismiss();
+        }}
         onPointerDown={phone ? swipeDown.onPointerDown : undefined}
         onPointerMove={phone ? swipeDown.onPointerMove : undefined}
         onPointerUp={phone ? swipeDown.onPointerUp : undefined}
@@ -541,28 +549,28 @@ export default function Launchpad({ onClose }) {
           }
         }}
       >
-        <div className="launchpad-backdrop" aria-hidden="true" />
-        <div className="launchpad-inner">
-          {/* On a phone there is no room for the desk's status strip, so the
-              one line worth carrying over says it here instead. */}
-          {phone && serverLine && (
-            <p className="launchpad-server" role="status">
-              {serverLine}
-            </p>
-          )}
-
+        <div
+          className="launchpad-panel"
+          ref={panel}
+          role="region"
+          aria-label="All apps"
+          tabIndex={-1}
+        >
           <div className="launchpad-hero">
             <GlobalSearch
               variant="hero"
               value={query}
               onQueryChange={setQuery}
               showResults={false}
-              autoFocus
+              autoFocus={!phone}
               placeholder={`Type to filter ${appItems.length} app${appItems.length === 1 ? '' : 's'}`}
               onEnter={() => {
                 if (flatItems[0]) openItem(flatItems[0]);
               }}
             />
+            <button type="button" className="icon-btn" aria-label="Close" onClick={() => dismiss()}>
+              <X size={16} aria-hidden="true" />
+            </button>
           </div>
 
           <div className="launch-tabs" role="tablist" aria-label="Which apps">
@@ -588,60 +596,70 @@ export default function Launchpad({ onClose }) {
             ))}
           </div>
 
-          {apps === null ? (
-            <div className="launch-grid" aria-hidden="true">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <div key={i} className="launch-tile launch-tile-skeleton" />
-              ))}
-            </div>
-          ) : installed.length === 0 && !needle ? (
-            <p className="launch-empty" role="status">
-              No apps yet.{' '}
-              <button type="button" className="linklike" onClick={() => navigate('/library')}>
-                Open the Marketplace
-              </button>{' '}
-              to add one.
-            </p>
-          ) : nothing ? (
-            <p className="launch-empty" role="status">
-              No app matches “{query.trim()}”.
-            </p>
-          ) : sections.length === 0 && emptyTab ? (
-            <p className="launch-empty" role="status">
-              {emptyTab}
-            </p>
-          ) : (
-            <div className="launch-sections" ref={gridRef} role="grid" aria-label="Apps">
-              {sections.map((section) => (
-                <section key={section.key} className="launch-section" role="row">
-                  <h2 className="launch-section-label">{section.label}</h2>
-                  <div className="launch-grid">{section.items.map(renderTile)}</div>
-                </section>
-              ))}
-              {!needle && tab === 'all' && (
-                <section className="launch-section" role="row">
-                  <h2 className="launch-section-label">Get more apps</h2>
-                  <div className="launch-grid">
-                    <button
-                      type="button"
-                      className="launch-tile launch-tile-more"
-                      onClick={() => navigate('/library')}
-                    >
-                      <span className="launch-icon">
-                        <span
-                          className="launch-more-mark"
-                          style={{ width: iconSize, height: iconSize }}
-                        >
-                          <PlusCircle size={Math.round(iconSize * 0.5)} />
+          <div className="launchpad-scroll" ref={scroller}>
+            {/* On a phone there is no room for the desk's status strip, so the
+              one line worth carrying over says it here instead. */}
+            {phone && serverLine && (
+              <p className="launchpad-server" role="status">
+                {serverLine}
+              </p>
+            )}
+
+            {apps === null ? (
+              <div className="launch-grid" aria-hidden="true">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div key={i} className="launch-tile launch-tile-skeleton" />
+                ))}
+              </div>
+            ) : installed.length === 0 && !needle ? (
+              <p className="launch-empty" role="status">
+                No apps yet.{' '}
+                <button type="button" className="linklike" onClick={() => navigate('/library')}>
+                  Open the Marketplace
+                </button>{' '}
+                to add one.
+              </p>
+            ) : nothing ? (
+              <p className="launch-empty" role="status">
+                No app matches “{query.trim()}”.
+              </p>
+            ) : sections.length === 0 && emptyTab ? (
+              <p className="launch-empty" role="status">
+                {emptyTab}
+              </p>
+            ) : (
+              <div className="launch-sections" ref={gridRef} role="grid" aria-label="Apps">
+                {sections.map((section) => (
+                  <section key={section.key} className="launch-section" role="row">
+                    <h2 className="launch-section-label">{section.label}</h2>
+                    <div className="launch-grid">{section.items.map(renderTile)}</div>
+                  </section>
+                ))}
+                {!needle && tab === 'all' && (
+                  <section className="launch-section" role="row">
+                    <h2 className="launch-section-label">Get more apps</h2>
+                    <div className="launch-grid">
+                      <button
+                        type="button"
+                        className="launch-tile launch-tile-more"
+                        onClick={() => navigate('/library')}
+                      >
+                        <span className="launch-icon">
+                          <span
+                            className="launch-more-mark"
+                            style={{ width: iconSize, height: iconSize }}
+                          >
+                            <PlusCircle size={Math.round(iconSize * 0.5)} />
+                          </span>
                         </span>
-                      </span>
-                      <span className="launch-label">Marketplace</span>
-                    </button>
-                  </div>
-                </section>
-              )}
-            </div>
-          )}
+                        <span className="launch-label">Marketplace</span>
+                      </button>
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

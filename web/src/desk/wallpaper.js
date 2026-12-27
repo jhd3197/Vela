@@ -70,14 +70,12 @@ function useDailyTick(active) {
 
 // ---------------------------------------------------------- who is asking
 //
-// The desk and the Launchpad are on screen at the same time: All apps opens
-// *over* the desk rather than replacing it. Both want the same picture, and
-// both used to write these flags straight onto `<body>` from an effect that
-// cleared them again on the way out. Closing All apps therefore ran the
-// Launchpad's cleanup while the desk underneath was still mounted and still
-// expecting its wallpaper — and the desk's own effect, having already run and
-// having no reason to run again, never put it back. The picture vanished and
-// stayed gone until something unrelated changed.
+// Two owners can be on screen at once: one desktop's board is mounted before the
+// last one's has finished leaving, and a page that opens over the desk may want
+// a picture too. When each wrote these flags straight onto `<body>` from an
+// effect that cleared them again on the way out, the one leaving took the
+// picture from the one that stayed, whose own effect had already run and had no
+// reason to run again. The picture vanished until something unrelated changed.
 //
 // So this is a stack of claims rather than a write. Each owner claims what it
 // wants drawn, the topmost claim is what is on the body, and releasing one

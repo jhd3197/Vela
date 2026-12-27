@@ -14,10 +14,11 @@ import { chromium } from 'playwright';
 // the geometry and the payload caps are arithmetic and are covered by
 // `tests/top-bar.test.mjs`, `tests/app-windows.test.mjs` and
 // `tests/bridge.test.mjs`. What is here is what only a real page can answer:
-// that the bar is rendered where it should be and not where it should not,
-// that clicking a window changes what it says, that a window whose app said
+// that the bar is one bar at every width and beside every window, that clicking
+// a window changes whose menus it carries, that a window whose app said
 // "no maximize" does not have the button, that an app's published item appears
-// in the rail and disappears with its window.
+// in the bar and goes away with its window, and that an app's own tabs stand in
+// its window's bar and drive the app from there.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const python =
   process.env.VELA_TEST_PYTHON ||
@@ -43,14 +44,37 @@ server.on('error', (error) => {
 
 const shots = path.join(root, 'docs/screenshots/top-bar');
 
-/** What the bar currently says it is looking at. */
-const barName = (page) => page.locator('.topbar-name').innerText();
+/** Wait until the bar carries these menus, whoever they belong to. */
+const menusAre = (page, expected) =>
+  page.waitForFunction(
+    (want) =>
+      JSON.stringify(
+        [...document.querySelectorAll('.topbar-menu')].map((node) => node.textContent.trim()),
+      ) === want,
+    JSON.stringify(expected),
+    { timeout: 5000 },
+  );
+
+/** Wait until this app's window is the one in front. */
+const inFront = (page, name) =>
+  page.waitForFunction(
+    (want) =>
+      document.querySelector('.window-frame.is-selected .window-title')?.textContent === want,
+    name,
+    { timeout: 5000 },
+  );
+
+/** Bring a window forward from its icon on the rail, wherever it is covered. */
+const fromRail = (page, name) =>
+  page
+    .locator('.rail .rail-item', { has: page.locator(`.rail-tip-name:text-is("${name}")`) })
+    .click();
 
 /** The labels of the menus the bar is offering right now. */
 const menuLabels = (page) =>
   page.locator('.topbar-menu').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()));
 
-/** The status items in the bar's right rail, as their accessible names. */
+/** The status items at the right of the bar, as their accessible names. */
 const statusItems = (page) =>
   page
     .locator('.topbar-status')
@@ -73,11 +97,14 @@ const frameFor = (page, name) =>
  *
  * Looked up at the moment of the call rather than held: a window that has been
  * clicked, raised or re-rendered has a new frame, and a reference taken earlier
- * is detached by the time it is used.
+ * is detached by the time it is used. The page itself is not one of them, though
+ * the address of an app's own page names the app too.
  */
 async function inApp(page, appId, body) {
   for (let attempt = 0; attempt < 50; attempt += 1) {
-    const frame = page.frames().find((entry) => entry.url().includes(appId));
+    const frame = page
+      .frames()
+      .find((entry) => entry !== page.mainFrame() && entry.url().includes(appId));
     if (frame) {
       try {
         return await frame.evaluate(body);
@@ -122,22 +149,16 @@ try {
   await page.goto(`${base}/`);
   await page.locator('.topbar').waitFor();
 
-  // --- T01, T03: the bar names the page when nothing is open ---------------
-  assert.equal(await page.locator('.topbar-name').count(), 0, 'an empty desk names nothing');
+  // --- T01, T03: one bar, on every page, and it repeats nothing ------------
+  // A page writes its own heading, so the bar does not say its name as well. It
+  // names something only when it carries that thing's menus.
   assert.deepEqual(await menuLabels(page), [], 'the desk has no app menus');
-
-  for (const [route, expected] of [
-    ['/library', 'Marketplace'],
-    ['/ask', 'Ask'],
-    ['/files', 'Files'],
-    ['/automations', 'Automations'],
-  ]) {
+  for (const route of ['/', '/library', '/ask', '/files', '/automations']) {
     await page.goto(base + route);
-    await page.waitForFunction(
-      (want) => document.querySelector('.topbar-name')?.textContent === want,
-      expected,
-      { timeout: 5000 },
-    );
+    await page.locator('.topbar').waitFor();
+    await page.locator('main').first().waitFor();
+    assert.equal(await page.locator('.topbar').count(), 1, `one bar on ${route}`);
+    assert.equal(await page.locator('.topbar-name').count(), 0, `${route} is named by its page`);
   }
   await page.goto(`${base}/`);
   await page.locator('.desk-grid').waitFor();
@@ -157,9 +178,12 @@ try {
     0,
     'nor a second notification bell',
   );
-  await page.locator('.topbar .searchbox-compact button').click();
-  await page.locator('.topbar .searchbox input').waitFor();
-  await page.locator('.topbar .searchbox input').fill('weather');
+  // Search is a field in the middle of the bar, not an icon to find first.
+  const field = page.locator('.topbar').getByRole('searchbox', { name: 'Search' });
+  const fieldBox = await field.locator('xpath=..').boundingBox();
+  const middle = fieldBox.x + fieldBox.width / 2;
+  assert.ok(Math.abs(middle - 1366 / 2) <= 32, `search is in the middle: ${middle}`);
+  await field.fill('weather');
   await page.locator('.search-pop .search-hit').first().waitFor();
   await page.keyboard.press('Escape');
   const bell = page
@@ -170,7 +194,7 @@ try {
   await page.locator('.notif-pop, .notif-panel').first().waitFor();
   await page.keyboard.press('Escape');
 
-  // --- T05: the bar takes its place from the layer scale --------------------
+  // --- T05: the frame takes its place from the layer scale ------------------
   const layers = await page.evaluate(() => {
     const read = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     return {
@@ -181,15 +205,15 @@ try {
         pop: read('--layer-pop'),
         menu: read('--layer-menu'),
       },
-      barZ: getComputedStyle(document.querySelector('.topbar')).zIndex,
-      railZ: getComputedStyle(document.querySelector('.rail')).zIndex,
+      bar: getComputedStyle(document.querySelector('.topbar')).zIndex,
+      rail: getComputedStyle(document.querySelector('.rail')).zIndex,
     };
   });
   for (const [name, value] of Object.entries(layers.declared)) {
     assert.match(value, /^\d+$/, `--layer-${name} is defined in one place`);
   }
-  assert.equal(layers.barZ, layers.declared.topbar, 'the bar takes its layer from the scale');
-  assert.equal(layers.railZ, layers.declared.rail, 'and so does the rail');
+  assert.equal(layers.bar, layers.declared.topbar, 'the bar takes its layer from the scale');
+  assert.equal(layers.rail, layers.declared.rail, 'and so does the rail');
   assert.ok(
     Number(layers.declared.menu) > Number(layers.declared.topbar),
     'a menu opens over the bar it drops out of',
@@ -199,28 +223,28 @@ try {
   await page.goto(`${base}/`);
   await page.locator('.desk-grid').waitFor();
   await openApp(page, 'Notes');
-  assert.equal(await barName(page), 'Notes');
+  await inFront(page, 'Notes');
   assert.deepEqual(await menuLabels(page), [], 'Notes was not granted the top bar');
+  assert.equal(await page.locator('.topbar-name').count(), 0, 'and its window already names it');
 
   await openApp(page, 'Weather');
-  assert.equal(await barName(page), 'Weather');
-  assert.deepEqual(await menuLabels(page), ['File', 'View'], 'the focused app’s declared menus');
+  await inFront(page, 'Weather');
+  // Menus say whose they are.
+  await menusAre(page, ['File', 'View']);
+  assert.equal(await page.locator('.topbar-name').innerText(), 'Weather');
   await page.screenshot({ path: path.join(shots, 'weather-focused.png') });
 
-  // Click the other window: the bar, its menus and its items all follow.
+  // Click the other window: the menus go with the window they belong to, and
+  // coming forward does not move a window that nobody has moved.
+  const whereNotesIs = await frameFor(page, 'Notes').boundingBox();
   await frameFor(page, 'Notes').locator('.window-bar').click();
-  await page.waitForFunction(
-    () => document.querySelector('.topbar-name')?.textContent === 'Notes',
-    undefined,
-    { timeout: 5000 },
-  );
-  assert.deepEqual(await menuLabels(page), [], 'Notes’ bar carries no menus');
-  await frameFor(page, 'Weather').locator('.window-bar').click();
-  await page.waitForFunction(
-    () => document.querySelector('.topbar-name')?.textContent === 'Weather',
-    undefined,
-    { timeout: 5000 },
-  );
+  await inFront(page, 'Notes');
+  await menusAre(page, []);
+  assert.equal(await page.locator('.topbar-name').count(), 0);
+  assert.deepEqual(await frameFor(page, 'Notes').boundingBox(), whereNotesIs);
+  await fromRail(page, 'Weather');
+  await inFront(page, 'Weather');
+  await menusAre(page, ['File', 'View']);
 
   // --- T17: only the vetted actions are live --------------------------------
   await page.locator('.topbar-menu', { hasText: 'File' }).click();
@@ -244,7 +268,7 @@ try {
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'detached' });
 
-  // --- T13: the published item is in the rail, from the vetted set ----------
+  // --- T13: the published item is in the bar, from the vetted set -----------
   await page.waitForFunction(
     () => document.querySelectorAll('.topbar-status').length === 1,
     undefined,
@@ -303,21 +327,79 @@ try {
 
   // --- T15: clicking an item raises the window that published it ------------
   await frameFor(page, 'Notes').locator('.window-bar').click();
-  await page.waitForFunction(
-    () => document.querySelector('.topbar-name')?.textContent === 'Notes',
-    undefined,
-    { timeout: 5000 },
-  );
+  await inFront(page, 'Notes');
   await page.locator('.topbar-status').first().click();
-  await page.waitForFunction(
-    () => document.querySelector('.topbar-name')?.textContent === 'Weather',
-    undefined,
-    { timeout: 5000 },
+  await inFront(page, 'Weather');
+
+  // --- An app's own tabs stand in the bar of its window ---------------------
+  // They need no grant, which Notes does not have: the bar they go in belongs
+  // to the window the app is already in.
+  await fromRail(page, 'Notes');
+  await inFront(page, 'Notes');
+  const notesWindow = frameFor(page, 'Notes');
+  const tabs = notesWindow.locator('.window-bar').getByRole('navigation', { name: 'Notes' });
+  const said = (text) =>
+    notesWindow.frameLocator('iframe').locator('#state').filter({ hasText: text }).waitFor();
+  const currentTab = (name) =>
+    tabs.locator('[aria-current="page"]').filter({ hasText: name }).waitFor({ timeout: 5000 });
+  assert.equal(await tabs.count(), 0, 'no row until the app hands one over');
+  assert.equal(await inApp(page, 'notes-fixture', () => window.publishTabs()), true);
+  await currentTab('Today');
+  assert.deepEqual(await tabs.getByRole('button').allInnerTexts(), ['Today', 'Week', 'Archive']);
+  assert.equal(
+    await notesWindow.locator('.window-bar').getByRole('status').innerText(),
+    'Showing today',
   );
+  assert.deepEqual(
+    await tabs.evaluate((node) => ({
+      marks: node.querySelectorAll('svg').length,
+      foreign: node.querySelectorAll('img, a').length,
+    })),
+    { marks: 2, foreign: 0 },
+    'the marks are the host’s, and a name it does not have is left out',
+  );
+  await page.screenshot({ path: path.join(shots, 'app-tabs.png') });
+
+  // A press tells the app, and the app says where it went. The keyboard goes
+  // back to the app with it, so its own shortcuts go on working.
+  await tabs.getByRole('button', { name: 'Week' }).click();
+  await currentTab('Week');
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'IFRAME');
+  // From the keyboard the focus stays in the row, one key from the next tab.
+  await tabs.getByRole('button', { name: 'Today' }).focus();
+  await page.keyboard.press('Enter');
+  await currentTab('Today');
+  assert.equal(await page.evaluate(() => document.activeElement?.innerText), 'Today');
+
+  // The bar shows what the app shows. An app that stays where it is (a form
+  // half filled in) leaves its bar saying so.
+  await inApp(page, 'notes-fixture', () => window.publishTabs({ active: 'week', follow: false }));
+  await currentTab('Week');
+  await tabs.getByRole('button', { name: 'Archive' }).click();
+  await said('asked for archive');
+  assert.equal(await tabs.locator('[aria-current="page"]').innerText(), 'Week');
+
+  // The one action beside them says whose it is.
+  await notesWindow.getByRole('button', { name: 'New reading (Notes)', exact: true }).click();
+  await said('did new');
+
+  // What the host will not take, said to the app rather than half drawn.
+  const badTabs = await inApp(page, 'notes-fixture', () => window.tryForbiddenTabs());
+  assert.match(badTabs[0], /^refused: At most 8 tabs/);
+  assert.match(badTabs[1], /^refused: A tab label is at most 32 characters/);
+  assert.match(badTabs[2], /^refused: Unknown fields: href/);
+  assert.match(badTabs[3], /^refused: The active tab is one of the tabs/);
+  assert.equal(await tabs.getByRole('button').count(), 3, 'and what was there is still there');
+
+  // They are this window's. Another window in front has none of them, and an
+  // empty list takes them down.
+  assert.equal(await frameFor(page, 'Weather').locator('.window-tabs').count(), 0);
+  await inApp(page, 'notes-fixture', () => window.takeTabsDown());
+  await tabs.waitFor({ state: 'detached' });
 
   // --- T07, T08, T09: a window the shape its app says it is -----------------
   await openApp(page, 'Calc');
-  assert.equal(await barName(page), 'Calc');
+  await inFront(page, 'Calc');
   const calc = frameFor(page, 'Calc');
   const geometry = await calc.evaluate((node) => ({
     width: Math.round(node.offsetWidth),
@@ -390,6 +472,15 @@ try {
       .evaluate((node) => node.innerHTML);
   const atRest = await glyph();
   await page.screenshot({ path: path.join(shots, 'maximize-glyph.png') });
+  // Said before another window covers Weather, so what the bar carries while it
+  // is covered can only have come from the app as it was.
+  const covered = '3°C';
+  await inApp(page, 'weather-fixture', () => window.republish());
+  await page.waitForFunction(
+    (want) => document.querySelector('.topbar-status')?.textContent.trim() === want,
+    covered,
+    { timeout: 5000 },
+  );
   await notes.locator('.window-controls button[aria-pressed]').click();
   await page.waitForFunction(
     () => document.querySelector('.window-controls button[aria-pressed="true"]') !== null,
@@ -409,28 +500,39 @@ try {
   await page.screenshot({ path: path.join(shots, 'restore-glyph.png') });
   console.log('maximize glyph:', atRest);
   console.log('restore glyph:', whenMaximized);
+
+  // --- One bar: a window that fills the stage has the only one --------------
+  // Its bar stands where the top bar was. The top bar lays its right-hand items
+  // beside that window's controls and folds search into an icon among them.
+  const over = page.locator('.topbar.is-over-window');
+  await over.waitFor();
+  assert.equal(await page.locator('.topbar .desktop-switcher').count(), 0);
+  const [stageBar, windowBar, side, controls] = await Promise.all(
+    [
+      over,
+      notes.locator('.window-bar'),
+      over.locator('.topbar-side'),
+      notes.locator('.window-controls'),
+    ].map((part) => part.boundingBox()),
+  );
+  assert.ok(Math.abs(stageBar.y - windowBar.y) <= 1, 'the two share a line');
+  assert.ok(side.x + side.width <= controls.x + 1, 'and nothing lies over the controls');
+  await over.locator('.searchbox-compact button').click();
+  const floating = over.getByRole('searchbox', { name: 'Search' });
+  await floating.waitFor();
+  await page.keyboard.press('Escape');
+  await floating.waitFor({ state: 'detached' });
+
+  // Covering a window does not end what it was doing: Weather has not started
+  // again behind this one, so the bar still says what it last published.
+  assert.equal((await page.locator('.topbar-status').innerText()).trim(), covered);
   await notes.locator('.window-controls button[aria-pressed]').click();
+  await over.waitFor({ state: 'detached' });
 
   // --- T14: closing the window takes its items with it ----------------------
-  //
-  // First it has to come back. Maximizing another window takes every other
-  // window off the desk, which unmounts them: their frames are removed, their
-  // bridges close and anything they published goes down with them. That is
-  // Vela's own behaviour today and not something this bar introduced — the
-  // same thing happens when a window is minimized, although `WindowFrame`'s
-  // own comment says minimizing must keep the app running with its session
-  // intact. It is recorded as a finding in `plans/TOP-BAR-PROGRESS.md` rather
-  // than fixed here, because it belongs to how the desk decides what to draw
-  // and deserves its own pass across the desk suites.
-  //
-  // What this proves meanwhile is the half the contract does promise: an app
-  // republishes from `Vela.ready`, so its items come back on their own.
-  await page.waitForFunction(
-    () => document.querySelectorAll('.topbar-status').length === 1,
-    undefined,
-    { timeout: 20000 },
-  );
-  assert.equal((await statusItems(page)).length, 1, 'the weather item is back, republished');
+  assert.equal((await page.locator('.topbar-status').innerText()).trim(), covered);
+  await fromRail(page, 'Weather');
+  await inFront(page, 'Weather');
   await frameFor(page, 'Weather')
     .getByRole('button', { name: /Close Weather/ })
     .click();
@@ -442,15 +544,20 @@ try {
     },
   );
 
-  // --- T03: an app's own page names the app --------------------------------
+  // --- T03: an app's own page has one bar, and it names the app -------------
   await page.goto(`${base}/app/calc-fixture`);
-  await page.waitForFunction(
-    () => document.querySelector('.topbar-name')?.textContent === 'Calc',
-    undefined,
-    { timeout: 10000 },
-  );
+  await page.locator('.app-titlebar').waitFor();
+  await page.locator('.app-titlebar .window-title', { hasText: 'Calc' }).waitFor();
+  await over.waitFor();
+  assert.equal(await page.locator('.topbar-name').count(), 0, 'named once');
+  // The same bar as its window has, so its tabs have the same place in it.
+  const pageTabs = page.locator('.app-titlebar').getByRole('navigation', { name: 'Calc' });
+  await page.frameLocator('iframe').locator('#state').filter({ hasText: 'no top bar' }).waitFor();
+  assert.equal(await inApp(page, 'calc-fixture', () => window.publishTabs()), true);
+  await pageTabs.getByRole('button', { name: 'Week' }).click();
+  await pageTabs.locator('[aria-current="page"]').filter({ hasText: 'Week' }).waitFor();
 
-  // --- T01: no bar on a phone ----------------------------------------------
+  // --- T01: on a phone the bar is the mark, search and the bell -------------
   const phone = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -466,22 +573,35 @@ try {
   const small = await phone.newPage();
   await small.goto(`${base}/library`);
   await small.locator('.workspace-header').waitFor();
-  assert.equal(await small.locator('.topbar').count(), 0, 'no top bar at phone widths');
+  const top = small.locator('.topbar');
+  assert.equal(await top.count(), 1);
+  assert.equal(await top.getByRole('button', { name: 'Show the desk' }).count(), 1, 'the mark');
+  assert.equal(await top.getByRole('searchbox', { name: 'Search' }).count(), 1, 'search');
+  assert.equal(await top.getByRole('button', { name: /notification/i }).count(), 1, 'the bell');
+  assert.equal(await top.locator('.topbar-clock').count(), 0, 'and not what a phone shows itself');
   assert.equal(
     await small
       .locator('.workspace-header .searchbox, .workspace-header .searchbox-compact')
       .count(),
-    1,
-    'so the page header carries search, exactly as it always has',
+    0,
+    'the page header repeats none of it',
   );
+  assert.equal(await small.locator('.workspace-header .notif-wrap').count(), 0);
+  await small.screenshot({ path: path.join(shots, 'phone-bar.png') });
+
+  // An app on a phone has the bar too, and its tabs with it. They keep to the
+  // bar: a row too long for it scrolls, and nothing goes off the screen.
+  await small.goto(`${base}/app/notes-fixture`);
+  await small.frameLocator('iframe').locator('#state').filter({ hasText: 'no top bar' }).waitFor();
+  assert.equal(await inApp(small, 'notes-fixture', () => window.publishTabs()), true);
+  const smallTabs = small.locator('.app-titlebar').getByRole('navigation', { name: 'Notes' });
+  await smallTabs.getByRole('button', { name: 'Week' }).click();
+  await smallTabs.locator('[aria-current="page"]').filter({ hasText: 'Week' }).waitFor();
   assert.ok(
-    (await small
-      .locator('.workspace-header')
-      .getByRole('button', { name: /notification/i })
-      .count()) >= 1,
-    'and the bell',
+    await small.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    'the tabs do not widen the page',
   );
-  await small.screenshot({ path: path.join(shots, 'phone-no-bar.png') });
+  await small.screenshot({ path: path.join(shots, 'phone-app-tabs.png') });
   await phone.close();
 
   assert.deepEqual(errors, [], 'the dashboard reported no page errors');

@@ -53,8 +53,8 @@ const labels = (page) =>
   );
 
 /** Wait until the board on screen is the one expected. Switching desktops
-    replaces the board, and the rail's name changes first, so waiting for "a
-    frame" would read the previous desktop's. */
+    replaces the board, and the name in the top bar changes first, so waiting
+    for "a frame" would read the previous desktop's. */
 const waitForLabels = (page, expected) =>
   page.waitForFunction(
     (want) =>
@@ -66,28 +66,46 @@ const waitForLabels = (page, expected) =>
     JSON.stringify(expected),
   );
 
-/** The name on the rail's desktop entry. Its tooltip is only visible on hover,
-    so this reads the text rather than waiting for it to be shown. */
-const desktopName = (page) => page.locator('.rail-desktop-item .rail-tip').innerText();
+/** The desktop the top bar says this is. It writes the name only once there is
+    another one to tell it from, and always says it to a screen reader. */
+const DESKTOP_MENU = '.topbar .desktop-switcher-button';
+const desktopName = async (page) =>
+  (await page.locator(`${DESKTOP_MENU} .sr-only`).textContent()).split(' — ')[0];
 
 const waitForDesktop = (page, name) =>
   page.waitForFunction(
-    (expected) =>
-      document.querySelector('.rail-desktop-item .rail-tip')?.textContent?.trim() === expected,
-    name,
+    ([trigger, expected]) =>
+      document.querySelector(`${trigger} .sr-only`)?.textContent.split(' — ')[0] === expected,
+    [DESKTOP_MENU, name],
   );
 
-/** Open the rail's desktop menu and wait for it. */
 /** The wallpaper menu, opened the way it is: a right-click on bare wallpaper. */
 async function openDeskMenu(page) {
   await rightClickWallpaper(page);
   await page.getByRole('menu', { name: 'Desk options' }).waitFor();
 }
 
+/** The desktop menu in the top bar. */
 async function openMenu(page) {
-  await page.locator('.rail-desktop-item').click();
+  await page.locator(DESKTOP_MENU).click();
   await page.locator('.desktop-menu').waitFor();
 }
+
+/** Wait until this many windows are drawn. One that was put away, or that
+    another covers, keeps its place in the page with its app still running in
+    it, so what counts is what can be seen. */
+const windowsShown = (page, count) =>
+  page.waitForFunction(
+    (want) =>
+      [...document.querySelectorAll('.window-frame')].filter((frame) =>
+        frame.checkVisibility({ visibilityProperty: true }),
+      ).length === want,
+    count,
+  );
+
+/** What the rail has a window for: a pin, an icon that is there because the
+    window is, or the Settings button. */
+const OPEN_ON_RAIL = '.rail .rail-item[data-state]';
 
 /** Create a desktop through the menu, returning once the desk is showing it. */
 async function createDesktop(page, name) {
@@ -157,13 +175,15 @@ try {
   await page.locator('.desk-grid').waitFor();
 
   // --- the desk you already had -------------------------------------------
-  await page.locator('.rail-desktop-item').waitFor();
+  await page.locator(DESKTOP_MENU).waitFor();
+  assert.equal(await page.locator('.desktop-switcher-name').count(), 0, 'one desktop is unnamed');
   const firstBoard = await labels(page);
-  assert.ok(firstBoard.includes('Clock'), `the migrated desk is here: ${firstBoard}`);
+  assert.ok(firstBoard.includes('Today'), `the first desk is here: ${firstBoard}`);
 
   // --- a second desktop is a separate workspace ---------------------------
   await createDesktop(page, 'Taxes');
   await waitForDesktop(page, 'Taxes');
+  assert.equal(await page.locator('.desktop-switcher-name').innerText(), 'Taxes');
   await page.locator('.vela-empty').waitFor();
   assert.deepEqual(
     await labels(page),
@@ -271,7 +291,7 @@ try {
   const second = await other.newPage();
   await second.goto(base + '/');
   await second.locator('.desk-grid').waitFor();
-  await second.locator('.rail-desktop-item').waitFor();
+  await second.locator(DESKTOP_MENU).waitFor();
   assert.equal(await desktopName(second), 'Desktop 1', 'another device keeps its own selection');
   assert.equal(await desktopName(page), 'Taxes', 'and choosing there did not move this one');
 
@@ -299,7 +319,7 @@ try {
   // --- the menu works from the keyboard -----------------------------------
   await page.goto(base + '/');
   await page.locator('.desk-grid').waitFor();
-  const trigger = page.locator('.rail-desktop-item');
+  const trigger = page.locator(DESKTOP_MENU);
   await trigger.focus();
   await page.keyboard.press('Enter');
   await page.locator('.desktop-menu').waitFor();
@@ -312,7 +332,7 @@ try {
   await page.keyboard.press('Enter');
   await page.locator('.desktop-menu').waitFor({ state: 'detached' });
   assert.equal(
-    await page.evaluate(() => document.activeElement.className.includes('rail-desktop-item')),
+    await trigger.evaluate((button) => button === document.activeElement),
     true,
     'closing the menu puts focus back on what opened it',
   );
@@ -480,21 +500,29 @@ try {
   await fs.mkdir(shots, { recursive: true });
   await page.screenshot({ path: path.join(shots, 'window-1366.png') });
   assert.match(await window.locator('.window-title').innerText(), /Widget Fixture/);
-  // The title bar takes the header token, not the popover one, so a theme that
-  // decides what a header looks like decides what a window's bar looks like.
-  // Read against the token rather than a colour written here: the assertion has
-  // to keep holding under a theme nobody has written yet.
-  const chrome = await window.locator('.window-bar').evaluate((bar) => ({
-    bar: getComputedStyle(bar).backgroundColor,
-    header: getComputedStyle(document.documentElement).getPropertyValue('--bg-header').trim(),
-  }));
-  assert.equal(
-    chrome.bar.replace(/\s+/g, ''),
-    chrome.header.replace(/\s+/g, '').replace(/,\./g, ',0.'),
-    'the window bar must read --bg-header',
-  );
-  // The rail names it, because the rail is the open-window navigator.
-  await page.locator('.rail-views .rail-view-item').first().waitFor();
+  // The window in front wears its app's colour, deep enough to carry white: one
+  // piece, the bar and the mat around the app together.
+  const chrome = await window.evaluate((frame) => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const probe = document.createElement('span');
+    probe.style.color = getComputedStyle(frame).getPropertyValue(
+      dark ? '--tone-frame-dark' : '--tone-frame',
+    );
+    document.body.append(probe);
+    const tone = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      tone,
+      frame: getComputedStyle(frame).backgroundColor,
+      bar: getComputedStyle(frame.querySelector('.window-bar')).backgroundColor,
+      ink: getComputedStyle(frame.querySelector('.window-title')).color,
+    };
+  });
+  assert.equal(chrome.frame, chrome.tone, 'the window is framed in the app’s own colour');
+  assert.equal(chrome.bar, 'rgba(0, 0, 0, 0)', 'and its bar has no other ground of its own');
+  assert.equal(chrome.ink, 'rgb(255, 255, 255)');
+  // The rail names it, because an open window is on the rail.
+  await page.locator('.rail-views .rail-item').first().waitFor();
   // So does the browser tab.
   await page.waitForFunction(() => document.title === 'Widget Fixture · Vela');
 
@@ -575,14 +603,14 @@ try {
   // Show the desktop puts both away, and the same key brings both back.
   await page.locator('.window-frame.is-selected .window-title').click();
   await page.keyboard.press('Alt+Shift+KeyD');
-  await page.locator('.window-frame').first().waitFor({ state: 'detached' });
+  await windowsShown(page, 0);
   assert.equal(
-    await page.locator('.rail-views .rail-view-item[data-state="minimized"]').count(),
+    await page.locator(`${OPEN_ON_RAIL}[data-state="minimized"]`).count(),
     2,
     'both windows are minimized, not closed',
   );
   await page.keyboard.press('Alt+Shift+KeyD');
-  await page.waitForFunction(() => document.querySelectorAll('.window-frame').length === 2);
+  await windowsShown(page, 2);
 
   // Close by key: the switcher picks Settings, Alt+Shift+W closes it.
   await page
@@ -630,10 +658,7 @@ try {
   const near = (a, b, slack = 12) => Math.abs(a - b) <= slack;
 
   // The rail says what an open window is doing, not just its name.
-  assert.equal(
-    await page.locator('.rail-views .rail-view-item .rail-tip-state').first().innerText(),
-    'In front',
-  );
+  assert.equal(await page.locator('.rail-views .rail-tip-state').first().textContent(), 'In front');
 
   // Alt+Z opens the picker with focus on a cell; Escape puts it away.
   await appWindow.locator('.window-title').click();
@@ -687,10 +712,10 @@ try {
   // --- show desktop from the desk menu ------------------------------------
   await openDeskMenu(page);
   await page.getByRole('menuitem', { name: /^Show desktop/ }).click();
-  await page.locator('.window-frame').waitFor({ state: 'detached' });
+  await windowsShown(page, 0);
   await openDeskMenu(page);
   await page.getByRole('menuitem', { name: /^Bring windows back/ }).click();
-  await page.locator('.window-frame').waitFor();
+  await windowsShown(page, 1);
 
   // --- every desktop at once ----------------------------------------------
   await appWindow.locator('.window-title').click();
@@ -733,11 +758,21 @@ try {
   await page.keyboard.press('Escape');
   await quick.waitFor({ state: 'detached' });
 
-  // Minimize: the window goes, the rail entry stays, and nothing ended.
+  // Minimize: the window goes, the rail entry stays, and nothing ended. What
+  // somebody was in the middle of is written into the app here, and read back
+  // once the window has been away.
+  const inApp = (body) =>
+    page
+      .frames()
+      .find((frame) => frame.url().includes('widget-fixture'))
+      .evaluate(body);
+  await inApp(() => {
+    globalThis.halfWritten = 'half a sentence';
+  });
   await window.getByRole('button', { name: /^Minimize / }).click();
-  await page.locator('.window-frame').waitFor({ state: 'detached' });
+  await windowsShown(page, 0);
   assert.equal(
-    await page.locator('.rail-views .rail-view-item[data-state="minimized"]').count(),
+    await page.locator('.rail-views .rail-item[data-state="minimized"]').count(),
     1,
     'a minimized window is still open, which is the point of minimizing',
   );
@@ -762,8 +797,21 @@ try {
 
   // Restoring from the rail brings the same window back — and it is measured
   // once it has arrived, not while it is still flying there.
-  await page.locator('.rail-views .rail-view-item').first().click();
-  await page.locator('.window-frame').waitFor();
+  await page.locator('.rail-views .rail-item').first().click();
+  await windowsShown(page, 1);
+  await page.locator('.window-frame:not(.is-travelling)').waitFor();
+  assert.equal(
+    await inApp(() => globalThis.halfWritten),
+    'half a sentence',
+    'the app ran on while its window was away',
+  );
+
+  // Pressing the icon of the window in front puts it away, and pressing it
+  // again brings it back.
+  await page.locator('.rail-views .rail-item[data-state="front"]').click();
+  await windowsShown(page, 0);
+  await page.locator('.rail-views .rail-item[data-state="minimized"]').click();
+  await windowsShown(page, 1);
   await page.locator('.window-frame:not(.is-travelling)').waitFor();
 
   // Maximize fills the work area and leaves the rail reachable.
@@ -782,7 +830,7 @@ try {
   // Closing is the only one of the four that ends anything.
   await window.getByRole('button', { name: /^Close / }).click();
   await page.locator('.window-frame').waitFor({ state: 'detached' });
-  assert.equal(await page.locator('.rail-views .rail-view-item').count(), 0);
+  assert.equal(await page.locator(OPEN_ON_RAIL).count(), 0);
   const apps = await page.evaluate(async () => {
     const { token } = await (
       await fetch('/api/session', { headers: { 'X-Vela-Bootstrap': '1' } })
@@ -796,14 +844,15 @@ try {
 
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: the migrated desk as Desktop 1, a second workspace with its own board and wallpaper, ' +
+    'PASS: the first desk as Desktop 1, a second workspace with its own board and wallpaper, ' +
       'per-device selection, a direct link and an unknown one, keyboard menu and focus return, ' +
       'a rename that lost its race, deletion leaving apps installed, All apps over the desk, ' +
       'type-to-search and menu type-ahead, the tab title, a click inside an app bringing its ' +
       'window forward, window keys, the switcher, show desktop and the shortcut sheet, ' +
       'snap layouts from a key, the menu and a hover, a drag to the top, the desktop ' +
       'overview, quick settings, ' +
-      'and a window minimized, restored from the rail, maximized and closed',
+      'and a window in its app’s colour, minimized with its app running on, restored from the ' +
+      'rail, maximized and closed',
   );
   await context.close();
 } finally {

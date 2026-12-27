@@ -33,8 +33,8 @@ const appOrigin = `http://${appId}.apps.localhost:${port}`;
 let browser, server;
 let output = '';
 
-// The rail shows a running app too, and clicking that navigates instead of
-// opening its details. The library row is the one carrying the version line.
+// The rail can name the same app, and pressing that opens the app instead of
+// its details. The library row is the one carrying the version line.
 const libraryRow = (page) =>
   page.getByRole('button', { name: /Fixture Notes[\s\S]*v1\.0\.0/ }).first();
 

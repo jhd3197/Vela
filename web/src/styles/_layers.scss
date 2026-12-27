@@ -10,12 +10,11 @@
 //
 // The order, outermost last:
 //
-//   base         the ambient glow behind everything
-//   workspace    the page, and the windows drawn on the desk inside it
-//   rail         the persistent rail beside the workspace
-//   topbar       the global bar above both
+//   workspace    the stage: a page, or the desk and the windows on it
 //   chrome       a page's contextual header, and the window host over the desk
-//   overlay      All apps, drawn over the workspace it does not replace
+//   overlay      All apps, drawn over the stage it does not replace
+//   topbar       the global bar, whose panels hang over all of those
+//   rail         the rail, whose labels float out over the bar beside it
 //   pop          a panel attached to a control: search results, notifications
 //   flyout       a panel that leaves its container: rail flyouts, drawers
 //   switcher     the window switcher, over every window while Alt is held
@@ -28,20 +27,18 @@
 // reloads the iframe inside it and restarts the app. A window carries its
 // depth as `--window-depth` and reads its layer from here.
 //
-// The values are the ones these surfaces already used, so naming them changed
-// no stacking. Add a layer by adding it here, in its place in the order, not
-// by reaching for a free number.
+// Add a layer by adding it here, in its place in the order, not by reaching
+// for a free number.
 //
 // This partial defines custom properties and nothing else. It owns no class,
 // so it is not competing with any component for one.
 
 :root {
-  --layer-base: 0;
   --layer-workspace: 1;
-  --layer-rail: 2;
-  --layer-topbar: 12;
   --layer-chrome: 20;
   --layer-overlay: 25;
+  --layer-topbar: 26;
+  --layer-rail: 27;
   --layer-pop: 30;
   --layer-flyout: 40;
   --layer-switcher: 50;

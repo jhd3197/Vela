@@ -162,7 +162,10 @@ It also drives the shell from the keyboard: typing on a tile goes to search,
 menu type-ahead, stepping between desktops, maximize and restore by key, the
 window switcher, show desktop, close, and the grouped shortcut sheet; and it
 checks that the tab title follows the focused window and that a click inside an
-app brings its window forward. Snap layouts are opened by key, from the window
+app brings its window forward. A window is framed in its app's colour, and it
+keeps what was typed in it while it is away: put away from its own bar or by
+pressing its icon on the rail, and brought back by pressing that again. Snap
+layouts are opened by key, from the window
 menu and by resting on maximize; a quarter and two thirds land where they
 should; a title-bar drag to the top maximizes; Show desktop and Bring windows
 back work from the desk menu; the overview counts windows; and quick settings
@@ -211,9 +214,9 @@ key returns the first answer instead of writing twice. Its pure-Python half —
 the no-progress rule and the bounded evidence record — needs no browser.
 
 `web/scripts/test-agent-window.mjs` covers the Agent window against a real
-engine: opening it from the rail on a personal desktop shows the setup, which
-asks the four questions — model, apps, websites, changes — and contains none of
-the words a person should never have to read (worker, protocol, port, the
+engine: opening it from the desktop menu on a personal desktop shows the setup,
+which asks the four questions — model, apps, websites, changes — and contains none
+of the words a person should never have to read (worker, protocol, port, the
 browser library's name). Asking before changes is the default, the other choice
 says in so many words that it is not a trust-everything switch, and a desktop
 that allows nothing cannot be started. It then checks that what the screen says
@@ -415,7 +418,10 @@ anything outside their closed list, bounded window geometry, a view remembering
 a route and not a page dump, a layout saved against its revision, a closed split
 member leaving an explicit empty pane, and closing a view leaving the app
 installed with its data intact. `tests/desktop-window-state.test.mjs` checks the
-geometry without a browser.
+geometry without a browser, `tests/rail-items.test.mjs` which icons the rail has
+and in what order, and `tests/desk-summaries.test.mjs` what the desk makes of the
+summaries apps publish: when one is too old to show, what is asking for somebody,
+the lines on the Today card and how many of them fit.
 
 `test_desktops.py` and `test_desktop_migrations.py` cover the desktop service:
 creating, renaming and deleting a workspace, per-concern revisions, that
@@ -497,24 +503,28 @@ node web/scripts/test-mobile-layout.mjs
 The top bar suite runs against a real engine with three disposable apps from
 `scripts/serve-topbar-fixtures.py` — a fixed-size calculator, a weather app
 granted the top bar, and ordinary notes. It settles what only a real page can:
-that the bar names the selected window and changes when another is clicked,
-that it names the route everywhere else and is absent at phone widths, that
-search and the bell have exactly one owner per layout, that a window whose app
-declared `maximizable: false` has no such button and ignores a double-click on
-its bar while still being draggable, that a declared `defaultSize` seeds the
-window once and a moved window stays moved across a reload, and that a
-published status item is drawn from the host's own icon, replaced rather than
-accumulated, refused when it breaks the contract, and gone when the window
-closes. Screenshots go to `docs/screenshots/top-bar/`.
+that there is one bar on every page, which carries an app's name only with that
+app's menus and changes when another window comes forward, that search is the
+field in the middle of it and the page under it draws no second one, that a
+window filling the stage has the only bar, that a window whose app declared
+`maximizable: false` has no such button and ignores a double-click on its bar
+while still being draggable, that a declared `defaultSize` seeds the window once
+and a moved window stays moved across a reload, that a window nobody moved stays
+where it is when it comes forward, and that a published status item is drawn from
+the host's own icon, replaced rather than accumulated, refused when it breaks the
+contract, still there when another window covers the app, and gone when its
+window closes.
 
-Two things it records rather than proves. **Minimizing or maximizing a window
-unmounts the others.** Their frames are removed, their bridges close and their
-apps restart when they come back — which `WindowFrame`'s own comment says
-minimizing must not do. It is Vela's behaviour today, it is not caused by the
-bar, and the suite waits for the app to republish from `Vela.ready` instead of
-pretending otherwise. **The maximize glyph is a square** is asserted as "two
-different marks, and restore draws more outline than maximize"; the screenshots
-beside it are the visual record.
+It also hands an app's own tabs to the bar of its window: they are drawn with the
+host's marks and without a grant, a press only tells the app, the current tab
+changes when the app says so and not before, the action beside them reaches the
+app, and what breaks the contract is refused and leaves the tabs that were there.
+The same row is checked on the app's own page and at a phone's width.
+Screenshots go to `docs/screenshots/top-bar/`.
+
+One thing it records rather than proves. **The maximize glyph is a square** is
+asserted as "two different marks, and restore draws more outline than maximize";
+the screenshots beside it are the visual record.
 
 The Files suite runs against a real engine on a disposable data directory, so
 the only share it touches is the Downloads folder that engine makes for itself.
@@ -556,26 +566,28 @@ It also verifies one shared engine request across consumers and page changes,
 shared error/retry state, polling cleanup, nested modal focus restoration,
 keyboard containment, and pending Escape/backdrop guards at desktop/phone widths.
 The Launchpad suite uses an isolated Vite fixture with disposable app records to
-check the full-screen app grid: the Open, Apps, Vela and Get more apps sections
-and their contents, an uninstalled app staying out of them, running and
-attention dots, the hero search filtering the grid live with Enter opening the
-first match and a "no match" state, the tile context menu opened by right-click
-and Shift+F10 with focus returned to the tile, Escape leaving, `Ctrl+Space`
-toggling the Launchpad from another route, and no horizontal overflow at 320,
-390, 768 and 1440 pixels. Screenshots go to `docs/screenshots/launchpad/`.
+check All apps: the Apps and Vela sections and their contents, an uninstalled app
+staying out of them, the Frequent, Running and Updates tabs with their counts,
+badges and attention dots, the search field filtering the grid live with Enter
+opening the first match and a "no match" state, the tile context menu opened by
+right-click and Shift+F10 with focus returned to the tile, pinning from it, Escape
+leaving, `Ctrl+Space` toggling All apps from another route, and no horizontal
+overflow at 320, 390, 768 and 1440 pixels. Screenshots go to
+`docs/screenshots/launchpad/`.
 The rail suite uses an isolated Vite fixture with disposable app records to check
-the narrow rail: an empty installation with the default pins, many apps, long and
-duplicate names, stable ordering, keyboard focus and selection, pin, unpin and
-reorder from the rail and the app-window menus, the Vela mark as the one way
-into the Launchpad, no Home button, secondary menu or separate All apps
-control, the avatar opening the Settings window, the shortcut sheet opening
-with `?` and `Ctrl+1` opening the first pinned app, a short window, every page
-keeping the rail on a phone with no hamburger and without covering its content,
-and an app workspace keeping one rail beside itself at 390 and 320 pixels.
+the narrow rail: the default pins, what is open after them with a mark for where
+its window is, an app that is running without a window staying off it, many apps,
+long and duplicate names, keyboard focus and selection, pin, unpin and reorder
+from the rail and the app-window menus and by dragging, All apps and Settings
+within reach in a short window and at 200% zoom, the shortcut sheet opening with
+`?` and `Ctrl+1` opening the first pinned app, the rail lying along the bottom of
+a phone on every page without covering its content, and an app's own page keeping
+one rail and one bar at 390 and 320 pixels.
 Screenshots go to `docs/screenshots/rail/`.
 The dashboard suite checks the default destinations at desktop and phone widths
-in both themes, the desk's navigation across reload, Back, rotation and
-scrolling, the seeded board over its wallpaper at six widths, the supported
+in both themes, the Vela mark putting a window away to show the desk, the desk's
+navigation across reload, Back, rotation and scrolling, the board nobody has
+arranged over its wallpaper at four widths, the supported
 add-app sources, Settings › Desk refusing a folder that does not exist, and the
 `/environments` deep link explaining itself and offering an explicit enable
 action while developer tools are off. It saves screenshots under
@@ -592,17 +604,20 @@ It also covers the Errors tab — one row per failure with its repeat count,
 source chips, the traceback behind a disclosure, search, resolve, reopen and
 delete — and building a support bundle from Overview. Screenshots go to
 `docs/screenshots/system/`.
-The desk suite drives the board against a disposable engine: adding a widget
-from the library, moving and resizing it with the keyboard and with a pointer,
-undo and redo, saving and finding the same arrangement after a reload, Cancel
-putting an edit back, the prompt when leaving with unsaved changes, removing a
-widget, the phone board staying its own board, long-press reaching Arrange mode,
-the health widget reporting the last sweep and running one when asked,
-and no sideways overflow while arranging at 320 and 390 pixels. It switches the
-settle transition off so geometry is never measured mid-animation.
+The desk suite drives the board against a disposable engine: what is on a desk
+nobody has arranged, adding a widget from the library or by dropping an app on the
+board, moving and resizing it with the keyboard and with a pointer, undo and redo,
+saving and finding the same arrangement after a reload, Cancel putting an edit
+back, the prompt when leaving with unsaved changes, removing a widget, the phone
+board staying its own board, long-press reaching Arrange mode, the health widget
+reporting the last sweep and running one when asked, an app's published summary in
+each of its layouts, one that asks for somebody reaching the Today card, the bell
+and the rail and leaving all three together, and no sideways overflow while
+arranging at 320 and 390 pixels. It switches the settle transition off so geometry
+is never measured mid-animation.
 The settings suite checks the wide Settings window and the phone screens: one
-window on the desk, named in the top bar and the rail, brought forward at the
-section asked for by search and deep links and kept across a reload; category
+window on the desk, named by its own bar and shown on the rail, brought forward at
+the section asked for by search and deep links and kept across a reload; category
 navigation, the edge-to-edge list, one section at a time with Back, Escape
 stepping through the phone screens, retained form drafts, preference saving
 and rollback, with disposable API responses and an in-memory desk
@@ -700,8 +715,9 @@ contains only vertical chaining, that a dialog and a drawer scroll their own
 body while the page behind keeps its position, that a dialog and a conversation
 composer stay clear of an on-screen keyboard without moving the reader away from
 what they were reading, that pinch zoom is not mistaken for a keyboard, that
-every page keeps its navigation at narrow, short-landscape and tablet split-screen
-sizes, and that nothing overflows horizontally at 320px or at 200% zoom.
+every page keeps its navigation along the bottom at narrow, short-landscape and
+tablet split-screen sizes, and that nothing overflows horizontally at 320px or at
+200% zoom.
 Screenshots go to `docs/screenshots/mobile/`.
 
 A headless browser has no on-screen keyboard, so the fixture drives a stand-in

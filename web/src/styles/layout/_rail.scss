@@ -1,6 +1,10 @@
 // tokens: spacing
+@use '../breakpoints' as bp;
+
 /* ---------- Vela rail ---------- */
 
+/* The side of the frame: a column of slots, one per app. It has no ground of
+   its own, because the material under it is the frame's (see `.shell`). */
 .rail {
   position: relative;
   z-index: var(--layer-rail);
@@ -9,87 +13,80 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  /* The logo and the upper destinations sit lower than the window edge so the
-     rail reads as a column rather than something pinned to the corner. The
-     phone adds its own inset on top of the same value, once. */
-  padding: var(--rail-top, var(--space-8)) 0 calc(var(--space-4) + env(safe-area-inset-bottom));
-  background: var(--bg-rail);
-  backdrop-filter: blur(18px);
-  border-right: 1px solid var(--border);
+  padding: env(safe-area-inset-top) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
   min-height: 0;
 }
 
-/* The mark, and the way into All apps. */
+/* The mark, level with the top bar beside it. */
 .rail-home {
   position: relative;
-  border: none;
-  background: none;
-  padding: var(--space-1);
-  cursor: pointer;
   flex: none;
   display: grid;
   place-items: center;
-  margin-bottom: var(--space-3);
-  border-radius: var(--radius-sm);
-  transition: transform var(--motion-fast) ease;
-}
-
-.rail-home:hover,
-.rail-home.is-open {
-  transform: scale(1.08);
-}
-
-.rail-home:hover .rail-tip,
-.rail-home:focus-visible .rail-tip {
-  opacity: 1;
+  width: var(--topbar-h);
+  height: var(--topbar-h);
+  padding: 0;
+  border: none;
+  border-radius: 11px;
+  background: none;
+  cursor: pointer;
 }
 
 .rail-mark {
   display: block;
-  width: 30px;
-  height: 30px;
+  width: 27px;
+  height: 27px;
   object-fit: contain;
+  transition: transform var(--motion-fast) ease;
 }
 
-.rail-group,
-.rail-foot {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
+.rail-home:hover .rail-mark {
+  transform: scale(1.08);
 }
 
-/* Shortcuts scroll on their own so the utility controls below stay reachable
-   in a short window. The full Apps destination remains in the rail. */
+/* What is pinned and what is open scroll on their own, so All apps, Settings
+   and the account below them stay reachable in a short window. */
 .rail-apps {
   flex: 0 1 auto;
   min-height: 0;
+  width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  width: 100%;
+  gap: 2px;
+  padding-top: var(--space-3);
 }
 
 .rail-apps::-webkit-scrollbar {
   display: none;
 }
 
+.rail-apps-group {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
 .rail-divider {
   flex: none;
-  width: 22px;
+  width: 28px;
   height: 1px;
-  margin: var(--space-1) 0;
+  margin: var(--space-3) 0;
   background: var(--border-strong);
 }
 
 .rail-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   margin-top: auto;
   padding-top: var(--space-3);
 }
@@ -119,32 +116,63 @@
   color: var(--text);
 }
 
-.rail-item-active {
-  background: var(--bg-card);
-  color: var(--accent-strong);
-  box-shadow: 0 2px 8px rgba(var(--scrim-rgb), 0.08);
+.rail-item .appicon {
+  transition: transform var(--motion-fast) ease;
 }
 
-/* The selected item is marked by an edge bar as well as a surface change, so
-   selection never depends on color alone. */
-.rail-item-active::before {
+.rail-item:hover .appicon {
+  transform: scale(1.06);
+}
+
+.rail-item-active {
+  background: color-mix(in srgb, var(--bg-card) 75%, transparent);
+  color: var(--text);
+}
+
+[data-theme='dark'] .rail-item-active {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* The mark at the frame's edge: long for what is in front, short for what is
+   open behind it or put away. Its length says which, so it never depends on
+   colour alone. */
+.rail-item-active::before,
+.rail-item.is-open::before {
   content: '';
   position: absolute;
-  left: -10px;
-  top: 9px;
+  left: calc((var(--rail-control) - var(--rail-w)) / 2);
+  top: 50%;
   width: 3px;
   height: 24px;
-  border-radius: 2px;
+  border-radius: 0 3px 3px 0;
   background: var(--nav-active-bar);
+  transform: translateY(-50%);
+  transition: height var(--motion-fast) ease;
 }
 
+.rail-item.is-open::before {
+  height: 8px;
+  background: var(--text-dim);
+}
+
+/* All apps is a place to look rather than somewhere you are, so its button is
+   lit while it is up and carries no mark. */
+.rail-all::before {
+  display: none;
+}
+
+/* A label floats beside its slot. The list it belongs to scrolls and would cut
+   it off at its edge, so it is placed on the screen, at the height `AppRail`
+   measured for the slot under the pointer. */
 .rail-tip {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 50%;
+  position: fixed;
+  left: calc(var(--rail-w) + var(--space-1));
+  top: var(--rail-tip-y, 0);
   transform: translateY(-50%);
-  z-index: 40;
-  padding: var(--space-1) var(--space-3);
+  z-index: var(--layer-flyout);
+  display: grid;
+  gap: 1px;
+  padding: var(--space-2) var(--space-3);
   border-radius: 7px;
   background: var(--bg-pop);
   box-shadow: var(--shadow-pop);
@@ -157,8 +185,16 @@
   transition: opacity var(--motion-fast) ease;
 }
 
+.rail-tip-state {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
 .rail-item:hover .rail-tip,
-.rail-item:focus-visible .rail-tip {
+.rail-item:focus-visible .rail-tip,
+.rail-home:hover .rail-tip,
+.rail-home:focus-visible .rail-tip {
   opacity: 1;
 }
 
@@ -166,26 +202,16 @@
    the rail does not flash one at every icon. Keyboard focus is never kept
    waiting, and once a label has shown the rail is warm and the next one shows
    at once. Leaving is always immediate. */
-.rail-item:hover .rail-tip {
+.rail-item:hover .rail-tip,
+.rail-home:hover .rail-tip {
   transition-delay: 400ms;
 }
 
 .rail[data-tips-warm] .rail-item:hover .rail-tip,
-.rail-item:focus-visible .rail-tip {
+.rail[data-tips-warm] .rail-home:hover .rail-tip,
+.rail-item:focus-visible .rail-tip,
+.rail-home:focus-visible .rail-tip {
   transition-delay: 0ms;
-}
-
-/* An open window's label says what the window is doing, under its name. */
-.rail-tip-card {
-  display: grid;
-  gap: 1px;
-  padding: var(--space-2) var(--space-3);
-}
-
-.rail-tip-state {
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--text-faint);
 }
 
 /* Where a dragged pin would land: a line between two items, never over one. */
@@ -193,27 +219,28 @@
 .rail-pins .rail-item.is-drop-after::after {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 5px;
+  right: 5px;
   width: auto;
   height: 2px;
   border-radius: 1px;
   background: var(--accent);
+  transform: none;
   pointer-events: none;
 }
 
 .rail-pins .rail-item.is-drop-before::before {
-  top: -4px;
+  top: -2px;
 }
 
 .rail-pins .rail-item.is-drop-after::after {
-  bottom: -4px;
+  bottom: -2px;
 }
 
 .rail-badge {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: 1px;
+  right: 0;
   min-width: 16px;
   height: 16px;
   padding: 0 var(--space-1);
@@ -227,132 +254,139 @@
   box-shadow: 0 0 0 2px var(--bg-rail);
 }
 
-/* ---------- Secondary destinations ---------- */
-
-/* Management and automation live behind one labelled menu rather than a
-   second row of unexplained icons. */
-.rail-more {
-  position: relative;
-  flex: none;
-}
-
-.rail-menu {
-  position: absolute;
-  left: calc(100% + 10px);
-  bottom: 0;
-  z-index: 40;
-  min-width: 184px;
-  padding: var(--space-2);
-  border-radius: 13px;
-  background: var(--bg-pop);
-  box-shadow: var(--shadow-pop);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.rail-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-decoration: none;
-  font-size: 13.5px;
-  white-space: nowrap;
-}
-
-.rail-menu-item:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-}
-
-.rail-menu-item.is-active {
-  color: var(--accent-strong);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-/* ---------- open apps ---------- */
-
-/* The apps that are running get their own labelled group above the rest, with
-   an edge marker so the group reads at a glance rather than only on hover. */
-/* Both groups live inside the one scrolling `.rail-apps` column. */
-.rail-apps-group {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-}
-
-.rail-apps-group + .rail-apps-group {
-  margin-top: var(--space-3);
-}
-
-.rail-section-label {
-  flex: none;
-  font-size: 8.5px;
-  letter-spacing: 0.1em;
-  color: var(--text-faint);
-}
-
-/* The selection marker owns this pseudo-element when the app is also the open
-   destination, so the two never fight over the same 3px of edge. */
-.rail-item-open:not(.rail-item-active)::before {
-  content: '';
-  position: absolute;
-  left: -10px;
-  top: 50%;
-  width: 3px;
-  height: 12px;
-  margin-top: -6px;
-  border-radius: 2px;
-  background: var(--accent-line);
-}
-
 /* An app asks for attention by publishing a summary that says so; nothing else
-   turns this on. */
+   turns this on. The one on Settings is a failed check, which is worse. */
 .rail-dot {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: 2px;
+  right: 2px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--amber);
   box-shadow: 0 0 0 2px var(--bg-rail);
 }
 
-body[data-desk] .rail-section-label {
-  color: rgba(var(--on-wall-rgb), 0.45);
+.rail-dot.is-failing {
+  background: var(--red);
 }
 
-body[data-desk] .rail-item-open:not(.rail-item-active)::before {
-  background: rgba(var(--on-wall-rgb), 0.75);
+/* A window that belongs to no app or tool stands in the rail by its initial. */
+.rail-view-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-transform: uppercase;
 }
 
-body[data-desk] .rail-dot {
-  box-shadow: 0 0 0 2px rgba(var(--scrim-rgb), 0.75);
-}
-
-/* The foot avatar: one letter standing for whoever this Vela belongs to. It is
-   the same size as a rail control so the column stays even, with the accent as
-   its ground because it is an identity rather than a destination. */
+/* The foot avatar: one letter standing for whoever this Vela belongs to, with
+   the accent as its ground because it is an identity, not a destination. */
 .rail-avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
   font-size: var(--text-md);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
 }
 
 .rail-avatar-item:hover .rail-avatar,
 .rail-avatar-item:focus-visible .rail-avatar {
   background: var(--accent-strong);
+}
+
+/* ---------- On a phone: a row along the bottom ---------- */
+
+/* The same slots on their side. What is pinned and open scrolls sideways in the
+   room the two fixed ones leave, so nothing is ever pushed off the end. */
+@media (max-width: bp.$phone) {
+  .rail {
+    /* Six apps, All apps and Settings, on the narrowest phone there is. */
+    --rail-control: clamp(44px, calc((100vw - var(--space-3)) / 8), 46px);
+
+    width: 100%;
+    flex-direction: row;
+    height: calc(var(--rail-h) + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom) var(--space-3);
+  }
+
+  .rail-apps {
+    flex: 1 1 auto;
+    flex-direction: row;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    gap: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+  }
+
+  .rail-apps-group {
+    flex-direction: row;
+    gap: 0;
+    width: auto;
+  }
+
+  /* It would cost an app its place, and All apps does not look like an app. */
+  .rail-divider {
+    display: none;
+  }
+
+  .rail-foot {
+    flex-direction: row;
+    margin: 0;
+    padding: 0;
+  }
+
+  .rail-item-active::before,
+  .rail-item.is-open::before {
+    left: 50%;
+    top: auto;
+    bottom: calc((var(--rail-control) - var(--rail-h)) / 2);
+    width: 18px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    transform: translateX(-50%);
+  }
+
+  .rail-item.is-open::before {
+    width: 8px;
+    height: 3px;
+  }
+
+  .rail-pins .rail-item.is-drop-before::before,
+  .rail-pins .rail-item.is-drop-after::after {
+    top: 5px;
+    bottom: 5px;
+    width: 2px;
+    height: auto;
+    transform: none;
+  }
+
+  .rail-pins .rail-item.is-drop-before::before {
+    left: -2px;
+    right: auto;
+  }
+
+  .rail-pins .rail-item.is-drop-after::after {
+    left: auto;
+    right: -2px;
+  }
+
+  /* A finger does not hover, and a label at the side of a row would lie over
+     its neighbours. */
+  .rail-tip {
+    display: none;
+  }
 }

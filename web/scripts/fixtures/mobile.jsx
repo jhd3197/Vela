@@ -106,6 +106,9 @@ window.fetch = async (input, init) => {
   if (url.includes('/api/engine'))
     return json({ status: 'running', endpoint: 'fixture', apps_installed: apps.length });
   if (url.includes('/api/platforms')) return json({ current: 'windows', supported: ['windows'] });
+  // Vela's two default pins and three apps, so the rail has a row to lay out.
+  if (url.includes('/api/settings'))
+    return json({ rail: { pinned: ['ask', 'library', 'notes', 'health', 'meals'] } });
   if (url.startsWith('/api/')) return json({});
   return real(input, init);
 };
@@ -227,10 +230,10 @@ function Page({ label }) {
     <WorkspacePage title={label}>
       <div className="page-inner">
         <h1 className="page-title">{label}</h1>
-        <div className="tiles-grid">
+        <div className="desk-tiles" data-across="4">
           {apps.map((app) => (
-            <button className="tile-card" key={app.id}>
-              <span className="tile-card-text">{app.name}</span>
+            <button className="desk-tile" key={app.id}>
+              <span className="desk-tile-name">{app.name}</span>
             </button>
           ))}
         </div>

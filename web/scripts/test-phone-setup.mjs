@@ -323,7 +323,6 @@ try {
     .getByRole('button', { name: 'Settings', exact: true })
     .click();
   assert.equal(await blocked.page.getByRole('dialog').isVisible(), false);
-  await blocked.page.getByRole('button', { name: 'Search apps, notes and settings' }).click();
   await blocked.page.getByRole('searchbox', { name: 'Search', exact: true }).fill('automations');
   await blocked.page.getByRole('button', { name: 'Automations Vela' }).click();
   await blocked.page.waitForURL('**/automations');

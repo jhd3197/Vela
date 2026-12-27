@@ -15,7 +15,7 @@
   "tokens": {
     "light": {
       "--bg": "#e4e7f5",
-      "--bg-rail": "rgba(222, 226, 243, 0.85)",
+      "--bg-rail": "#e4e7f5",
       "--bg-workspace": "#f3f5fe",
       "--bg-panel": "rgba(255, 255, 255, 0.72)",
       "--bg-header": "rgba(255, 255, 255, 0.65)",
@@ -50,7 +50,7 @@
     },
     "dark": {
       "--bg": "#111a27",
-      "--bg-rail": "rgba(9, 15, 24, 0.85)",
+      "--bg-rail": "#111a27",
       "--bg-workspace": "#16202f",
       "--bg-panel": "rgba(29, 41, 57, 0.72)",
       "--bg-header": "rgba(22, 32, 47, 0.72)",

@@ -3,29 +3,20 @@
 
 /* ---------- Desk: a widget board over a wallpaper ---------- */
 
-/* The wallpaper belongs to the whole shell so it also sits behind the rail,
-   which is translucent. The body flag is set by Desk.jsx while the route is
-   mounted and removed on the way out, so no other page inherits it. */
+/* The wallpaper is the ground of the stage. The frame around it keeps its own
+   colour, so nothing on the rail or the top bar has to be read over a picture,
+   and the picture is shown as it was painted. The body flag is set by Desk.jsx
+   while the route is mounted and removed on the way out, so no other page
+   inherits it. */
 body[data-desk] {
   --desk-wallpaper: url('/wallpapers/choroni.jpg');
-  /* A bright or dark picture needs a little more or a little less veil than the
-     mid-tone the overlay above is drawn for. The tone flag carries that nudge,
-     which keeps it independent of the theme and of dimming. */
-  --desk-tone-veil: transparent;
-  /* The mockup overlay: darkest at the rail edge, lifting across the board so
-     widget surfaces stay readable without flattening the image. The veil is
-     derived from `--scrim` in the token sheet rather than written here, so its
-     stops stay literal -- a gradient whose stops come from `var()` loses the
-     browser's dithering and bands across a photograph. */
-  --desk-overlay: var(--veil);
-  --desk-surface: rgba(var(--glass-rgb), 0.8);
-  --desk-surface-line: inset 0 0 0 1px rgba(var(--on-wall-rgb), 0.7);
-  --desk-on-wall: rgba(var(--on-wall-rgb), 0.9);
+  --desk-night: transparent;
 }
 
+/* At night the same place, after dark: the picture is multiplied by a deep blue
+   rather than covered by a grey, so its colours stay its own. */
 [data-theme='dark'] body[data-desk] {
-  --desk-surface: rgba(var(--glass-rgb), 0.72);
-  --desk-surface-line: inset 0 0 0 1px rgba(var(--on-wall-rgb), 0.08);
+  --desk-night: rgba(42, 55, 115, 0.86); // ratchet: allow tokens the colour of night over a picture
 }
 
 /* The painted set: eight places drawn for Vela, shipped as images. `sage` and
@@ -65,14 +56,9 @@ body[data-desk][data-desk-wallpaper='canaima'] {
   --desk-wallpaper: url('/wallpapers/canaima.jpg');
 }
 
-/* Bright pictures take a touch more veil, dark ones a touch less, so the same
-   widget text reads over Chigüire's midday sand and over the Ávila at dusk. */
-body[data-desk][data-desk-tone='light'] {
-  --desk-tone-veil: rgba(var(--scrim-rgb), 0.16);
-}
-
-body[data-desk][data-desk-tone='dark'] {
-  --desk-tone-veil: rgba(var(--on-wall-rgb), 0.05);
+/* A picture that is dark already needs less of the night over it. */
+[data-theme='dark'] body[data-desk][data-desk-tone='dark'] {
+  --desk-night: rgba(42, 55, 115, 0.6); // ratchet: allow tokens the colour of night over a picture
 }
 
 body[data-desk][data-desk-wallpaper='sage'] {
@@ -89,43 +75,23 @@ body[data-desk][data-desk-wallpaper='custom'] {
   --desk-wallpaper: var(--desk-wallpaper-custom, none);
 }
 
-/* Dimming is what keeps widget text readable over a bright picture, so turning
-   it off is a real choice rather than a preview. */
-body[data-desk][data-desk-dim='off'] {
-  --desk-tone-veil: transparent;
-  --desk-overlay: var(--veil-plain);
-}
-
-body[data-desk] .shell::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background: var(--desk-wallpaper) center / cover no-repeat;
-}
-
-body[data-desk] .shell::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(var(--desk-tone-veil), var(--desk-tone-veil)), var(--desk-overlay);
-}
-
-/* The wallpaper replaces the ambient glow rather than stacking with it. */
-body[data-desk] .ambient-glow {
-  display: none;
+/* The gradient that is a night sky already, and a desk whose owner wants the
+   picture as it is at every hour. */
+[data-theme='dark'] body[data-desk][data-desk-wallpaper='night'],
+[data-theme='dark'] body[data-desk][data-desk-dim='off'] {
+  --desk-night: transparent;
 }
 
 body[data-desk] .workspace {
-  background: transparent;
+  background:
+    linear-gradient(var(--desk-night), var(--desk-night)),
+    var(--desk-wallpaper) center / cover no-repeat;
+  background-blend-mode: multiply, normal;
 }
 
-/* Over the wallpaper there is no header bar at all: the notification bell and
-   the page's own actions float in their usual top-right spot with nothing
-   drawn behind them, and the content runs the full height underneath. The
-   empty part of the strip lets clicks through to whatever is below it. */
+/* Over the wallpaper there is no header bar at all: what a page's header would
+   carry floats at the top right with nothing drawn behind it, and the empty
+   part of the strip lets clicks through to whatever is below. */
 body[data-desk] .workspace-main {
   position: relative;
 }
@@ -143,89 +109,86 @@ body[data-desk] .workspace-header > * {
   pointer-events: auto;
 }
 
-/* The header sits directly on the wallpaper, so its controls take the same
-   on-wallpaper ink as the search field rather than the workspace text colour,
-   which disappears against a bright sky. */
-body[data-desk] .workspace-header .icon-btn {
-  color: var(--desk-on-wall);
-}
-
-body[data-desk] .workspace-header .icon-btn:hover {
-  color: var(--on-wall);
-  background: rgba(var(--on-wall-rgb), 0.16);
-}
-
-body[data-desk] .rail {
-  background: rgba(var(--scrim-rgb), 0.52);
-  border-right-color: rgba(var(--on-wall-rgb), 0.1);
-}
-
-/* Over the wallpaper the light theme rail ink would vanish, so the controls
-   take the same white as the mockup at every theme. */
-body[data-desk] .rail-item {
-  color: rgba(var(--on-wall-rgb), 0.85);
-}
-
-body[data-desk] .rail-item:hover {
-  color: var(--on-wall);
-  background: rgba(var(--on-wall-rgb), 0.16);
-}
-
-body[data-desk] .rail-item-active {
-  color: var(--on-wall);
-  background: rgba(var(--on-wall-rgb), 0.18);
-  box-shadow: inset 0 0 0 1px rgba(var(--on-wall-rgb), 0.22);
-}
-
-body[data-desk] .rail-divider {
-  background: rgba(var(--on-wall-rgb), 0.22);
-}
-
-/* The widgets start a clear step below the top bar rather than against it. */
-.desk-workspace .workspace-content {
-  padding: calc(var(--space-7) + env(safe-area-inset-top, 0px)) var(--space-7) var(--space-7);
-  /* A window's work area is measured from the desk, and a desk only as tall as
-     its widgets would pen every window into a strip at the top — maximize
-     included. The desk fills the content area whether or not the board has
-     anything on it yet. */
+/* The desk is the whole stage, and a window can use all of it: the work area is
+   measured from here (see `window-state.js`), so this is the positioned
+   ancestor. Only the board inside it scrolls, or a window would move with it. */
+.desk {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.desk-workspace .desk {
+.desk-board {
   flex: 1 1 auto;
-}
-
-.desk {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  min-height: 0;
-  /* A window on a desktop is placed in this element's coordinates by
-     `window-state.js`, so the desk is the positioned ancestor. See
-     `components/_desktops.scss`. */
-  position: relative;
+  padding: var(--space-7);
 }
 
-/* The arranging controls, shown over the wallpaper only while the desk is
-   being arranged. Search lives in the top bar. */
+/* With a window up, the desk steps back: the picture dims a little and the
+   cards leave, so there is one thing to read. The mark on the rail puts the
+   windows away and brings all of it back. */
+.desk::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(var(--scrim-rgb), 0.22);
+  opacity: 0;
+  transition: opacity var(--motion-base) ease;
+}
+
+[data-theme='dark'] .desk::before {
+  background: rgba(var(--scrim-rgb), 0.35);
+}
+
+.desk-board,
+.desk-statusbar {
+  transition:
+    opacity var(--motion-base) ease,
+    visibility var(--motion-base) ease;
+}
+
+.desk.has-windows {
+  &::before {
+    opacity: 1;
+  }
+
+  .desk-board,
+  .desk-statusbar {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* The arranging controls, on a card of their own because the picture under them
+   can be any colour. They stay in reach while the board scrolls. */
 .desk-top {
-  position: relative;
+  position: sticky;
+  top: 0;
   /* The board below is a stacking context of its own, so this row needs to
      sit above it or the first widget would swallow a click. */
   z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
 }
 
 .desk-top-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: 13px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 28px rgba(var(--scrim-rgb), 0.28);
 }
 
 /* ---------- the board ---------- */
@@ -251,11 +214,11 @@ body[data-desk] .rail-divider {
 .desk-grid-ghost {
   position: absolute;
   inset: 0;
-  border-radius: 18px;
+  border-radius: 14px;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(var(--on-wall-rgb), 0.16) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(var(--on-wall-rgb), 0.16) 1px, transparent 1px);
+    linear-gradient(to right, rgba(var(--on-wall-rgb), 0.34) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--on-wall-rgb), 0.34) 1px, transparent 1px);
 }
 
 .desk-frame {
@@ -263,33 +226,23 @@ body[data-desk] .rail-divider {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-6);
-  border-radius: 18px;
+  border-radius: 14px;
   overflow: hidden;
-  background: var(--desk-surface);
-  backdrop-filter: blur(22px);
+  background: var(--bg-card);
   box-shadow:
-    var(--desk-surface-line),
-    0 12px 30px rgba(var(--scrim-rgb), 0.18);
-}
-
-// On dark wallpaper the translucent light card loses enough contrast for
-// small captions to fall below 4.5:1. Keep the theme's hue and lift the ink
-// only inside the desk, leaving opaque panels and the dark base alone.
-[data-theme='light']
-  body[data-desk]
-  .desk-frame
-  :is(.vela-stat-caption, .vela-stat-unit, .vela-meter-head, .vela-kv-label) {
-  color: color-mix(in srgb, var(--text-dim) 82%, var(--text));
+    0 1px 2px rgba(var(--scrim-rgb), 0.14),
+    0 12px 32px rgba(var(--scrim-rgb), 0.18);
 }
 
 .desk-frame-edit {
+  padding-top: var(--space-3);
   cursor: grab;
 }
 
 .desk-frame-selected {
   box-shadow:
     inset 0 0 0 2px var(--accent),
-    0 12px 30px rgba(var(--scrim-rgb), 0.24);
+    0 12px 32px rgba(var(--scrim-rgb), 0.24);
 }
 
 .desk-frame-head {
@@ -388,72 +341,482 @@ body[data-desk] .rail-divider {
   );
 }
 
-/* ---------- widget primitives ---------- */
+/* A widget that draws to the edges of its card: its rows have a wash of their
+   own under the pointer, and that reaches further out than the text does. */
+.desk-frame.is-flush {
+  gap: 0;
+  padding: 0;
+}
 
-/* ---------- the apps widget ---------- */
+.desk-frame.is-flush > .desk-frame-head {
+  padding: var(--space-3) var(--space-6) 0;
+}
 
-.desk-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
-  gap: var(--space-4);
-  align-content: start;
-  overflow: auto;
+/* A card fills its frame, so what a widget puts at the foot of it is there. */
+.desk-frame-body > .vela-card {
+  flex: 1 1 auto;
+}
+
+/* The heading of a card Vela draws itself is a quiet mark beside its name. The
+   solid tiles are the apps' own, and nothing else on the desk is dressed as
+   one. */
+.desk-frame .vela-card-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--text-dim);
+  background: none;
+}
+
+/* ---------- the Today card ---------- */
+
+.desk-today {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   min-height: 0;
 }
 
-.desk-tiles .tile-card,
-.desk-tiles .tile-add {
-  padding: var(--space-4);
-  gap: var(--space-3);
-  background: rgba(var(--on-wall-rgb), 0.5);
-  box-shadow: inset 0 0 0 1px rgba(var(--on-wall-rgb), 0.55);
+.desk-today-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-6) var(--space-3);
 }
 
-[data-theme='dark'] .desk-tiles .tile-card,
-[data-theme='dark'] .desk-tiles .tile-add {
-  background: rgba(var(--on-wall-rgb), 0.06);
-  box-shadow: inset 0 0 0 1px rgba(var(--on-wall-rgb), 0.08);
+.desk-today-date {
+  margin: 0;
+  min-width: 0;
+  font-size: 26px;
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
-.desk-tiles-bare .tile-card-meta {
-  display: none;
+.desk-today-weekday {
+  font-weight: 500;
 }
 
-/* The apps widget is a labelled icon grid on both boards: bigger icons, the
-   name under each, and no card chrome — closer to a launcher than a table. */
-.desk-tiles-icons {
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: var(--space-6) var(--space-3);
+.desk-today-day {
+  display: block;
 }
 
-.desk-tiles-icons .tile-card,
-.desk-tiles-icons .tile-add {
-  flex-direction: column;
+.desk-today-weather {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-sm);
+  text-align: right;
+  color: var(--text-dim);
+}
+
+.desk-today-degrees {
+  display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
-  text-align: center;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.desk-today-sky {
+  display: block;
+}
+
+.desk-today-sky::first-letter {
+  text-transform: uppercase;
+}
+
+/* One line for each thing the apps have on today. The whole line opens the app
+   it came from. */
+.desk-day {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+  overflow: hidden;
+}
+
+.desk-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
   background: none;
-  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
 }
 
-.desk-tiles-icons .tile-card:hover:not(:disabled),
-.desk-tiles-icons .tile-add:hover {
-  background: rgba(var(--on-wall-rgb), 0.14);
+.desk-line:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
-.desk-tiles-icons .tile-card-meta,
-.desk-tiles-icons .tile-add-sub {
-  display: none;
-}
-
-.desk-tiles-icons .tile-card-text,
-.desk-tiles-icons .tile-add-name {
-  max-width: 100%;
-  font-size: 12px;
-  text-align: center;
+.desk-line-label {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.desk-line-detail {
+  flex: 0 1 auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+/* The one thing asking for somebody, last on the card and the only part of the
+   desk that is amber. */
+.desk-needs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: auto var(--space-2) var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: #fdf1da; // ratchet: allow tokens a warm paper, where the soft amber is a grey one
+}
+
+[data-theme='dark'] .desk-needs {
+  background: var(--amber-soft);
+}
+
+/* Two lines on a phone rather than half a sentence. */
+.desk-needs-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.desk-needs-more {
+  margin-left: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.desk-needs .btn {
+  flex: none;
+}
+
+/* ---------- a card of an app's ---------- */
+
+/* An app's card has its tile and its name on top, and everything drawn in a
+   colour inside it takes the app's own, the one its window is framed in. */
+.desk-app-card {
+  --tone: var(--tone-mark);
+  --tone-strong: var(--text);
+
+  height: 100%;
+  gap: 0;
+}
+
+[data-theme='dark'] .desk-app-card {
+  --tone: var(--tone-mark-dark);
+}
+
+/* The button in the corner is the way in for a keyboard, and its press area is
+   the whole card, so for a pointer the card is the way in. It is only as deep
+   as the card: a granted action's own button lies over it. */
+.desk-app-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.desk-app-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.desk-app-open:hover::after {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+
+.desk-app-open:focus-visible {
+  outline: none;
+}
+
+.desk-app-open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 14px;
+}
+
+.desk-app-card .vela-card-foot {
+  position: relative;
+  z-index: 1;
+  padding-top: var(--space-3);
+}
+
+/* What the card is of the app's, or how far along the app is. The app's name
+   beside it is never the one that is cut. */
+.desk-app-card .vela-card-title {
+  flex: none;
+}
+
+.desk-app-card .vela-card-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.desk-app-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.desk-app-note .vela-row-dot {
+  display: inline-block;
+  margin-right: var(--space-2);
+  vertical-align: 1px;
+}
+
+.desk-app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A short card has its heading at the top and what it says along the bottom. A
+   tall one reads down from the heading, one line under the other. So does a list
+   in a short one, or two of them side by side would start at different heights. */
+.desk-app-card:not(.is-tall) .vela-card-body {
+  justify-content: flex-end;
+}
+
+.desk-app-card .vela-kv {
+  flex: none;
+  gap: 0;
+}
+
+.desk-app-card:not(.is-tall) .vela-kv {
+  margin: var(--space-3) 0 auto;
+}
+
+.desk-app-card .vela-kv-row {
+  flex: none;
+  align-items: center;
+  height: 28px;
+}
+
+.desk-app-card.is-tall .vela-kv-row {
+  height: 42px;
+}
+
+.desk-app-card .vela-kv-label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* In a list the label is the thing itself, and what is beside it is about it.
+   Everywhere else the value is the answer. */
+.desk-app-card .is-list .vela-kv-label {
+  font-size: var(--text-md);
+  color: var(--text);
+}
+
+.desk-app-card .is-list .vela-kv-value {
+  flex: 0 1 auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.desk-app-card .vela-stat-value {
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.desk-app-card .vela-stat-unit {
+  margin-left: var(--space-3);
+  font-size: var(--text-md);
+  letter-spacing: normal;
+}
+
+.desk-app-card .vela-stat-caption {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* Over a chart in a short card the number is the smaller of the two. */
+.desk-app-card[data-layout='chart']:not(.is-tall) {
+  .vela-card-body {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+
+  .vela-stat-value {
+    font-size: 22px;
+  }
+}
+
+/* Words rather than a number, which at that size would not fit. */
+.desk-app-card[data-wordy] .vela-stat-value,
+.desk-app-card[data-wordy] .vela-meter-label {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.desk-app-card .vela-meter {
+  gap: var(--space-3);
+}
+
+.desk-app-card .vela-meter-track {
+  height: 5px;
+}
+
+.desk-app-card .vela-meter-head {
+  align-items: baseline;
+  justify-content: flex-start;
+  font-size: var(--text-md);
+}
+
+.desk-app-card .vela-meter-label {
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+/* How far along the app is, over a list of what is left. */
+.desk-app-progress {
+  margin-top: var(--space-3);
+}
+
+/* A chart takes what height there is. */
+.desk-app-card .vela-bars {
+  flex: 0 1 140px;
+  min-height: 0;
+}
+
+.desk-app-card .vela-bars-plot {
+  flex: 1;
+  height: auto;
+  min-height: 24px;
+}
+
+.desk-app-card .vela-bar {
+  background: color-mix(in srgb, var(--tone) 34%, var(--bg-card));
+}
+
+.desk-app-card .vela-bar[data-weight='high'] {
+  background: color-mix(in srgb, var(--tone) 56%, var(--bg-card));
+}
+
+.desk-app-card .vela-bar[data-weight='last'] {
+  background: var(--tone);
+}
+
+/* ---------- the apps ---------- */
+
+/* Tiles with a name under each, two for every column of the board the card is
+   wide. One row of them is a strip that has no heading and is only as tall as
+   it needs to be. */
+.desk-tiles {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+}
+
+@each $across in 4, 6, 8, 10, 12 {
+  .desk-tiles[data-across='#{$across}'] {
+    grid-template-columns: repeat($across, minmax(0, 1fr));
+  }
+}
+
+.desk-tiles.is-strip {
+  padding: var(--space-4) var(--space-3);
+}
+
+.desk-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-decoration: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.desk-tile:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.desk-tile:focus-visible,
+.desk-line:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* While the app is being started the tile stays in place and says so. */
+.desk-tile:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.desk-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-tile-more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--text-dim);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .desk-apps-empty {
@@ -461,7 +824,8 @@ body[data-desk] .rail-divider {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-4);
-  font-size: var(--text-sm);
+  padding: var(--space-6);
+  font-size: var(--text-md);
   color: var(--text-dim);
 }
 
@@ -552,21 +916,13 @@ body[data-desk] .rail-divider {
 /* ---------- phone ---------- */
 
 @media (max-width: 860px) {
-  /* The bell and ⋯ float at the right of the same line, so the search keeps
-     clear of them. */
-  .desk-workspace .workspace-content {
-    padding: calc(var(--space-1) + env(safe-area-inset-top, 0px)) var(--space-5)
-      calc(var(--space-5) + env(safe-area-inset-bottom));
-  }
-
-  .desk-top {
-    padding-right: 84px;
+  .desk-board {
+    padding: var(--space-4);
   }
 
   /* Arrange mode puts five controls in this row. On a phone they take the
      whole width and wrap rather than pushing the board sideways. */
   .desk-top-actions {
-    margin-left: 0;
     width: 100%;
   }
 
@@ -579,28 +935,16 @@ body[data-desk] .rail-divider {
     font-size: 38px;
   }
 
-  /* The phone board's apps widget is four across, tighter than the desktop's
-     auto-fill grid. The icon-tile styling itself is shared, defined above. */
-  .desk-tiles-icons {
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-5) var(--space-2);
-  }
-
-  /* A thin catcher along the bottom edge: swiping up from here opens the
-     Launchpad without stealing the board's own scroll. */
+  /* A thin catcher along the desk's bottom edge: swiping up from here opens All
+     apps without stealing the board's own scroll. */
   .desk-swipe-up {
-    position: fixed;
+    position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    height: calc(24px + env(safe-area-inset-bottom, 0px));
+    height: 24px;
     z-index: 15;
     touch-action: none;
-  }
-
-  .desk-tiles-icons .tile-card-text,
-  .desk-tiles-icons .tile-add-name {
-    font-size: 11px;
   }
 }
 
@@ -619,25 +963,6 @@ body[data-desk] .rail-divider {
 .desk-frame:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.desk-top-actions .btn {
-  color: var(--on-wall);
-  border-color: rgba(var(--on-wall-rgb), 0.35);
-  background: rgba(var(--on-wall-rgb), 0.1);
-}
-
-.desk-top-actions .btn:hover:not(:disabled) {
-  background: rgba(var(--on-wall-rgb), 0.2);
-}
-
-.desk-top-actions .btn:disabled {
-  opacity: 0.5;
-}
-
-.desk-top-actions .btn-primary {
-  border-color: transparent;
-  background: var(--accent);
 }
 
 /* ---------- the widget library ---------- */
@@ -728,35 +1053,6 @@ body[data-desk] .rail-divider {
   color: var(--text-faint);
 }
 
-/* ---------- app-provided widgets ---------- */
-
-/* An app's widget is drawn on the same card as one Vela wrote itself, so the
-   card owns the header and only three things are left to say here: the icon is
-   a button that opens the app, the app's name is the trailing note, and a
-   summary asking for attention shows a dot beside it. */
-
-.desk-app-open {
-  flex: none;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  cursor: pointer;
-  line-height: 0;
-}
-
-.desk-app-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.desk-app-attention {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 /* ---------- Dropping an app onto the board ---------- */
 
 /* An app tile dragged from the desk's Apps widget onto bare board. The board
@@ -790,18 +1086,13 @@ body[data-desk] .rail-divider {
 
 /* ---------- The status strip ---------- */
 
-/* One line along the bottom of the board: apps running, flows today, what needs
-   you, room left, how this server can be reached, and what it moved today. It
-   sits on the wallpaper, so it takes the same on-wallpaper ink the header does,
-   and it is hidden on a phone where the Launchpad header says it instead. */
+/* One line in the desk's bottom corner about the computer underneath it. It is
+   a card like the others, so it reads over any picture, and it is hidden on a
+   phone, where All apps says it instead. */
 .desk-statusbar {
-  /* A board taller than the window would push the strip off the bottom, where a
-     line meant to be read at a glance is no use. It is pinned to the bottom of
-     the workspace instead, clear of the rail, the way the desktop mockup shows
-     it. Arrange mode takes it away, so it never sits under a widget in flight. */
-  position: fixed;
-  left: calc(var(--rail-w) + 26px);
-  bottom: 14px;
+  position: absolute;
+  left: var(--space-7);
+  bottom: var(--space-6);
   z-index: 3;
   pointer-events: none;
   display: flex;
@@ -809,35 +1100,28 @@ body[data-desk] .rail-divider {
   width: max-content;
   /* One line: it is glanced at, not read. A window too narrow for all of it
      loses the end rather than growing a second row over the board. */
-  max-width: calc(100vw - var(--rail-w) - 52px);
+  max-width: calc(100% - 2 * var(--space-7));
   overflow: hidden;
   white-space: nowrap;
-  gap: 0 var(--space-3);
-  min-height: 28px;
-  padding: var(--space-2) var(--space-5);
-  border-radius: 999px;
-  background: rgba(var(--scrim-rgb), 0.32);
-  backdrop-filter: blur(10px);
-  color: var(--desk-on-wall);
+  gap: 0 var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  box-shadow:
+    0 1px 2px rgba(var(--scrim-rgb), 0.14),
+    0 8px 22px rgba(var(--scrim-rgb), 0.16);
+  color: var(--text-dim);
   font-size: var(--text-sm);
   line-height: 1.5;
+}
+
+.desk-statusbar-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* The board keeps room beneath it so its last row is never hidden by the strip. */
 body[data-desk] .desk-grid {
   margin-bottom: 44px;
-}
-
-/* A middot between parts, drawn rather than written so it is never read out. */
-.desk-statusbar-part + .desk-statusbar-part::before {
-  content: '·';
-  margin-right: var(--space-3);
-  opacity: 0.55;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .desk-statusbar {
-    backdrop-filter: none;
-    background: rgba(var(--scrim-rgb), 0.7);
-  }
 }

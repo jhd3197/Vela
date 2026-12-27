@@ -16,11 +16,14 @@ import {
   defaultBounds,
   dividerRatio,
   isBounds,
+  isPlaced,
+  isUncovered,
   maximizedBounds,
   minimizePatch,
   MIN_HEIGHT,
   MIN_WIDTH,
   moveBounds,
+  phoneView,
   placeView,
   resizeBounds,
   restorePatch,
@@ -95,6 +98,14 @@ describe('opening a window with no saved place', () => {
     assert.ok(second.x > first.x && second.y > first.y, 'the second is not on top of the first');
     const far = defaultBounds(AREA, 40);
     assert.ok(far.x < AREA.width && far.y < AREA.height, 'and the fortieth is still on screen');
+  });
+
+  test('stays put when another window comes forward or goes away', () => {
+    const layout = { arrangement: 'floating' };
+    const place = (stack) =>
+      placeView(view({ position: 1, window: { minimized: false, stack } }), { layout, area: AREA });
+    assert.deepEqual(place(1), defaultBounds(AREA, 1));
+    assert.deepEqual(place(9), place(1), 'the press that raised it is still over its button');
   });
 
   test('fits an area barely larger than the minimum', () => {
@@ -172,6 +183,68 @@ describe('placing a view', () => {
   });
 });
 
+describe('a window that came forward over one that fills the screen', () => {
+  const at = (id, stack, over = {}) => ({
+    id,
+    window: { stack, minimized: false, bounds: { x: 90, y: 70, width: 600, height: 400 }, ...over },
+  });
+  const full = { arrangement: 'maximized', maximizedView: 'big' };
+
+  test('is over it at its own size, and one behind it is not drawn', () => {
+    const views = [at('under', 1), at('big', 2), at('over', 3)];
+    const [under, big, over] = views;
+    assert.equal(isUncovered(under, views, full), false);
+    assert.equal(isUncovered(over, views, full), true);
+    const place = (view) =>
+      placeView(view, { layout: full, area: AREA, uncovered: isUncovered(view, views, full) });
+    assert.equal(place(under), null);
+    assert.deepEqual(place(big), { x: 0, y: 0, width: 1200, height: 800 });
+    assert.deepEqual(place(over), over.window.bounds);
+  });
+
+  test('over a split, being over one half is enough', () => {
+    const split = { arrangement: 'split', primaryView: 'left', secondaryView: 'right' };
+    const views = [at('left', 2), at('right', 5), at('between', 3), at('under', 1)];
+    assert.equal(isUncovered(views[2], views, split), true);
+    assert.equal(isUncovered(views[3], views, split), false);
+    assert.equal(isPlaced('left', split) && isPlaced('right', split), true);
+    assert.equal(isPlaced('between', split), false);
+  });
+
+  test('with what covered them put away, the rest are back where they were', () => {
+    const views = [at('under', 1), at('big', 2, { minimized: true })];
+    assert.equal(isUncovered(views[0], views, full), true);
+  });
+});
+
+describe('on a phone', () => {
+  const app = { id: 'a', kind: 'app' };
+  const files = { id: 'f', kind: 'host', surface: 'files' };
+  const settings = { id: 's', kind: 'host', surface: 'settings' };
+  const agent = { id: 'g', kind: 'agent' };
+  const views = [app, files, settings, agent];
+
+  test('the desk is shown, whatever a computer left open', () => {
+    assert.equal(phoneView(views, undefined), null);
+    assert.equal(phoneView(views, null), null);
+    assert.equal(phoneView(null, undefined), null);
+  });
+
+  test('one of Vela’s own windows is shown once this phone goes to it', () => {
+    assert.equal(phoneView(views, 'f'), files);
+    // An app and Settings are pages of their own there, so never a window.
+    assert.equal(phoneView(views, 'a'), null);
+    assert.equal(phoneView(views, 's'), null);
+    assert.equal(phoneView([app], 'f'), null, 'nor one that has since been closed');
+  });
+
+  test('the agent’s desktop opens on the agent’s window until somebody leaves it', () => {
+    assert.equal(phoneView(views, undefined, 'agent'), agent);
+    assert.equal(phoneView(views, null, 'agent'), null);
+    assert.equal(phoneView([files], undefined, 'agent'), null);
+  });
+});
+
 describe('minimize and restore', () => {
   test('minimizing remembers where the window was and moves nothing', () => {
     const open = view({ window: { bounds: { x: 120, y: 90, width: 700, height: 500 } } });
@@ -201,7 +274,7 @@ describe('minimize and restore', () => {
   });
 
   test('a window that was never placed gets a default rather than nothing', () => {
-    const patch = restorePatch(view({ window: { minimized: true } }), AREA, 2);
+    const patch = restorePatch(view({ position: 2, window: { minimized: true } }), AREA);
     assert.deepEqual(patch.bounds, defaultBounds(AREA, 2));
   });
 });
