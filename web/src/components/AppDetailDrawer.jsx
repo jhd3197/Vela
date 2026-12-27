@@ -22,6 +22,7 @@ import AppPermissions from './AppPermissions.jsx';
 import AppDiagnostics from './AppDiagnostics.jsx';
 import ConnectedAppForm from './ConnectedAppForm.jsx';
 import ManagedAppPanel from './ManagedAppPanel.jsx';
+import WebsitePhoneHandoff from './WebsitePhoneHandoff.jsx';
 
 // App detail drawer: what the app is, who wrote it, what it can reach, what it
 // may do in other apps, and the actions that apply to it. Identifiers, the
@@ -152,6 +153,7 @@ function ConnectedAppDetail({ app, onClose }) {
             <dd>Managed by the service. Vela does not monitor or start it.</dd>
           </dl>
         </section>
+        <WebsitePhoneHandoff name={app.name} url={app.url} />
       </div>
       <div className="drawer-footer">
         <div className="actions">
