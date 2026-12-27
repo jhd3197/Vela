@@ -1,6 +1,9 @@
 <div align="center">
 
-<img width="100%" alt="Vela — Virtual environment for local apps" src="docs/images/poster.png" />
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/vela-hero.png" />
+  <img src="docs/images/vela-hero.gif" width="100%" alt="Vela — Install apps from the Marketplace, run them on your computer, and open them in a browser on your devices." />
+</picture>
 
 # Vela
 
