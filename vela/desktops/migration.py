@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ..desk import BOARD_COLS, default_boards
+from ..desk import BOARD_COLS
 from .models import DEFAULT_WALLPAPER, RETIRED_WALLPAPERS, WALLPAPER_REFERENCE
 from .store import DesktopStore, now
 
@@ -89,7 +89,8 @@ def migrate(
 
 
 def _read_boards(desk_path: Path) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
-    """Both boards out of `desk.json`, or the seeded defaults if there is none.
+    """The boards in `desk.json`. One it does not have is left out, which is what
+    a board nobody has arranged is: it is laid out when it is read.
 
     Widgets are copied with their ids and geometry intact and are *not* filtered
     by the current widget types. A widget whose app happens to be stopped during
@@ -100,23 +101,19 @@ def _read_boards(desk_path: Path) -> tuple[dict[str, list[dict[str, Any]]], list
     try:
         stored = json.loads(desk_path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {key: board["widgets"] for key, board in _defaults().items()}, [
-            "No saved desk was found, so Desktop 1 starts with the default widgets."
-        ]
+        return {}, ["No saved desk was found, so Desktop 1 starts with the default widgets."]
     except (OSError, json.JSONDecodeError):
-        return {key: board["widgets"] for key, board in _defaults().items()}, [
+        return {}, [
             "The saved desk could not be read, so Desktop 1 starts with the default widgets. "
             "The original file was left in place."
         ]
 
     raw = stored.get("boards") if isinstance(stored, dict) else None
     raw = raw if isinstance(raw, dict) else {}
-    seeded = _defaults()
     boards: dict[str, list[dict[str, Any]]] = {}
     for key, cols in BOARD_COLS.items():
         board = raw.get(key)
         if not isinstance(board, dict) or not isinstance(board.get("widgets"), list):
-            boards[key] = seeded[key]["widgets"]
             if raw:
                 notes.append(f"The {key} board was missing, so its default widgets were used.")
             continue
@@ -168,11 +165,6 @@ def _copy_widgets(widgets: list[Any], cols: int) -> tuple[list[dict[str, Any]], 
             }
         )
     return kept, dropped
-
-
-def _defaults() -> dict[str, Any]:
-    seeded = default_boards()
-    return {key: seeded[key] for key in BOARD_COLS}
 
 
 def _read_appearance(desk_settings: Any) -> tuple[dict[str, Any], list[str]]:

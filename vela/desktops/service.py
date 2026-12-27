@@ -21,7 +21,15 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from ..desk import BOARD_COLS, BOARD_VERSION, DeskError, default_boards, repair_widgets, validate_widgets
+from ..desk import (
+    BOARD_COLS,
+    BOARD_VERSION,
+    DeskError,
+    default_boards,
+    never_arranged,
+    repair_widgets,
+    validate_widgets,
+)
 from ..wallpaper import MAX_WALLPAPER_BYTES, WALLPAPER_TYPES, WallpaperError
 from ..app_storage import AppServiceError
 from .effects import EFFECTFUL
@@ -69,7 +77,9 @@ class Desktops:
 
     `known_types` is a callable rather than a set because the widget types that
     exist change as apps are installed and removed, and a board is read against
-    the types that exist at the moment it is read.
+    the types that exist at the moment it is read. `desk_cards` is one for the
+    same reason: it says what installed apps have to show on a desk nobody has
+    arranged, the ones that matter most first.
     """
 
     def __init__(
@@ -77,6 +87,7 @@ class Desktops:
         data_dir: Path,
         *,
         known_types: Callable[[], set[str]],
+        desk_cards: Callable[[], list[dict[str, str]]] = list,
         settings: Any = None,
         wallpaper: Any = None,
         storage: Any = None,
@@ -89,6 +100,7 @@ class Desktops:
         self.assets_dir = data_dir / "desktop-assets"
         self.store = DesktopStore(data_dir / "desktops.sqlite")
         self._known_types = known_types
+        self._desk_cards = desk_cards
         self._settings = settings
         self._wallpaper = wallpaper
         # App storage knows which installation of an app is the current one. A
@@ -166,8 +178,8 @@ class Desktops:
         """Import the existing desk if needed, and make sure a desktop exists.
 
         Called once on the way up. A fresh installation has no `desk.json`, and
-        gets a Desktop 1 with the same seeded widgets a fresh desk has always
-        shown — the migration path and the first-run path produce the same thing.
+        gets a Desktop 1 with nothing stored for its boards, which is what a desk
+        nobody has arranged is: `boards()` lays it out when it is read.
         """
         result = migrate(
             self.store,
@@ -180,12 +192,7 @@ class Desktops:
             # The marker was set but every desktop was later deleted. The store
             # refuses to delete the last one, so this is only reachable after an
             # external edit; recover rather than serve a dashboard with none.
-            seeded = default_boards()
-            self.store.create(
-                "Desktop 1",
-                boards={key: seeded[key]["widgets"] for key in BOARD_COLS},
-                appearance=default_appearance(),
-            )
+            self.store.create("Desktop 1", appearance=default_appearance())
             result = {**result, "notes": [*result["notes"], "A missing Desktop 1 was recreated."]}
         self.cleanup_assets()
         return result
@@ -270,18 +277,25 @@ class Desktops:
         Repair rather than refusal is deliberate and predates desktops: a widget
         whose app was uninstalled is dropped, one hanging off the right edge is
         pulled back. Losing a whole arrangement over one bad entry is worse.
+
+        A board nobody has arranged has nothing stored, and is laid out here from
+        what the installed apps have to show right now.
         """
         desktop_id = validate_id(desktop_id)
         stored = self.store.boards(desktop_id)
         known = self._known_types()
         boards: dict[str, Any] = {"version": BOARD_VERSION}
-        seeded = default_boards()
+        laid_out = default_boards(self._desk_cards())
         for key, cols in BOARD_COLS.items():
             widgets = stored["widgets"].get(key)
-            if widgets is None:
-                boards[key] = seeded[key]
+            if widgets is None or never_arranged(key, widgets):
+                boards[key] = laid_out[key]
                 continue
-            boards[key] = {"cols": cols, "widgets": repair_widgets(widgets, cols, known)}
+            boards[key] = {
+                "cols": cols,
+                "widgets": repair_widgets(widgets, cols, known),
+                "arranged": True,
+            }
         return {"revision": stored["revision"], "boards": boards}
 
     def save_boards(self, desktop_id: str, boards: Any, revision: Any) -> dict[str, Any]:
@@ -290,6 +304,11 @@ class Desktops:
         Raises `DeskError` for a board that would not draw again and
         `DesktopConflict` when someone saved first, which is what lets the API
         answer 422 and 409 the way `/api/desk` always has.
+
+        `widgets: null` leaves a board to Vela to lay out, which is how one that
+        was arranged is given back and how one that never was stays that way: a
+        save holds both boards, and arranging one is not a decision about the
+        other. Any list is stored as it is, whatever the board said when read.
         """
         desktop_id = validate_id(desktop_id)
         if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
@@ -297,23 +316,21 @@ class Desktops:
         if not isinstance(boards, dict):
             raise DeskError("boards must be an object")
         known = self._known_types()
-        checked: dict[str, list[dict[str, Any]]] = {}
+        checked: dict[str, list[dict[str, Any]] | None] = {}
         for key, cols in BOARD_COLS.items():
             board = boards.get(key)
             if not isinstance(board, dict):
                 raise DeskError(f"the {key} board is missing")
+            if "widgets" in board and board["widgets"] is None:
+                checked[key] = None
+                continue
             checked[key] = validate_widgets(board.get("widgets"), cols, known)
         saved = self.store.save_boards(desktop_id, checked, revision)
-        return {
-            "revision": saved["revision"],
-            "boards": {
-                "version": BOARD_VERSION,
-                **{
-                    key: {"cols": cols, "widgets": checked[key]}
-                    for key, cols in BOARD_COLS.items()
-                },
-            },
-        }
+        boards = default_boards(self._desk_cards())
+        for key, widgets in checked.items():
+            if widgets is not None:
+                boards[key] = {"cols": BOARD_COLS[key], "widgets": widgets, "arranged": True}
+        return {"revision": saved["revision"], "boards": boards}
 
     # ------------------------------------------------------ appearance --
 
