@@ -48,7 +48,7 @@ Desktop includes its own server. No terminal or separate server setup is needed.
 Use **New device** to add another space. **Sleep** stops one device and keeps
 its files. **Wake and open** brings it back.
 
-![Vela Desktop showing Studio and Travel with their own Sleep and Open controls](docs/images/desktop-devices.png)
+![Vela Desktop with its section bar, toolbar and two devices, Studio and Travel, each with Sleep and Open controls](docs/images/desktop-devices.png)
 
 [See how to use Desktop](docs/DESKTOP.md) · [Already have a server?](docs/SERVER.md)
 

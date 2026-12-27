@@ -46,6 +46,9 @@ window.addEventListener("DOMContentLoaded", async () => {
               (item) => item.textContent,
             )
           : null,
+        gauges: [...document.querySelectorAll("#gauges text")].map(
+          (item) => item.textContent,
+        ),
         focus: document.activeElement.id,
         error: find("#message").hidden ? "" : find("#message").innerText,
         problem: find("#problem")?.textContent,

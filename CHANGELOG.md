@@ -12,6 +12,10 @@ until the release workflow prepares a tested server version.
   together while keeping the library open. A separate Vela Server keeps
   running.
 
+- **Resources in Vela Desktop** shows how much of this computer's processor,
+  memory and drive is in use, with the space each device takes. Checking
+  sizes does not wake a sleeping device.
+
 - **Pinned catalogs can include hosted websites.** A version 2 catalog index
   lists HTTPS websites beside app releases. Marketplace cards offer a phone
   handoff and an optional Vela dashboard connection. Version 1 catalogs still
@@ -31,6 +35,11 @@ until the release workflow prepares a tested server version.
   different ports and browser profiles.
 
 ### Changed
+
+- **Vela Desktop looks and works like a device manager.** A menu bar, a
+  section bar and a labelled toolbar replace the single page. **Get started**
+  gathers the first steps, and devices sit in a compact list. Your devices
+  and their controls work as before.
 
 - The README opens with an animation showing how to install and run apps
   in Vela. Readers who prefer reduced motion see a still image.
