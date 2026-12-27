@@ -152,7 +152,7 @@ async function launch() {
       .locator("#portable strong")
       .filter({
         hasText:
-          /Unencrypted workspace · <?\d+(?:\.\d)? [GM]iB free of \d+(?:\.\d)? [GM]iB/,
+          /Unencrypted workspace · <?\d+(?:\.\d)? [GMT]iB free of \d+(?:\.\d)? [GMT]iB/,
       })
       .waitFor();
     assert.deepEqual(
@@ -515,6 +515,32 @@ async function sleepPair() {
     );
 }
 
+// Real readings from this computer. The processor needs two samples, so ask
+// again until every gauge shows a percentage.
+async function checkResources() {
+  await click("Resources");
+  let gauges;
+  for (let n = 0; n < 20; n++) {
+    gauges = usePipe
+      ? state.gauges
+      : await page.locator("#gauges text").allTextContents();
+    if (gauges.every((value) => /^\d+%$/.test(value))) break;
+    await wait(400);
+    await click("Measure again");
+  }
+  assert.equal(gauges.length, 3);
+  for (const value of gauges) assert.match(value, /^(\d\d?|100)%$/);
+  if (usePipe) assert(state.fits, JSON.stringify(state));
+  assert(await button("Restart Studio").isHidden());
+  await shot("resources");
+  await click("Get started");
+  await shot("start");
+  await click("Devices");
+  await button("Sleep Studio").waitFor();
+  await button("Sleep Travel").waitFor();
+  console.log("PASS live processor, memory and drive readings on Resources");
+}
+
 async function restartStudio() {
   const studio = directoryOf("Studio");
   const port = path.join(studio, "port");
@@ -711,6 +737,7 @@ async function reopenWithDamagedPeer(studioId) {
     else await page.getByText(duplicate).waitFor();
     await create("Travel");
     await shot("library");
+    await checkResources();
     client = await chromium.launch({
       channel: process.env.VELA_BROWSER_CHANNEL || "chrome",
     });

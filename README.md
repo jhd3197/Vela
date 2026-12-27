@@ -1,6 +1,9 @@
 <div align="center">
 
-<img width="100%" alt="Vela — Virtual environment for local apps" src="docs/images/poster.png" />
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/vela-hero.png" />
+  <img src="docs/images/vela-hero.gif" width="100%" alt="Vela — Install apps from the Marketplace, run them on your computer, and open them in a browser on your devices." />
+</picture>
 
 # Vela
 
@@ -11,7 +14,7 @@
 Open Vela Desktop, name your first device and start adding apps.
 Create another device whenever you want a separate space for work, school or home.
 
-**[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest)** · [Desktop guide](docs/DESKTOP.md) · [Server downloads](https://github.com/jhd3197/vela/releases)
+**[Download Vela Desktop for Windows](https://github.com/jhd3197/vela/releases/latest/download/Vela-Desktop-Setup.exe)** · [Desktop guide](docs/DESKTOP.md) · [Server downloads](https://github.com/jhd3197/vela/releases)
 
 <br>
 
@@ -45,7 +48,7 @@ Desktop includes its own server. No terminal or separate server setup is needed.
 Use **New device** to add another space. **Sleep** stops one device and keeps
 its files. **Wake and open** brings it back.
 
-![Vela Desktop showing Studio and Travel with their own Sleep and Open controls](docs/images/desktop-devices.png)
+![Vela Desktop with its section bar, toolbar and two devices, Studio and Travel, each with Sleep and Open controls](docs/images/desktop-devices.png)
 
 [See how to use Desktop](docs/DESKTOP.md) · [Already have a server?](docs/SERVER.md)
 

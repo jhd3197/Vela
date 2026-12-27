@@ -1,12 +1,14 @@
 """Explicitly configured, digest-pinned catalog with last-known-good offline cache."""
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 import httpx
 from .manifest import validate_manifest, ManifestError
 from .app_storage import AppServiceError
+from .connected_apps import web_address
 from .package_files import MAX_BYTES, write_json
 
 
@@ -37,12 +39,12 @@ class Catalog:
         self.config = config
         self.source = config.catalog_source
         self.path = config.data_dir / 'catalog-cache.json'
-        self.entries, self.error, self.cached = {}, None, False
+        self.entries, self.websites, self.error, self.cached = {}, [], None, False
         if self.source:
             try:
                 saved = json.loads(self.path.read_text(encoding='utf-8'))
                 if saved['source'] == self.source and saved['pin'] == config.catalog_sha256:
-                    self.entries = self.validate(saved['index'])
+                    self.entries, self.websites = self.validate(saved['index'])
                     self.cached = True
             except (OSError, ValueError, KeyError, TypeError, AttributeError, AppServiceError, ManifestError): pass
             # Local indexes are cheap; remote refresh is always an explicit action.
@@ -50,8 +52,35 @@ class Catalog:
                 self.refresh()
 
     def validate(self, index):
-        if not isinstance(index, dict) or set(index) != {'schemaVersion', 'releases'} or index['schemaVersion'] != 1 or not isinstance(index['releases'], list) or len(index['releases']) > 1000:
+        if not isinstance(index, dict) or index.get('schemaVersion') not in (1, 2):
             raise AppServiceError(422, 'Invalid catalog index')
+        expected = {'schemaVersion', 'releases'} if index['schemaVersion'] == 1 else {'schemaVersion', 'releases', 'websites'}
+        if set(index) != expected or not isinstance(index['releases'], list) or len(index['releases']) > 1000:
+            raise AppServiceError(422, 'Invalid catalog index')
+        websites = index.get('websites', [])
+        if not isinstance(websites, list) or len(websites) > 200:
+            raise AppServiceError(422, 'Invalid catalog websites')
+        listed = []
+        seen = set()
+        for website in websites:
+            if not isinstance(website, dict) or set(website) != {'id', 'name', 'description', 'url', 'author', 'category', 'color'}:
+                raise AppServiceError(422, 'Invalid catalog website fields')
+            site_id = website['id']
+            if not isinstance(site_id, str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', site_id) or site_id in seen:
+                raise AppServiceError(422, 'Invalid or duplicate catalog website identity')
+            seen.add(site_id)
+            for key, limit in (('name', 80), ('description', 300), ('author', 80), ('category', 40)):
+                value = website[key]
+                if not isinstance(value, str) or not value.strip() or len(value) > limit or any(ord(c) < 32 for c in value):
+                    raise AppServiceError(422, f'Invalid catalog website {key}')
+            if not isinstance(website['color'], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', website['color']):
+                raise AppServiceError(422, 'Invalid catalog website color')
+            if not isinstance(website['url'], str):
+                raise AppServiceError(422, 'Invalid catalog website address')
+            url = web_address(website['url'])
+            if urlsplit(url).fragment:
+                raise AppServiceError(422, 'Catalog website address cannot contain a fragment')
+            listed.append({**website, 'url': url})
         result = {}
         for entry in index['releases']:
             if not isinstance(entry, dict) or set(entry) != {'manifest', 'publisher', 'archive', 'sha256'}:
@@ -60,7 +89,6 @@ class Catalog:
             manifest = validate_manifest(raw, raw.get('id', ''), self.config.data_dir / 'catalog-metadata' / raw.get('id', 'invalid'))
             if manifest.schema_version != 2 or not isinstance(entry['publisher'], str) or not entry['publisher']:
                 raise AppServiceError(422, 'Catalog releases need a v2 manifest and publisher')
-            import re
             if not isinstance(entry['sha256'], str) or not re.fullmatch('[a-f0-9]{64}', entry['sha256']) or not isinstance(entry['archive'], str):
                 raise AppServiceError(422, 'Release requires a SHA-256 pin and archive')
             if manifest.id in result: raise AppServiceError(422, 'Duplicate catalog app identity')
@@ -76,7 +104,7 @@ class Catalog:
                 if not archive.is_relative_to(Path(self.source).parent.resolve()): raise AppServiceError(422, 'Archive escapes catalog directory')
                 archive = str(archive)
             result[manifest.id] = {**entry, 'archive': archive, 'parsed': manifest}
-        return result
+        return result, listed
 
     def refresh(self):
         try:
@@ -87,16 +115,16 @@ class Catalog:
             if self.config.catalog_sha256 and hashlib.sha256(data).hexdigest() != self.config.catalog_sha256:
                 raise AppServiceError(422, 'Catalog digest does not match its trust pin')
             index = json.loads(data)
-            entries = self.validate(index)
+            entries, websites = self.validate(index)
             write_json(self.path, {'source': self.source, 'pin': self.config.catalog_sha256, 'index': index})
-            self.entries, self.error, self.cached = entries, None, False
+            self.entries, self.websites, self.error, self.cached = entries, websites, None, False
         except (AppServiceError, ManifestError, OSError, ValueError, TypeError, AttributeError) as exc:
             self.error = str(exc)
-            self.cached = bool(self.entries)
+            self.cached = bool(self.entries or self.websites)
         return self.status()
 
     def status(self):
-        return {'source': self.source, 'cached': self.cached, 'error': self.error, 'releases': [
+        return {'source': self.source, 'cached': self.cached, 'error': self.error, 'websites': self.websites, 'releases': [
             {'id': key, 'version': value['manifest']['version'], 'publisher': value['publisher'], 'sha256': value['sha256']}
             for key, value in self.entries.items()]}
 

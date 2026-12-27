@@ -4,8 +4,8 @@ import IOSInstallSteps from './IOSInstallSteps.jsx';
 import AndroidInstallSteps from './AndroidInstallSteps.jsx';
 import { SettingRow } from './settings/SettingsKit.jsx';
 
-// "Add to Home Screen" section. Used for web apps in the detail drawer and
-// (with forHub) for the hub itself. iOS has no install-prompt API on any
+// "Add to Home Screen" section for Vela itself, including when reached from
+// a legacy app's detail drawer. iOS has no install-prompt API on any
 // browser, so it always gets manual steps; Chrome/Edge/Android get a button
 // wired to the captured beforeinstallprompt event.
 //
@@ -16,7 +16,7 @@ export default function AddToHomeScreen({ appName, forHub = false, row = false }
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null);
 
-  const target = forHub ? 'the Vela hub' : appName;
+  const target = 'the Vela hub';
   const kind = isStandalone()
     ? 'installed'
     : isIOS()
@@ -89,7 +89,7 @@ export default function AddToHomeScreen({ appName, forHub = false, row = false }
         <h3 className="drawer-section-title">Add to Home Screen</h3>
         <IOSInstallSteps />
         {!forHub && (
-          <p className="a2hs-note">The same steps install the Vela hub itself from this page.</p>
+          <p className="a2hs-note">Open {appName} from Vela after adding the hub icon.</p>
         )}
       </section>
     );
@@ -110,7 +110,7 @@ export default function AddToHomeScreen({ appName, forHub = false, row = false }
         )}
         {isAndroid() && <AndroidInstallSteps />}
         {!forHub && (
-          <p className="a2hs-note">The same flow installs the Vela hub itself from this page.</p>
+          <p className="a2hs-note">Open {appName} from Vela after adding the hub icon.</p>
         )}
       </section>
     );
@@ -130,7 +130,7 @@ export default function AddToHomeScreen({ appName, forHub = false, row = false }
         Open your browser&apos;s menu and choose <strong>Add to Home Screen</strong> or{' '}
         <strong>Install app</strong> to keep {target} on your home screen.
       </p>
-      {!forHub && <p className="a2hs-note">The same applies to the Vela hub itself.</p>}
+      {!forHub && <p className="a2hs-note">Open {appName} from Vela after adding the hub icon.</p>}
     </section>
   );
 }

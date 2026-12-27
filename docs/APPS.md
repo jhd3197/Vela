@@ -668,6 +668,15 @@ start, update, monitor, back up or delete the underlying service or its data.
 Connection settings are saved on the Vela server and included in its database
 backup. All clients of the same Vela server share these settings.
 
+In a connected website's Marketplace details, **Get on your phone** shows its
+HTTPS address and a QR code. Scan it on your phone or copy the address. On an
+iPhone, open that address in Safari, then choose **Share → Add to Home Screen**
+and leave **Open as Web App** on. On Android, use your browser's **Install app**
+or **Add to Home Screen** option. The icon opens the website under its own
+domain, with that website's own account and data. Vela does not install a copy
+of the website on the phone. The website needs its own manifest and icons to
+offer a full app experience; Vela cannot supply them for another domain.
+
 This is a host feature, separate from imported app packages. Connected web apps
 do not receive Vela SDK sessions, storage grants or app actions.
 
@@ -806,6 +815,27 @@ Ollama service or its models.
 A new hub has no default catalog. An operator can configure `VELA_CATALOG`
 with a local index or an HTTPS catalog plus its `VELA_CATALOG_SHA256` trust pin.
 See [repository development](REPOSITORIES.md) for a sibling local catalog.
+
+A version 2 catalog index can also list hosted websites under `websites`, beside
+`releases`. Each website listing has an `id`, `name`, `description`, HTTPS `url`,
+`author`, `category` and six-digit `color`. For example:
+
+```json
+{
+  "schemaVersion": 2,
+  "releases": [],
+  "websites": [{
+    "id": "torre", "name": "Torre", "description": "Play and learn chess online.",
+    "url": "https://torre.sh/", "author": "Juan Denis", "category": "games",
+    "color": "#264c3c"
+  }]
+}
+```
+
+The Marketplace marks these as **Hosted website** and offers **Get on phone**.
+The listing opens the website's own address; it never downloads or runs its
+code on the Vela computer. **Add to Vela** saves a dashboard connection to that
+website. Version 1 indexes with only `releases` still work.
 
 Refresh is explicit. Vela retains the last valid index and verified downloaded
 archives, so previously downloaded releases can install offline. A release that

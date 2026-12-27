@@ -1,0 +1,108 @@
+/* The device library: menu bar, section rail, toolbar, page and status bar.
+   devices.css holds the colours, buttons and dialogs it shares with vault.html. */
+body { display: grid; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); height: 100vh; overflow: hidden }
+
+#menus { grid-column: 1 / -1; display: flex; align-items: center; padding: 3px 6px; background: var(--raised); border-bottom: 1px solid var(--line) }
+#menus button { min-height: 30px; border: 0; background: none; font-size: 14px; font-weight: 400; border-radius: 5px }
+#menus button:hover, #menus [aria-expanded=true] { background: var(--hover) }
+.menu { position: relative }
+.menu > button { padding: 0 12px }
+.menu [role=menu] { position: absolute; z-index: 1; top: calc(100% + 3px); left: 0; min-width: 214px; padding: 5px; background: var(--raised); border: 1px solid #3a3f4b; border-radius: 8px; box-shadow: 0 12px 30px #0009 }
+.menu [role=menu] button { width: 100%; justify-content: flex-start; padding: 0 11px; white-space: nowrap }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0 }
+#menus .brand { margin-left: auto; padding-right: 8px; font-size: 14px; letter-spacing: -.2px; gap: 6px }
+
+.icon { width: 24px; height: 24px; flex: none; fill: currentColor; stroke: none }
+.rail { display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line) }
+.rail button { flex-direction: column; gap: 3px; width: 84px; min-height: 64px; padding: 0 4px; border: 0; border-left: 3px solid transparent; border-right: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 500 }
+.rail button:hover { background: var(--raised) }
+.rail [aria-current] { color: inherit; background: var(--raised); border-left-color: #8b61f6 }
+.rail [aria-current] .icon { color: #a98bff }
+.rail button:focus-visible, .toolbar button:focus-visible, #menus button:focus-visible { outline-offset: -3px }
+
+main { display: flex; flex-direction: column; width: auto; margin: 0; padding: 0; min-height: 0 }
+.toolbar { display: flex; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line) }
+.toolbar button { flex-direction: column; gap: 4px; min-width: 84px; min-height: 66px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500 }
+.toolbar button:hover { background: var(--raised); color: inherit }
+.toolbar .icon { width: 32px; height: 32px }
+#add .icon { color: #a98bff }
+#personal .icon { color: #45d0ec }
+#sleep-all .icon, #finish .icon { color: #f3b86b }
+#remeasure .icon { color: #6fdca3 }
+.page { flex: 1; min-height: 0; overflow: auto; padding: 24px 28px }
+.page h1 { font-size: 22px; letter-spacing: -.4px; margin-bottom: 16px }
+.alert { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px }
+.alert #message { flex: 1 1 240px }
+#retry { margin: 0 0 12px }
+
+#start:not([hidden]) { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px }
+.intro { flex: 1; max-width: 520px }
+#first:not(:empty) { max-width: 360px; margin-top: 22px }
+#links { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 12px }
+.link { min-height: 28px; padding: 0; border: 0; background: none; color: var(--link); font-size: 15px; font-weight: 400; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c9b0ff80 }
+.link:hover { background: none; text-decoration-color: currentColor }
+.art { width: clamp(180px, 30vw, 300px); flex: none }
+
+article { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line) }
+article + article { border-top: 0 }
+article:first-child { border-radius: 8px 8px 0 0 }
+article:last-child { border-radius: 0 0 8px 8px }
+article:only-child { border-radius: 8px }
+.screen { width: 60px; flex: none }
+.details { flex: 1; min-width: 0 }
+.details h2 { font-size: 16px }
+.details span { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--muted) }
+.details span:before { content: ""; border-radius: 50%; background: #7d8492; height: 7px; width: 7px; flex: none }
+.running span:before { background: #2fd3f6 }
+.controls { display: flex; align-items: center; gap: 6px }
+.controls button { min-height: 36px }
+.controls .quiet { width: 36px; padding: 0 }
+.controls .icon { width: 20px; height: 20px }
+#note { margin-top: 14px; font-size: 14px }
+
+#gauges { display: flex; flex-wrap: wrap; gap: 20px 28px; margin-bottom: 30px }
+figure { display: flex; align-items: center; gap: 12px; margin: 0 }
+figcaption { display: grid; gap: 2px; min-width: 112px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums }
+figcaption strong { color: #f6f8fb; font-size: 15px; font-weight: 600 }
+figure svg { width: 106px; flex: none }
+figure circle { fill: none; stroke: #343945; stroke-width: 17 }
+figure .used { stroke: #8b61f6; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dasharray .4s }
+figure.low .used { stroke: #f3b86b }
+figure text { fill: #f6f8fb; font-size: 19px; font-weight: 600; text-anchor: middle; dominant-baseline: central }
+#resources h2 { font-size: 16px; margin-bottom: 10px }
+table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--panel); border: 1px solid var(--line) }
+th, td { padding: 9px 12px; text-align: left; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+thead th { background: var(--raised); border-top: 0; font-weight: 600 }
+tbody th { font-weight: 500 }
+td { color: var(--muted) }
+#resources p { margin-top: 12px; font-size: 14px }
+#backup-steps { user-select: text }
+
+footer { grid-column: 1 / -1; min-height: 28px; padding: 4px 12px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 13px }
+#status { color: var(--link) }
+#status:not(:empty) + #count { display: none }
+
+@media (max-width: 720px) {
+  .art { display: none }
+  .rail button { width: 48px; min-height: 52px }
+  .rail span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .page { padding: 18px 14px }
+  .toolbar { gap: 2px; padding: 4px }
+  .toolbar button { min-width: 0; padding: 0 6px; font-size: 12px }
+}
+@media (max-width: 560px) {
+  article { flex-wrap: wrap; padding: 12px }
+  .controls { width: 100% }
+  .controls .open, .controls .sleep { flex: 1 }
+  th, td { padding: 8px 7px }
+}
+@media (max-height: 520px) {
+  .toolbar button { min-height: 52px; gap: 1px }
+  .toolbar .icon { width: 24px; height: 24px }
+}
+@media (prefers-reduced-motion: reduce) { figure .used { transition: none } }
+@media (forced-colors: active) {
+  article, figure circle { border: 1px solid ButtonText; stroke: GrayText }
+  figure .used { stroke: Highlight }
+  .rail [aria-current] { border-left-color: Highlight }
+}

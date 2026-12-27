@@ -25,6 +25,25 @@ server.stderr.on('data', (data) => {
   serverOutput += data;
 });
 const base = `http://127.0.0.1:${port}`;
+
+// The same storage-only app gets different host features in a window and a page.
+async function checkServices(frame, windowed) {
+  const { version, services } = await frame.locator('body').evaluate(async () => {
+    await window.Vela.ready;
+    return window.Vela.system.info();
+  });
+  assert.equal(version, 1);
+  for (const [name, granted, available] of [
+    ['storage.read', true, true],
+    ['storage.write', true, true],
+    ['widgets.publish', false, true],
+    ['topbar.publish', false, true],
+    ['surfaces.open', false, windowed],
+  ]) {
+    assert.deepEqual(services[name], { version: 1, granted, available }, name);
+  }
+}
+
 let browser;
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -74,6 +93,7 @@ try {
     await frame.getByRole('textbox', { name: 'Message' }).fill(`Saved from ${viewport.width}`);
     await frame.getByRole('button', { name: 'Send' }).click();
     await frame.getByText('Saved to your engine', { exact: true }).waitFor();
+    await checkServices(frame, false);
     await page.screenshot({ path: path.join(shots, `seamless-${viewport.width}.png`) });
     if (viewport.width < 500) {
       await page.setViewportSize({ width: 390, height: 460 });
@@ -311,6 +331,9 @@ try {
       // running, not a navigation to its page.
       await page.locator('.window-frame').first().waitFor();
       await page.waitForURL(`${base}/`);
+      const windowFrame = page.frameLocator('.window-frame iframe');
+      await windowFrame.getByRole('textbox', { name: 'Message' }).waitFor();
+      await checkServices(windowFrame, true);
       // The page is still there, and it is what `Open full screen` asks for.
       await openAllApps();
       await chatTile().click({ button: 'right' });

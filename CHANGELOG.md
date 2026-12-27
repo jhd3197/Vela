@@ -6,6 +6,80 @@ until the release workflow prepares a tested server version.
 
 ## Unreleased
 
+### Added
+
+- **Sleep all in Vela Desktop** lets you review and stop multiple devices
+  together while keeping the library open. A separate Vela Server keeps
+  running.
+
+- **Resources in Vela Desktop** shows how much of this computer's processor,
+  memory and drive is in use, with the space each device takes. Checking
+  sizes does not wake a sleeping device.
+
+- **Pinned catalogs can include hosted websites.** A version 2 catalog index
+  lists HTTPS websites beside app releases. Marketplace cards offer a phone
+  handoff and an optional Vela dashboard connection. Version 1 catalogs still
+  load unchanged; catalog operators can add `websites` when ready.
+
+- **Connected websites can be sent to a phone from their Marketplace details.**
+  Scan the website's QR code or copy its HTTPS address, then open it in Safari or
+  an Android browser to add its own Home Screen icon. The shortcut uses the
+  website's own domain and account, separately from Vela.
+
+- **Desktop contributors** can run `python tests/managed_test.py` from
+  the desktop directory to check managed app recovery on two disposable
+  devices. See [Desktop verification](desktop/README.md#verification).
+  A packaged WebView2 test also checks the release link and recovery
+  inside both device windows without opening a debugging port.
+  It reopens both saved apps in a fresh library on the same PC with
+  different ports and browser profiles.
+
+### Changed
+
+- **Vela Desktop looks and works like a device manager.** A menu bar, a
+  section bar and a labelled toolbar replace the single page. **Get started**
+  gathers the first steps, and devices sit in a compact list. Your devices
+  and their controls work as before.
+
+- The README opens with an animation showing how to install and run apps
+  in Vela. Readers who prefer reduced motion see a still image.
+
+### Fixed
+
+- **New Desktop devices** appear only after their name and initial settings
+  are saved together. If the bundled server is missing, Desktop explains how
+  to repair the installation and reopen the same device.
+
+- **Windows background apps** start and stop without Vela opening a
+  console window. Their output still goes to the app log.
+
+- **Restoring an older backup** now puts back the verified data even when
+  saving the safety copy removes the selected backup under your retention
+  limit. Vela keeps the new safety copy even if the clock moved backwards.
+
+- **Backups & storage** keeps restore controls within reach on short phone
+  screens. It explains what to save separately, offers a retry when backup
+  details are unavailable and names any themes Vela skipped during a restore.
+
+- **Settings → Files** lets you remove an old shared folder even when
+  other drives are disconnected. Long folder names with the same prefix
+  can now be added together. Settings explains when Downloads appears
+  and which folders to back up separately.
+
+- **Scheduled update checks** no longer act on cached releases after you
+  turn checking off or a check fails. Named Desktop devices leave installation
+  to the Desktop installer even if a saved preference requests automatic updates.
+
+- **Updates in Vela Desktop** now lets you copy the release link into
+  your browser and identifies the Windows installer. If an update check
+  fails, Settings shows the error without claiming you have the latest version.
+
+- **Legacy app details identify the Home Screen shortcut as Vela.** The
+  browser's install prompt and the iPhone steps add the Vela hub icon; they no
+  longer imply that the selected app gets its own icon from that prompt.
+
+## 0.3.1 - 2026-12-24
+
 ### Fixed
 
 - **Apps in agent windows** now see that the top bar is unavailable when
@@ -16,9 +90,6 @@ until the release workflow prepares a tested server version.
 
 - **Desktop focus** stays on the remaining window when a delayed reply arrives
   after you close another window or switch desktops.
-
-- **Windows background apps** start and stop without Vela opening a
-  console window. Their output still goes to the app log.
 
 - **Menus with no available actions** close with Escape or Tab. Releasing a
   right-click over a disabled item no longer selects it.
@@ -65,27 +136,6 @@ until the release workflow prepares a tested server version.
   After reinstalling an app, open its surface again. Old windows can no
   longer read from the replacement installation.
 
-- **Restoring an older backup** now puts back the verified data even when
-  saving the safety copy removes the selected backup under your retention
-  limit. Vela keeps the new safety copy even if the clock moved backwards.
-
-- **Backups & storage** keeps restore controls within reach on short phone
-  screens. It explains what to save separately, offers a retry when backup
-  details are unavailable and names any themes Vela skipped during a restore.
-
-- **Settings → Files** lets you remove an old shared folder even when
-  other drives are disconnected. Long folder names with the same prefix
-  can now be added together. Settings explains when Downloads appears
-  and which folders to back up separately.
-
-- **Scheduled update checks** no longer act on cached releases after you
-  turn checking off or a check fails. Named Desktop devices leave installation
-  to the Desktop installer even if a saved preference requests automatic updates.
-
-- **Updates in Vela Desktop** now lets you copy the release link into
-  your browser and identifies the Windows installer. If an update check
-  fails, Settings shows the error without claiming you have the latest version.
-
 ### Added
 
 - [Vela Desktop for Windows](docs/DESKTOP.md) lets you create devices by
@@ -95,13 +145,8 @@ until the release workflow prepares a tested server version.
   device. If one device’s name cannot be read, the others stay available.
   Desktop warns you when a saved device’s settings are missing or damaged
   so you can check the drive or restore a backup before reopening it.
-  New devices appear only after their name and initial settings are saved
-  together. If the bundled server is missing, Desktop explains how to
-  repair the installation and reopen the same device.
   **Storage** shows the device and dashboard sizes and free drive space
   without waking the device.
-  **Sleep all** lets you review and stop multiple devices together while
-  keeping the library open. A separate Vela Server keeps running.
   To start directly on a configured server, use `--server`. Choose
   `Vela-Desktop-Setup.exe` on the Vela release page. Existing Vela Server
   users can keep their current setup and update it separately.
@@ -131,14 +176,6 @@ until the release workflow prepares a tested server version.
   check runs without a WebView2 debugging port by default. The installer
   build checks that reinstalling repairs changed files and uninstalling
   keeps unrelated files in a temporary test folder.
-
-- **Desktop contributors** can run `python tests/managed_test.py` from
-  the desktop directory to check managed app recovery on two disposable
-  devices. See [Desktop verification](desktop/README.md#verification).
-  A packaged WebView2 test also checks the release link and recovery
-  inside both device windows without opening a debugging port.
-  It reopens both saved apps in a fresh library on the same PC with
-  different ports and browser profiles.
 
 - **Dashboard contributors** can verify the pinned Cacao UI files from the
   reviewed Cacao checkout. The design guide covers shared controls, form

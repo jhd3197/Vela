@@ -403,6 +403,11 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
                 "Cannot read this device’s storage. Check the drive and refresh.".into()
             });
         }
+        // Polled while the Resources page is in front, so it must never wait
+        // for a device that is starting or stopping.
+        if action == "activity" {
+            return Ok(crate::activity::summary(&root));
+        }
         let library = app.state::<Library>();
         let mut active = library.0.lock().map_err(|_| STORAGE)?;
         active.retain(|_, runtime| runtime.running());
