@@ -51,8 +51,8 @@ until the release workflow prepares a tested server version.
   card, a card for up to three apps that have something to show, and the rest of
   your apps. If you never arranged your desk, it looks different after this
   update. A desk you arranged stays exactly as it is, and **Reset desk** gives it
-  back to Vela. A line in the corner says how full the disk is, when the last
-  backup was made and who can reach this computer.
+  back to Vela. A line in the corner says how much room the disk has left, when
+  the last backup was made and who can reach this computer.
 
 - **Windows wear their app's colour.** The one you are using is deep, the ones
   behind it pale, and all of the coloured edge can be dragged to resize. A
@@ -65,9 +65,13 @@ until the release workflow prepares a tested server version.
   you are in puts it away. On a phone the rail lies along the bottom, with the
   mark, search and the bell at the top.
 
-- **Search stands in the middle of the top bar**, and your desktops at its left.
-  **All apps** opens as a panel over what you were doing; apps that run without a
-  window are on its Running tab instead of the rail.
+- **Search stands in the middle of the top bar**, small until you use it, and your
+  desktops at its left. **All apps** opens as a panel over what you were doing;
+  apps that run without a window are on its Running tab instead of the rail.
+
+- **Your wallpaper goes all the way round.** The rail and the top bar are drawn
+  over it, out of focus, on every page. They stay plain in Alto contraste, and on
+  a computer set to more contrast or less transparency.
 
 - **Dim the wallpaper is now Darken at night.** It darkens the picture in the dark
   theme only, as the place would look after sunset.
@@ -86,9 +90,35 @@ until the release workflow prepares a tested server version.
   covered by one you maximized. It used to be closed and opened again, which lost
   anything not saved.
 
+- **Apps that run a program of their own open every time.** The window of one,
+  such as System Info, stayed empty about every other time, and what you sent from
+  a form in it could arrive empty.
+
 - **A window stays where it is when it comes forward**, and the click that brings
   it forward also reaches the button under it. One you had never moved used to
   shift, and some presses on a window's icon in the rail did nothing.
+
+- **Windows answer at once.** Minimizing, bringing back, maximizing and closing
+  one no longer wait for the server. On a busy computer a late answer could undo
+  what you had done since: hide a window you had just brought back, or put
+  another one in front. A window you moved or put away right before you reload
+  the page now stays that way.
+
+- **A press counts while Vela is still loading.** Opening an app or Settings that
+  early did nothing, and pressing it twice could open two windows of it.
+
+- **The desk stays where it is** when an app in a window that hangs over the edge
+  moves to something outside it. All of the desk used to slide, and stayed like
+  that until you reloaded the page.
+
+- **A desk with nothing on it** says so on a card, with a button that adds the
+  first widget. The words used to lie on the picture, where some could not be read.
+
+- **Vela opens with your own wallpaper.** Choroní used to show for a moment first
+  if you had chosen another one.
+
+- **An old or mistyped address** opens the desk. It used to show one with no rail
+  and no top bar.
 
 - **Buttons that hold only an icon** are drawn on touch screens again. Some of
   them were blank.

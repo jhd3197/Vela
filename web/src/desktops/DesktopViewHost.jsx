@@ -186,7 +186,10 @@ export default function DesktopViewHost({ views, desktop }) {
           setDragging({ id: viewId, bounds });
           views.patchView(viewId, { bounds });
         }
-        if (options.commit) setDragging(null);
+        if (options.commit) {
+          setDragging(null);
+          views.writeNow(viewId);
+        }
       },
     [views],
   );

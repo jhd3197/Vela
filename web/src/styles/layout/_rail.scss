@@ -78,7 +78,7 @@
   width: 28px;
   height: 1px;
   margin: var(--space-3) 0;
-  background: var(--border-strong);
+  background: color-mix(in srgb, var(--text) 28%, transparent);
 }
 
 .rail-foot {
@@ -103,17 +103,14 @@
   border-radius: 13px;
   display: grid;
   place-items: center;
-  color: var(--text-dim);
+  color: var(--text);
   background: transparent;
   text-decoration: none;
-  transition:
-    background 140ms ease,
-    color 140ms ease;
+  transition: background 140ms ease;
 }
 
 .rail-item:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
 .rail-item .appicon {
@@ -126,11 +123,10 @@
 
 .rail-item-active {
   background: color-mix(in srgb, var(--bg-card) 75%, transparent);
-  color: var(--text);
 }
 
 [data-theme='dark'] .rail-item-active {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 
 /* The mark at the frame's edge: long for what is in front, short for what is
@@ -152,7 +148,7 @@
 
 .rail-item.is-open::before {
   height: 8px;
-  background: var(--text-dim);
+  background: var(--text);
 }
 
 /* All apps is a place to look rather than somewhere you are, so its button is

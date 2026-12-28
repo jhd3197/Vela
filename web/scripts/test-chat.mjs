@@ -158,8 +158,12 @@ const server = createServer(async (req, res) => {
       '.png': 'image/png',
       '.svg': 'image/svg+xml',
     };
+    // Read before anything is said about it: the paintings are the server's and
+    // not part of the build, so there are files here that every page asks for
+    // and nobody has.
+    const contents = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
+    res.end(contents);
   } catch {
     res.writeHead(404);
     res.end();

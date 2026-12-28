@@ -12,7 +12,9 @@ import copy
 import json
 import shutil
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import test_app_contract as base
@@ -113,6 +115,19 @@ class DesktopViewTests(unittest.TestCase):
         again = self.open_app()
         self.assertEqual(again["id"], first["id"], "one window, not two")
         self.assertFalse(again["window"]["minimized"], "and it comes back rather than staying hidden")
+        self.assertEqual(len(self.views()["views"]), 1)
+
+    def test_presses_that_arrive_together_open_one_window(self):
+        desktops = self.client.app.state.desktops
+        start = threading.Barrier(8)
+
+        def press(_):
+            start.wait()
+            return desktops.open_view(self.desktop, "app", {"appId": "chat-fixture"})["id"]
+
+        with ThreadPoolExecutor(8) as presses:
+            opened = set(presses.map(press, range(8)))
+        self.assertEqual(len(opened), 1, "one window, not one for each press")
         self.assertEqual(len(self.views()["views"]), 1)
 
     def test_a_second_window_of_one_app_can_be_asked_for(self):

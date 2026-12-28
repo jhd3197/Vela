@@ -195,7 +195,7 @@ export default function DesktopsProvider({ children }) {
   // What is open on the selected desktop. It lives here because the desk draws
   // the windows and the rail names them, and two copies would let the two
   // disagree about which one is in front.
-  const views = useDesktopViews(selectedId);
+  const views = useDesktopViews(selectedId, state.error);
 
   const appearance = useMemo(() => {
     const current = look || DEFAULT_LOOK;
@@ -216,7 +216,8 @@ export default function DesktopsProvider({ children }) {
       remove,
       refresh: load,
       appearance,
-      appearanceLoaded: Boolean(look),
+      // With no desktop to ask about, the default is the answer.
+      appearanceLoaded: Boolean(look) || (state.loaded && !selectedId),
       saveAppearance,
       uploadWallpaper,
       removeWallpaper,
@@ -277,6 +278,7 @@ const OUTSIDE = {
     close: async () => {},
     select: async () => {},
     patchView: () => {},
+    writeNow: () => {},
     minimize: () => {},
     restore: () => {},
     minimizeMany: async () => {},

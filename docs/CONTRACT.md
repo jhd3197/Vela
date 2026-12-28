@@ -25,9 +25,10 @@ inside the hub. Legacy v1 views share its origin; v2 embedded documents have
 opaque sandbox origins:
 
 - **Process apps**: when running, the hub **reverse-proxies** `/apps/{id}/` â†’
-  `http://127.0.0.1:{port}/`. Paths and query strings are forwarded. Hub cookies,
-  authorization, hop-by-hop headers and upstream Set-Cookie are stripped;
-  responses stream back. When the app is not running, `/apps/{id}/` returns
+  `http://127.0.0.1:{port}/`. Paths, query strings and request bodies are
+  forwarded, a body with its `Content-Length`. Hub cookies, authorization,
+  hop-by-hop headers and upstream Set-Cookie are stripped; responses stream back.
+  When the app is not running, `/apps/{id}/` returns
   409 `{"detail": "app {id} is not running"}` (process apps) or
   404 `{"detail": "app {id} is not installed"}` (web apps not yet installed).
 - **Web apps**: served statically at `/apps/{id}/` (unchanged from v1).
@@ -725,7 +726,9 @@ free string is the point: an app names an icon, it never supplies one, so the
 bar can never be pointed at an image the app controls.
 
 `tone` is `neutral` (the default), `positive`, `caution` or `critical`. An app
-names a role and the host's tokens answer it; an app never names a colour.
+names a role and the host's tokens answer it; an app never names a colour. The
+host puts the colour on the item's icon, or on a dot when it has none, and never
+on its words, so the words have to say it as well.
 
 Publishing replaces the previous list, so `[]` takes the items down. Clicking an
 item raises the window of the app that published it, and does nothing else —
@@ -1694,9 +1697,9 @@ for KNOWN app ids; `/apps` (bare) belongs to the SPA. The embedded app route is
 ## Frontend Expectations — the Hub Shell
 
 The dashboard is a full shell, not a single grid page: one frame around a
-**stage**. The frame is a rail and a top bar drawn as one surface, and the stage
-is what you are looking at, with rounded corners: the desk, a page, or a window
-that fills it. It speaks the Nocturne visual language (Inter, pale lavender
+**stage**. The frame is a rail and a top bar drawn as one surface, the desktop's
+own wallpaper out of focus, and the stage is what you are looking at, with rounded
+corners: the desk, a page, or a window that fills it. It speaks the Nocturne visual language (Inter, pale lavender
 surfaces, purple-leaning accents, solid app tiles in each manifest's `color`),
 in light and dark.
 
@@ -1707,8 +1710,8 @@ workspace, attached panel, overlay, top bar, rail, flyout, switcher, menu.
 - **Top bar** (44px): the left is the desktop you are on, with a menu that
   switches, adds, renames and deletes desktops and shows them all; its name is
   written only when there is more than one. The declared menus of the app in
-  focus stand beside it, with that app's name. Search is in the middle: a field
-  that opens the ⌘K palette. The right holds the status items running apps have
+  focus stand beside it, with that app's name. Search is in the middle: a small
+  field that opens out into the ⌘K palette. The right holds the status items running apps have
   published, quick settings, the notification bell and the clock. Focus has one
   answer: on the desk it is the selected window, and on `/app/{id}` it is that
   app. While a window is maximized its own bar takes this bar's place, and the
@@ -1934,7 +1937,9 @@ workspace, attached panel, overlay, top bar, rail, flyout, switcher, menu.
   picture rides on `data-desk-wallpaper` and the standing choice on
   `data-desk-choice`, which differ only under `daily`; `data-desk-tone` carries a
   per-image `light`/`dark` hint, so a picture that is dark already is darkened
-  less.
+  less. All of them are on the body on every page, because the rail and the top
+  bar are drawn over the picture too; `data-desk` is there only while the desk is
+  on the stage.
 - **Desk widgets and their sources**: `today` (the browser's clock, `/api/weather`
   and `/api/widgets`), `needs-you` (`/api/widgets` and the engine's own
   activity), `clock` (the browser's clock and `/api/weather`), `apps` and

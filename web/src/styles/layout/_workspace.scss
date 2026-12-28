@@ -17,7 +17,7 @@
   border-radius: var(--stage-radius);
   overflow: hidden;
   overflow: clip;
-  /* The theme's glow is on the stage, not on the frame: the frame is one colour
+  /* The theme's glow is on the stage, not on the frame: the frame is the same
      whatever it is around, or moving from the desk to a page would change it. */
   background: var(--glow), var(--bg-workspace);
 }
@@ -106,9 +106,12 @@ body[data-stage] .workspace {
   padding-bottom: 48px;
 }
 
-/* Pages that own their own scrolling regions, such as Ask and app workspaces. */
+/* Pages that own their own scrolling regions, such as Ask and app workspaces, and
+   the desk. Clipped rather than hidden here too: a window can hang over the edge,
+   and there is no scroll bar to bring back what the app in it has moved. */
 .workspace-content-fixed {
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   padding: 0;

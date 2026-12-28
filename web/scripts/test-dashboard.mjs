@@ -275,10 +275,12 @@ try {
     );
     assert.ok(box.wallpaper.includes('wallpapers/choroni.jpg'), `desk wallpaper: ${box.wallpaper}`);
   }
-  // Leaving the desk takes the wallpaper with it.
+  // Leaving the desk takes the wallpaper off the stage, and only off the stage:
+  // the frame around it still has the picture.
   await page.goto(base + '/library');
   await page.locator('.rail').waitFor();
   assert.equal(await page.evaluate(() => document.body.dataset.desk ?? null), null);
+  await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'choroni');
 
   // The desk's navigation survives a fresh browser, a reload, Back, a rotation
   // and a scrolled page, and it never sits on top of the content it navigates.

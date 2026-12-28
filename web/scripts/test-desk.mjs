@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { frameOf } from './assert-frame.mjs';
 
 // The desk against a real engine: adding, moving, resizing, undoing, saving,
 // and finding the same arrangement after a reload. It runs on a disposable
@@ -767,9 +768,13 @@ try {
   };
   const settingsWindow = page.locator('.window-frame', { has: page.locator('.settings-window') });
   const sheet = page.locator('#settings-appearance');
+  // It goes at the press, and the server is told as it goes. The page is loaded
+  // again right after, sooner than anybody could, so this waits for the answer.
   const closeSheet = async () => {
+    const told = page.waitForResponse((response) => response.request().method() === 'DELETE');
     await settingsWindow.getByRole('button', { name: 'Close Settings', exact: true }).click();
     await settingsWindow.waitFor({ state: 'detached' });
+    await told;
   };
   await personalise.click();
   await sheet.waitFor();
@@ -1014,6 +1019,8 @@ try {
   await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'paramo');
   assert.match(await wallpaperOf(), /wallpapers\/paramo\.jpg/);
   assert.equal(await page.evaluate(() => document.body.dataset.deskTone), 'dark');
+  // The frame around it is the same picture, from the small copy of it.
+  assert.match((await frameOf(page)).picture, /wallpapers\/thumbs\/paramo\.jpg/);
 
   // Daily is a standing choice, not a picture: it stays selected while the id
   // underneath it follows the date.
@@ -1050,9 +1057,9 @@ try {
   }, '2026-04-08T10:00:00');
   await dated.goto(base + '/');
   await dated.locator('.desk-grid').waitFor({ state: 'attached' });
-  // The board draws before the stored preferences arrive, so the flags start at
-  // the default and settle a moment later. Waiting for the stored choice is what
-  // makes the picture underneath it worth asserting.
+  // The board draws before the stored preferences arrive, and the picture comes
+  // with them. Waiting for the stored choice is what makes the picture underneath
+  // it worth asserting.
   await dated.waitForFunction(() => document.body.dataset.deskChoice === 'daily');
   assert.equal(
     await dated.evaluate(() => document.body.dataset.deskWallpaper),

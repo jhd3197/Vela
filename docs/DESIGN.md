@@ -83,11 +83,19 @@ changes what Vela is coloured with, never how densely it is set.
 | dimensions | `--rail-w`, `--rail-control`, `--rail-h`, `--topbar-h`, `--stage-gap`, `--stage-radius`, `--stage-below`, `--panel-w`, `--header-pad`, `--content-pad` |
 
 The dashboard is a frame around one rounded **stage**. The frame is the rail and
-the top bar, drawn as one surface in `--bg-rail`; the stage is the page, inset by
+the top bar, drawn as one surface: `--bg-rail` with the desktop's wallpaper
+showing through it, out of focus, on every page. The stage is the page, inset by
 `--stage-gap`, and it is where `--glow` is painted. `--topbar-h` is also the
 height of a window's bar, because a maximized window's bar takes the top bar's
 place. On a phone the rail lies along the bottom, `--rail-h` tall, and
 `--stage-below` is what is left under the stage for a window or a menu to clear.
+
+Whatever stands on the frame stands on a picture nobody here has seen, so it is
+drawn in `--text`: not in a dimmer ink, and not in a role's colour. What needs one
+of those brings a surface with it, as the search field and a status item with a
+tone do. How much of the picture shows is set beside `.shell` in `_page.scss`,
+low enough that `--text` can be read over any of them. The high-contrast theme and
+a computer that asks for more contrast or less transparency get `--bg-rail` alone.
 
 ### Legacy names
 
@@ -399,6 +407,12 @@ base it declares:
 
 A translucent surface is measured over the ground behind it, because that is
 what the eye sees.
+
+The frame is the one surface this gate cannot measure, because part of it is a
+picture. `test-top-bar.mjs` measures it as the browser paints it instead: in every
+bundled theme and base, over black and over white, what is written on the rail,
+the top bar and the search field carries **4.5:1**, and **7:1** on the frame of the
+high-contrast theme.
 
 **A bundled theme that fails does not ship** — `build-themes.mjs` writes nothing
 while the gate is red. `test-shared-ui.mjs` measures the same pairs again in a

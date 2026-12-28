@@ -9,9 +9,9 @@
 // shows no storage rather than a dash, and an empty line does not render.
 import { useCallback } from 'react';
 import { ClockCounterClockwise, HardDrives, LockSimple } from '@phosphor-icons/react';
-import { api, formatBytes } from '../api.js';
+import { api } from '../api.js';
 import { useResource } from '../hooks/useResource.js';
-import { backedUp } from './metrics.js';
+import { backedUp, formatBytes } from './metrics.js';
 
 // How this server can be reached, in the words the desk uses for it. `local`
 // is the default and the quietest thing Vela can be.
@@ -35,7 +35,9 @@ export default function DeskStatus() {
     disk && {
       id: 'storage',
       icon: HardDrives,
-      text: `${formatBytes(disk.used)} of ${formatBytes(disk.total)} used`,
+      // The room left, not what is taken: on a disk that is nearly full, what is
+      // taken rounds to the whole of it.
+      text: `${formatBytes(disk.free)} free of ${formatBytes(disk.total)}`,
     },
     backups && { id: 'backup', icon: ClockCounterClockwise, text: backedUp(backups.lastSuccessAt) },
     REACH[metrics?.network?.mode] && {

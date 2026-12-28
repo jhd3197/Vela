@@ -103,6 +103,15 @@ const windowsShown = (page, count) =>
     count,
   );
 
+/** Wait for something only the server can say. */
+async function until(check) {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('the server never got there');
+}
+
 /** What the rail has a window for: a pin, an icon that is there because the
     window is, or the Settings button. */
 const OPEN_ON_RAIL = '.rail .rail-item[data-state]';
@@ -184,7 +193,8 @@ try {
   await createDesktop(page, 'Taxes');
   await waitForDesktop(page, 'Taxes');
   assert.equal(await page.locator('.desktop-switcher-name').innerText(), 'Taxes');
-  await page.locator('.vela-empty').waitFor();
+  const nothing = page.locator('.desk-empty', { hasText: 'This desk is empty.' });
+  await nothing.waitFor();
   assert.deepEqual(
     await labels(page),
     [],
@@ -192,8 +202,7 @@ try {
   );
 
   // Put something on it, and check the first one is untouched.
-  await openDeskMenu(page);
-  await page.getByRole('menuitem', { name: 'Add widget' }).click();
+  await nothing.getByRole('button', { name: 'Add widget', exact: true }).click();
   await page.getByRole('dialog').waitFor();
   await page.getByRole('button', { name: /^Clock/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -278,6 +287,22 @@ try {
   await choose(page, 'Taxes');
   await page.locator('.desk-frame[aria-label="Clock"]').waitFor();
   await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'canaima');
+
+  // On a page the rail and the top bar wear the picture of the desktop someone
+  // came from.
+  await page.goto(`${base}/library`);
+  const around = (picture) =>
+    page.waitForFunction(
+      (wanted) =>
+        document.body.dataset.deskWallpaper === wanted && !('desk' in document.body.dataset),
+      picture,
+    );
+  await around('canaima');
+  await choose(page, 'Desktop 1');
+  await page.goto(`${base}/library`);
+  await around('choroni');
+  await choose(page, 'Taxes');
+  await page.locator('.desk-frame[aria-label="Clock"]').waitFor();
 
   // --- the choice belongs to this browser, not to the server --------------
   const other = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -536,11 +561,11 @@ try {
   );
   await page.waitForFunction(() => document.title === 'Settings · Vela');
   // Settings opens over the app; move it aside by its title bar so part of the
-  // app is uncovered.
+  // app is uncovered, and its own buttons can still be reached.
   const bar = await settingsFrame.locator('.window-title').boundingBox();
   await page.mouse.move(bar.x + 20, bar.y + bar.height / 2);
   await page.mouse.down();
-  await page.mouse.move(bar.x + 520, bar.y + bar.height / 2 + 60, { steps: 8 });
+  await page.mouse.move(bar.x + 130, bar.y + bar.height / 2 + 60, { steps: 8 });
   await page.mouse.up();
   // By what it holds, not by place: the two frames are in id order.
   const appFrame = page.locator('.window-frame', { has: page.locator('iframe') });
@@ -697,12 +722,13 @@ try {
     host.x + host.width / 3,
   );
 
-  // Dragging the title bar to the top of the desk maximizes.
+  // Dragging the title bar to the top of the desk maximizes. Straight up, because
+  // the window comes back to where the drag left it.
   box = await appWindow.locator('.window-title').boundingBox();
   await page.mouse.move(box.x + 30, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(host.x + host.width / 2, host.y + 20, { steps: 6 });
-  await page.mouse.move(host.x + host.width / 2, host.y - 6, { steps: 4 });
+  await page.mouse.move(box.x + 30, host.y + 20, { steps: 6 });
+  await page.mouse.move(box.x + 30, host.y - 6, { steps: 4 });
   await page.locator('.snap-preview').waitFor();
   await page.mouse.up();
   await page.locator('.window-frame.is-placed').waitFor();
@@ -814,7 +840,29 @@ try {
   await windowsShown(page, 1);
   await page.locator('.window-frame:not(.is-travelling)').waitFor();
 
+  // What the server has of the windows on this desktop.
+  const selectedDesktop = await page.evaluate(() => localStorage.getItem('vela:selected-desktop'));
+  const stored = () =>
+    page.evaluate(async (desktopId) => {
+      const { token } = await (
+        await fetch('/api/session', { headers: { 'X-Vela-Bootstrap': '1' } })
+      ).json();
+      const { views, layout } = await (
+        await fetch(`/api/desktops/${desktopId}/views`, {
+          headers: { Authorization: `Bearer ${token}`, 'X-Test': 'not held' },
+        })
+      ).json();
+      return {
+        minimized: views.map((entry) => entry.window.minimized),
+        bounds: views.map((entry) => entry.window.bounds),
+        arrangement: layout.arrangement,
+        revision: layout.revision,
+      };
+    }, selectedDesktop);
+  await until(async () => !(await stored()).minimized[0]);
+
   // Maximize fills the work area and leaves the rail reachable.
+  const { revision } = await stored();
   const floating = await page.locator('.window-frame').boundingBox();
   await window.getByRole('button', { name: /^Maximize / }).click();
   await page.locator('.window-frame[class*="is-placed"]').waitFor();
@@ -827,10 +875,92 @@ try {
     return node && Math.round(node.getBoundingClientRect().width) === Math.round(width);
   }, floating.width);
 
+  // A computer busy with something else answers late. Here it does not answer at
+  // all until everything has been pressed: each press still happens at once, and
+  // when the answers come none of them undoes a press that came after it.
+  let answers = null;
+  await page.route(/\/api\/desktops\/[^/]+\/(views|layout)/, async (route) => {
+    if (route.request().headers()['x-test'] !== 'not held') await answers?.promise;
+    await route.continue();
+  });
+  const hold = () => (answers = Promise.withResolvers());
+  await until(async () => (await stored()).revision === revision + 2);
+  const untouched = await stored();
+  hold();
+  await window.getByRole('button', { name: /^Minimize / }).click();
+  await windowsShown(page, 0);
+  await page.locator('.rail-views .rail-item[data-state="minimized"]').click();
+  await windowsShown(page, 1);
+  await page.locator('.window-frame:not(.is-travelling)').waitFor();
+  await window.getByRole('button', { name: /^Maximize / }).click();
+  await page.locator('.window-frame[class*="is-placed"]').waitFor();
+  await window.getByRole('button', { name: /^Restore / }).click();
+  await page.locator('.window-frame:not([class*="is-placed"])').waitFor();
+  assert.deepEqual(await stored(), untouched, 'the server has not been told any of it yet');
+  answers.resolve();
+  await until(async () => {
+    const now = await stored();
+    return now.revision === untouched.revision + 2 && !now.minimized[0];
+  });
+  const told = await stored();
+  assert.equal(told.arrangement, 'floating');
+  await windowsShown(page, 1);
+  assert.equal(await page.locator('.window-frame[class*="is-placed"]').count(), 0);
+
+  // A page left right after somebody lets go of a window has already said where.
+  const grip = () => window.locator('.window-title').boundingBox();
+  const drag = async (right, down) => {
+    const { x, y } = await grip();
+    await page.mouse.move(x + 4, y + 8);
+    await page.mouse.down();
+    await page.mouse.move(x + 4 + right, y + 8 + down, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(-40, 30);
+  await page.reload();
+  await until(async () => (await stored()).bounds[0].x === told.bounds[0].x - 40);
+  await windowsShown(page, 1);
+
+  // An app that brings something of its own into view moves nothing around its
+  // window, although most of that window hangs over the edge of the desk.
+  await page.locator('.window-frame-app.is-revealed').waitFor();
+  const { x, y } = await grip();
+  await drag(1100 - x, 700 - y);
+  const places = () =>
+    page.evaluate(() =>
+      ['.rail', '.topbar', '.window-frame'].flatMap((name) => {
+        const { x, y } = document.querySelector(name).getBoundingClientRect();
+        return [Math.round(x), Math.round(y)];
+      }),
+    );
+  const standing = await places();
+  await inApp(() => {
+    const corner = document.createElement('i');
+    corner.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 8px; height: 8px';
+    document.body.append(corner);
+    corner.scrollIntoView();
+  });
+  await page.waitForTimeout(400);
+  const after = await places();
+  assert.ok(
+    after.every((at, i) => near(at, standing[i])),
+    `the rail, the bar and the window stay where they are: ${standing} became ${after}`,
+  );
+  await drag(x - 1100, y - 700);
+
   // Closing is the only one of the four that ends anything.
+  hold();
   await window.getByRole('button', { name: /^Close / }).click();
   await page.locator('.window-frame').waitFor({ state: 'detached' });
   assert.equal(await page.locator(OPEN_ON_RAIL).count(), 0);
+  assert.equal(
+    (await stored()).minimized.length,
+    1,
+    'gone from the screen before the server knows',
+  );
+  answers.resolve();
+  await until(async () => (await stored()).minimized.length === 0);
+  assert.equal(await page.locator('.window-frame').count(), 0, 'and it does not come back');
   const apps = await page.evaluate(async () => {
     const { token } = await (
       await fetch('/api/session', { headers: { 'X-Vela-Bootstrap': '1' } })
@@ -842,6 +972,25 @@ try {
   });
   assert.ok(apps.includes('widget-fixture'), 'closing a window does not uninstall anything');
 
+  // Something pressed before Vela knows which desktop this is opens as soon as it
+  // does, and somebody who pressed again meanwhile still gets one window.
+  const known = Promise.withResolvers();
+  await page.route(
+    '**/api/desktops',
+    async (route) => {
+      await known.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await page.reload();
+  await page.locator('.rail').getByRole('button', { name: 'Settings', exact: true }).dblclick();
+  assert.equal(await page.locator('.window-frame').count(), 0);
+  known.resolve();
+  await settingsWindow.waitFor();
+  await until(async () => (await stored()).minimized.length === 1);
+  await windowsShown(page, 1);
+
   assert.deepEqual(errors, []);
   console.log(
     'PASS: the first desk as Desktop 1, a second workspace with its own board and wallpaper, ' +
@@ -852,7 +1001,9 @@ try {
       'snap layouts from a key, the menu and a hover, a drag to the top, the desktop ' +
       'overview, quick settings, ' +
       'and a window in its app’s colour, minimized with its app running on, restored from the ' +
-      'rail, maximized and closed',
+      'rail, maximized and closed, at once although the server answers late, moved right ' +
+      'before the page is left, hanging over the edge without moving the desk, and one window ' +
+      'for two presses that came too early',
   );
   await context.close();
 } finally {

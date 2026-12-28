@@ -504,8 +504,10 @@ The top bar suite runs against a real engine with three disposable apps from
 `scripts/serve-topbar-fixtures.py` — a fixed-size calculator, a weather app
 granted the top bar, and ordinary notes. It settles what only a real page can:
 that there is one bar on every page, which carries an app's name only with that
-app's menus and changes when another window comes forward, that search is the
-field in the middle of it and the page under it draws no second one, that a
+app's menus and changes when another window comes forward, that the rail and the
+bar have the desktop's picture behind them on every page and can be read over the
+hardest ones there are (`assert-frame.mjs`), that search is the field in the middle,
+small until it is used, and the page under it draws no second one, that a
 window filling the stage has the only bar, that a window whose app declared
 `maximizable: false` has no such button and ignores a double-click on its bar
 while still being draggable, that a declared `defaultSize` seeds the window once

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { checkFrame, frameOf } from './assert-frame.mjs';
 
 // The top bar against a real engine, with three disposable apps: a fixed-size
 // calculator, a weather app granted the top bar, and ordinary notes. It runs on
@@ -159,9 +160,35 @@ try {
     await page.locator('main').first().waitFor();
     assert.equal(await page.locator('.topbar').count(), 1, `one bar on ${route}`);
     assert.equal(await page.locator('.topbar-name').count(), 0, `${route} is named by its page`);
+    // The bar and the rail are drawn over the desktop's picture, whether or not
+    // the desk is what they are around.
+    await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'choroni');
+    assert.match(
+      (await frameOf(page)).picture,
+      /wallpapers\/thumbs\/choroni\.jpg/,
+      `the frame on ${route}`,
+    );
+    // It fades in, so how much of it shows is worth asking once it has.
+    await page.waitForTimeout(400);
+    const { shows } = await frameOf(page);
+    assert.ok(shows > 0.3 && shows < 0.9, `the frame on ${route} shows ${shows} of the picture`);
+    // It reaches past the frame's edges, and that is not room to slide in.
+    const slid = await page.locator('.shell').evaluate((shell) => {
+      shell.scrollTo(99, 99);
+      return [shell.scrollLeft, shell.scrollTop];
+    });
+    assert.deepEqual(slid, [0, 0], `the frame on ${route} stays where it is`);
   }
-  await page.goto(`${base}/`);
+  // Someone who has asked their computer for more contrast gets solid ground.
+  await page.emulateMedia({ contrast: 'more' });
+  assert.equal((await frameOf(page)).picture, 'none');
+  await page.emulateMedia({ contrast: null });
+
+  // An address Vela does not have is the desk's, with its frame around it.
+  await page.goto(`${base}/no-such-page`);
+  await page.waitForURL(`${base}/`);
   await page.locator('.desk-grid').waitFor();
+  assert.equal(await page.locator('.topbar').count(), 1);
 
   // --- T04: the bar owns search and the bell, and the header does not -------
   await page.goto(`${base}/library`);
@@ -183,9 +210,28 @@ try {
   const fieldBox = await field.locator('xpath=..').boundingBox();
   const middle = fieldBox.x + fieldBox.width / 2;
   assert.ok(Math.abs(middle - 1366 / 2) <= 32, `search is in the middle: ${middle}`);
+  // It takes little room until it is used, and opens out while it is, because
+  // what it finds is as wide as it is.
+  assert.ok(fieldBox.width <= 220, `search at rest is ${fieldBox.width}px wide`);
+  const searchIs = (check, least) =>
+    page.waitForFunction(
+      ([side, width]) => {
+        const box = document.querySelector('.topbar > .searchbox').getBoundingClientRect();
+        return side === 'open' ? box.width >= width : box.width <= width;
+      },
+      [check, least],
+      { timeout: 5000 },
+    );
   await field.fill('weather');
   await page.locator('.search-pop .search-hit').first().waitFor();
+  await searchIs('open', 380);
+  // Results stay as they are when the field loses the keyboard, or they would
+  // move from under the one being pressed.
+  await field.evaluate((node) => node.blur());
+  await page.waitForTimeout(300);
+  await searchIs('open', 380);
   await page.keyboard.press('Escape');
+  await searchIs('closed', 220);
   const bell = page
     .locator('.topbar')
     .getByRole('button', { name: /notification/i })
@@ -218,6 +264,10 @@ try {
     Number(layers.declared.menu) > Number(layers.declared.topbar),
     'a menu opens over the bar it drops out of',
   );
+
+  // --- The frame can be read over any picture somebody chooses --------------
+  await checkFrame(page);
+  await page.emulateMedia({ reducedMotion: null });
 
   // --- T02, T16: the bar follows the focused window -------------------------
   await page.goto(`${base}/`);

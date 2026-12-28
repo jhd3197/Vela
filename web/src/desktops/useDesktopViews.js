@@ -3,8 +3,9 @@
 // The server is the record; this is a copy of it that reacts quickly. Moving a
 // window updates the copy first and writes afterwards, because a window that
 // waited for a round trip before following the pointer is a window that feels
-// broken. Anything that can fail meaningfully — opening, closing, saving a
-// layout — reports its failure rather than pretending.
+// broken. Anything that can fail meaningfully — opening, saving a layout —
+// reports its failure rather than pretending, and a window that could not be
+// closed comes back.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { desktopsApi } from './desktopsApi.js';
 import { exitPatch, freeSlotFor, snapPatch, swapPatch, vacatePatch } from './snap.js';
@@ -14,8 +15,11 @@ import {
   minimizePatch,
   restorePatch,
   stackOrder,
+  withChange,
+  withoutView,
 } from './window-state.js';
 import { restoreFromSnapshot, showDesktopSnapshot, vacateAllPatch } from './window-commands.js';
+import { ARRANGEMENT, SELECTION, createWindowWrites, takeIn } from './window-writes.js';
 
 const EMPTY = {
   views: [],
@@ -30,13 +34,34 @@ const EMPTY = {
   },
 };
 
-export default function useDesktopViews(desktopId) {
+/**
+ * `desktopId` is null until it is known which desktop this is. `unavailable` is
+ * the reason when that could not be found out.
+ */
+export default function useDesktopViews(desktopId, unavailable = null) {
   const [state, setState] = useState({ ...EMPTY, loaded: false, error: null });
-  // A move writes on a trailing edge: dragging a window emits a patch per
-  // frame, and every one of those becoming a request would be a request storm
-  // for one gesture.
-  const pending = useRef(new Map());
-  const timers = useRef(new Map());
+  // The desktop being looked at now. An answer about the one that was left can
+  // still arrive, and it is not about anything on this screen.
+  const here = useRef(desktopId);
+  here.current = desktopId;
+  // The arrangement a save has to be built on: the last one the server told.
+  const revision = useRef(0);
+  // What was done to these windows, on its way to the server. One for each
+  // desktop, so nothing is ever written to the one that was left.
+  const writes = useMemo(
+    () =>
+      createWindowWrites({
+        send: (viewId, patch) => desktopsApi.updateView(desktopId, viewId, patch),
+        // The server owns the stacking order, so a raise has to come back
+        // rather than being guessed at locally.
+        settle: (saved) =>
+          setState((previous) => ({
+            ...previous,
+            views: previous.views.map((view) => (view.id === saved.id ? saved : view)),
+          })),
+      }),
+    [desktopId],
+  );
 
   const load = useCallback(async () => {
     if (!desktopId) {
@@ -44,7 +69,9 @@ export default function useDesktopViews(desktopId) {
       return null;
     }
     try {
+      const outdated = writes.mark();
       const payload = await desktopsApi.views(desktopId);
+      if (here.current !== desktopId) return null;
       // A response that is not the shape this expects is a bug somewhere, and
       // the right answer to it is an empty desktop rather than a dashboard that
       // will not render at all.
@@ -52,13 +79,14 @@ export default function useDesktopViews(desktopId) {
         views: Array.isArray(payload?.views) ? payload.views : [],
         layout: payload?.layout?.arrangement ? payload.layout : EMPTY.layout,
       };
-      setState({ ...next, loaded: true, error: null });
+      if (!outdated(ARRANGEMENT)) revision.current = next.layout.revision;
+      setState((previous) => ({ ...takeIn(previous, next, outdated), loaded: true, error: null }));
       return next;
     } catch (error) {
       setState((previous) => ({ ...previous, loaded: true, error }));
       return null;
     }
-  }, [desktopId]);
+  }, [desktopId, writes]);
 
   // Where this screen last went: a window's id, null for the desk, undefined
   // before either. The saved selection belongs to every screen looking at this
@@ -71,67 +99,42 @@ export default function useDesktopViews(desktopId) {
     load();
   }, [load]);
 
-  // Any timer still holding a window's position has to fire before this hook
-  // goes away, or the last thing the user did to it is lost.
-  const flush = useCallback(async () => {
-    const entries = [...pending.current.entries()];
-    pending.current.clear();
-    for (const timer of timers.current.values()) clearTimeout(timer);
-    timers.current.clear();
-    await Promise.all(
-      entries.map(([viewId, patch]) =>
-        desktopsApi.updateView(desktopId, viewId, patch).catch(() => null),
-      ),
-    );
-  }, [desktopId]);
+  // Anything still waiting to be written has to be before this hook goes away,
+  // or the last thing the user did to a window is lost. The same goes for the
+  // page, which can be closed or reloaded and does not wait for an answer.
+  const flush = useCallback(() => writes.flush(), [writes]);
 
   useEffect(() => () => void flush(), [flush]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', writes.leave);
+    return () => window.removeEventListener('pagehide', writes.leave);
+  }, [writes]);
 
   /** Change a window locally now, and tell the server shortly. */
   const patchView = useCallback(
     (viewId, patch, { immediate = false } = {}) => {
-      setState((previous) => {
-        // A window comes forward at the press, not when the server has written
-        // it down. The place it is given is the one the server will: over
-        // everything else on this desktop.
-        const others = previous.views.filter((view) => view.id !== viewId);
-        const over = Math.max(0, ...others.map((view) => view.window?.stack || 0));
-        return {
-          ...previous,
-          views: previous.views.map((view) => {
-            if (view.id !== viewId) return view;
-            const window = { ...view.window, ...patch };
-            if (patch.raise && !((window.stack || 0) > over)) window.stack = over + 1;
-            return { ...view, window };
-          }),
-        };
-      });
-      const merged = { ...(pending.current.get(viewId) || {}), ...patch };
-      pending.current.set(viewId, merged);
-      clearTimeout(timers.current.get(viewId));
-      const send = async () => {
-        const body = pending.current.get(viewId);
-        pending.current.delete(viewId);
-        timers.current.delete(viewId);
-        if (!body) return;
-        const saved = await desktopsApi.updateView(desktopId, viewId, body).catch(() => null);
-        // The server owns the stacking order, so a raise has to come back
-        // rather than being guessed at locally.
-        if (saved) {
-          setState((previous) => ({
-            ...previous,
-            views: previous.views.map((view) => (view.id === saved.id ? saved : view)),
-          }));
-        }
-      };
-      if (immediate) send();
-      else timers.current.set(viewId, setTimeout(send, 200));
+      // A window comes forward at the press, not when the server has written it
+      // down.
+      setState((previous) => ({ ...previous, views: withChange(previous.views, viewId, patch) }));
+      writes.add(viewId, patch, { immediate });
     },
-    [desktopId],
+    [writes],
   );
+
+  // Something can be pressed before it is known which desktop this is, and on a
+  // busy computer that takes a while. What was asked for is kept, as state for
+  // the same reason `windowMotion` is below, and opened once there is somewhere
+  // to open it.
+  const [early, setEarly] = useState([]);
 
   const open = useCallback(
     async (request) => {
+      if (!desktopId) {
+        return new Promise((resolve, reject) => {
+          setEarly((asks) => [...asks, { request, resolve, reject }]);
+        });
+      }
       // The click inside an app can queue a raise for its own window just
       // before it opens another. Write that raise first so the opener never
       // jumps back in front of the window it just opened.
@@ -144,6 +147,15 @@ export default function useDesktopViews(desktopId) {
     [desktopId, flush, load],
   );
 
+  useEffect(() => {
+    if (!early.length || !(desktopId || unavailable)) return;
+    setEarly((asks) => asks.filter((ask) => !early.includes(ask)));
+    for (const { request, resolve, reject } of early) {
+      if (desktopId) open(request).then(resolve, reject);
+      else reject(unavailable);
+    }
+  }, [desktopId, early, open, unavailable]);
+
   const select = useCallback(
     async (viewId) => {
       setWent(viewId);
@@ -151,43 +163,71 @@ export default function useDesktopViews(desktopId) {
         ...previous,
         layout: { ...previous.layout, selectedView: viewId },
       }));
+      // Whoever asked for a window before the desktop was known selects it from
+      // there. Opening it has already told the server.
+      if (!desktopId) return;
       // Selection only persists the focus already shown above. Its layout
       // snapshot may predate a later click, close, or desktop switch.
-      await desktopsApi.selectView(desktopId, viewId).catch(() => null);
+      await writes.inTurn(SELECTION, () => desktopsApi.selectView(desktopId, viewId));
     },
-    [desktopId],
+    [desktopId, writes],
   );
 
+  /** Arrange the windows another way now, and tell the server. */
   const saveLayout = useCallback(
     async (patch) => {
-      try {
-        const layout = await desktopsApi.saveLayout(desktopId, state.layout.revision, patch);
-        setState((previous) => ({ ...previous, layout }));
-        return { ok: true, layout };
-      } catch (error) {
-        if (error.status === 409) {
-          // Somebody else arranged this desktop. Their arrangement is the one
-          // that is really stored, so it replaces the draft rather than being
-          // overwritten by it.
-          const fresh = await load();
-          return { ok: false, conflict: true, layout: fresh?.layout || null };
+      setState((previous) => ({ ...previous, layout: { ...previous.layout, ...patch } }));
+      const { answer, latest } = await writes.inTurn(ARRANGEMENT, async () => {
+        try {
+          const layout = await desktopsApi.saveLayout(desktopId, revision.current, patch);
+          if (here.current === desktopId) revision.current = layout.revision;
+          return { layout };
+        } catch (error) {
+          return { error };
         }
-        return { ok: false, message: error.message || 'Could not save the layout.' };
+      });
+      const { layout, error } = answer;
+      if (layout) {
+        // Which window is in front is not this answer's to say: somebody can
+        // have pressed another one while it was on its way.
+        if (latest && here.current === desktopId) {
+          setState((previous) => ({
+            ...previous,
+            layout: { ...layout, selectedView: previous.layout.selectedView },
+          }));
+        }
+        return { ok: true, layout };
       }
+      // What is on this screen is not what is stored. When somebody else
+      // arranged this desktop in the meantime, theirs is the one that counts,
+      // so it replaces the draft rather than being overwritten by it.
+      const fresh = await load();
+      if (error.status === 409) {
+        return { ok: false, conflict: true, layout: fresh?.layout || null };
+      }
+      return { ok: false, message: error.message || 'Could not save the layout.' };
     },
-    [desktopId, state.layout.revision, load],
+    [desktopId, load, writes],
   );
 
   const close = useCallback(
     async (viewId) => {
       const vacated = vacatePatch(state.layout, viewId);
-      await desktopsApi.closeView(desktopId, viewId);
+      // The window goes at the press. A busy computer can need seconds to
+      // answer, and a window still standing there reads as a missed press.
+      setState((previous) => {
+        const views = previous.views.filter((view) => view.id !== viewId);
+        const next = stackOrder(views).pop()?.id;
+        return { ...previous, views, layout: withoutView(previous.layout, viewId, next) };
+      });
+      const closed = await writes.close(viewId, () => desktopsApi.closeView(desktopId, viewId));
       // Said before the reload so the empty slot is what comes back, rather
       // than a split that briefly looks like it lost a pane.
-      if (vacated) await saveLayout({ arrangement: 'split', ...vacated }).catch(() => null);
+      if (closed && vacated) await saveLayout({ arrangement: 'split', ...vacated });
+      // Also what puts the window back if the server never heard about it.
       await load();
     },
-    [desktopId, load, saveLayout, state.layout],
+    [desktopId, load, saveLayout, state.layout, writes],
   );
 
   const area = useRef({ width: 0, height: 0 });
@@ -276,24 +316,17 @@ export default function useDesktopViews(desktopId) {
 
   const restoreMany = useCallback(
     async ({ viewIds, layout }) => {
-      const coming = new Set(viewIds);
-      setState((previous) => ({
-        ...previous,
-        views: previous.views.map((view) =>
-          coming.has(view.id) ? { ...view, window: { ...view.window, minimized: false } } : view,
-        ),
-      }));
-      // One after another, back to front, so the server stacks them in the
-      // order they were in rather than in whatever order requests land.
+      const arranged = layout ? saveLayout(layout) : null;
+      // Back to front, which is the order they are written in, so the server
+      // stacks them the way they were.
       for (const id of viewIds) {
-        await desktopsApi
-          .updateView(desktopId, id, { minimized: false, raise: true })
-          .catch(() => null);
+        patchView(id, { minimized: false, raise: true }, { immediate: true });
       }
-      if (layout) await saveLayout(layout);
+      await flush();
+      await arranged;
       await load();
     },
-    [desktopId, load, saveLayout],
+    [flush, load, patchView, saveLayout],
   );
 
   // "Show the desktop" as one toggle: put away what is on screen, and the same
@@ -325,15 +358,16 @@ export default function useDesktopViews(desktopId) {
   // the window, which is the same patch a drag would make.
   const place = useCallback(
     async (viewId, bounds) => {
-      if (isPlaced(viewId, state.layout)) {
-        await saveLayout({
-          arrangement: 'floating',
-          maximizedView: null,
-          primaryView: null,
-          secondaryView: null,
-        });
-      }
+      const arranged = isPlaced(viewId, state.layout)
+        ? saveLayout({
+            arrangement: 'floating',
+            maximizedView: null,
+            primaryView: null,
+            secondaryView: null,
+          })
+        : null;
       patchView(viewId, { bounds, minimized: false, raise: true }, { immediate: true });
+      await arranged;
     },
     [patchView, saveLayout, state.layout],
   );
@@ -398,6 +432,7 @@ export default function useDesktopViews(desktopId) {
     close,
     select,
     patchView,
+    writeNow: writes.writeNow,
     minimize,
     restore,
     minimizeMany,

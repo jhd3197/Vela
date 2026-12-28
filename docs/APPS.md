@@ -166,13 +166,14 @@ corner that holds the same actions. Either way, if an app has unsaved work,
 leaving it asks before anything is lost. **App settings**, in the bar's menu or
 the Vela menu, holds the app's permissions, its connection, updates and removal.
 
-Search is in the middle of the top bar: press it, or **⌘K** / **Ctrl+K**, and
-type to reach an app, a note or a setting, or to ask Vela something. While a
-window fills the screen it is a magnifier on that window's bar. The desk's own
-controls open with a **right-click** — a long press on a phone — anywhere on the
-wallpaper: **Add widget**, **Arrange desk**, **Personalise** and, once you have
-arranged the board you are looking at, **Reset desk**, which gives it back to
-Vela to lay out (your other board is left alone).
+Search is the small field in the middle of the top bar: press it, or **⌘K** /
+**Ctrl+K**, and type to reach an app, a note or a setting, or to ask Vela
+something. It opens out while you use it. While a window fills the screen it is a
+magnifier on that window's bar. The desk's own controls open with a
+**right-click** — a long press on a phone — anywhere on the wallpaper: **Add
+widget**, **Arrange desk**, **Personalise** and, once you have arranged the board
+you are looking at, **Reset desk**, which gives it back to Vela to lay out (your
+other board is left alone).
 
 ## Arrange your desk
 
@@ -237,7 +238,8 @@ goes back to the stock look straight away. Imported themes are included in your
 backups.
 
 Every theme Vela ships is checked, every time Vela is built, so that its text
-stands out from what is behind it. Alto contraste goes further than the rest.
+stands out from what is behind it. Alto contraste goes further than the rest, and
+keeps the rail and the top bar plain, with no picture behind them.
 
 Vela ships eight painted places — Choroní, Páramo, Médanos, Chigüire, Pueblo,
 Ávila, Castillo and Canaima — plus the Sage and Night gradients. **Daily**
@@ -248,6 +250,10 @@ generated artwork, so there is no third-party licence to honour when you share a
 screenshot. **Darken at night** shows the picture in the dark theme as it would
 look after sunset; turn it off to see it as it is. **Show app names** switches
 between named tiles and icons only.
+
+The rail and the top bar are drawn over the same picture, out of focus, whichever
+page you are on. If your computer is set to more contrast or less transparency,
+they are plain instead.
 
 **Show the weather** is the one thing on your desk that uses the internet. Type
 a town or city and press **Find**; Vela looks it up once, keeps the coordinates

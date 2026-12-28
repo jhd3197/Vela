@@ -128,7 +128,8 @@ function StatusItem({ item, appName, onOpen }) {
       aria-label={said ? `${name}: ${said}` : name}
       onClick={() => onOpen(item)}
     >
-      {Icon ? <Icon size={15} aria-hidden="true" /> : null}
+      {Icon ? <Icon className="topbar-status-mark" size={15} aria-hidden="true" /> : null}
+      {tone && !Icon ? <span className="topbar-status-mark" aria-hidden="true" /> : null}
       {item.label ? <span className="topbar-status-label">{item.label}</span> : null}
     </button>
   );

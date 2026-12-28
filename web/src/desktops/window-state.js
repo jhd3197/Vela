@@ -305,6 +305,26 @@ export function maximizePatch(layout, viewId, { maximizable = true } = {}) {
 }
 
 /**
+ * The arrangement once a window is closed, worked out the way the server does.
+ *
+ * A pane is left empty rather than collapsing the split, a maximized window
+ * gives the desk back, and attention goes to `next`: the window that is highest
+ * among the ones left, or null.
+ */
+export function withoutView(layout, viewId, next = null) {
+  const unless = (id, otherwise = null) => (id === viewId ? otherwise : id);
+  const filled = layout.arrangement === 'maximized' && layout.maximizedView === viewId;
+  return {
+    ...layout,
+    arrangement: filled ? 'floating' : layout.arrangement,
+    maximizedView: unless(layout.maximizedView),
+    primaryView: unless(layout.primaryView),
+    secondaryView: unless(layout.secondaryView),
+    selectedView: unless(layout.selectedView, next),
+  };
+}
+
+/**
  * Bounds after a drag or a resize, in the work area's coordinates.
  *
  * `delta` is how far the pointer moved. Resizing pulls the edge the user
@@ -338,6 +358,27 @@ export function dividerRatio(x, area, min = 0.2, max = 0.8) {
   if (!area.width) return 0.5;
   const raw = x / area.width;
   return Math.min(max, Math.max(min, Math.round(raw * 1000) / 1000));
+}
+
+/** The highest place any of these windows has, or 0 when there are none. */
+export function topOf(views) {
+  return Math.max(0, ...views.map((view) => view.window?.stack || 0));
+}
+
+/**
+ * The windows after something was done to one of them.
+ *
+ * One that comes forward is counted here the way the server counts it, which is
+ * from the highest there is and also when that is its own. A window pressed while
+ * it is already in front looks the same before and after, but its answer brings a
+ * higher number, and without one of its own by then the next window to come
+ * forward would share a place with it.
+ */
+export function withChange(views, viewId, { raise, ...change }) {
+  const stack = raise ? { stack: topOf(views) + 1 } : null;
+  return views.map((view) =>
+    view.id === viewId ? { ...view, window: { ...view.window, ...change, ...stack } } : view,
+  );
 }
 
 /** Views in the order they should be painted: back to front. */

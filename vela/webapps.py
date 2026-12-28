@@ -37,7 +37,9 @@ _HOP_BY_HOP = frozenset(
         "upgrade",
     }
 )
-_REQUEST_HEADER_DENYLIST = _HOP_BY_HOP | {"host", "content-length", "cookie", "authorization"}
+#: `content-length` stays: without it the body goes on in chunks, which a small
+#: server does not read, so what was sent would look empty to it.
+_REQUEST_HEADER_DENYLIST = _HOP_BY_HOP | {"host", "cookie", "authorization"}
 _RESPONSE_HEADER_DENYLIST = _HOP_BY_HOP | {"content-length", "set-cookie"}
 
 
@@ -94,12 +96,16 @@ def router(registry: Registry, state: StateStore) -> APIRouter:
             for name, value in request.headers.items()
             if name.lower() not in _REQUEST_HEADER_DENYLIST
         ]
+        # A body is announced only when there is one. Announced for a page as well, it
+        # stays unread in a small server, which answers and hangs up, and that cuts
+        # the connection before the answer is through: an empty window.
+        has_body = "content-length" in request.headers or "transfer-encoding" in request.headers
         upstream_request = client.build_request(
             request.method,
             f"http://127.0.0.1:{port}/{file_path}",
             params=httpx.QueryParams(request.url.query),
             headers=headers,
-            content=request.stream(),
+            content=request.stream() if has_body else None,
         )
         try:
             upstream = await client.send(upstream_request, stream=True)

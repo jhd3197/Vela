@@ -87,7 +87,7 @@ function DesktopBoard() {
   const knownTypes = useMemo(() => apps && types.map((type) => type.id), [apps, types]);
   // Which workspace this is. Boards, wallpaper and the arrangement session all
   // hang off it, so switching desktops changes all three together.
-  const { desktops, selectedId, appearance, views, create } = useDesktops();
+  const { desktops, selectedId, appearance, appearanceLoaded, views, create } = useDesktops();
   const { boards, revision, loaded, save, reload } = useDeskBoards(knownTypes, selectedId);
 
   // How this desktop is dressed, plus the one desk setting that is global.
@@ -108,8 +108,9 @@ function DesktopBoard() {
 
   // The wallpaper is the ground of the whole stage rather than of this page's
   // scroll box. It is claimed rather than written, so one page replacing another
-  // for a moment cannot take the picture with it.
-  useWallpaperBody(desk);
+  // for a moment cannot take the picture with it, and not before it is known
+  // which picture this desktop has.
+  useWallpaperBody(appearanceLoaded ? desk : null);
 
   const [edit, setEdit] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -622,9 +623,16 @@ function DesktopBoard() {
                 onViewMenu={(widget, x, y) => setWidgetMenu({ widget, x, y })}
                 onAppDrop={dropApp}
                 empty={
-                  <p className="vela-empty">
-                    Your desk is empty. Use <b>Add widget</b> to put something on it.
-                  </p>
+                  <div className="desk-empty">
+                    This desk is empty.
+                    {/* While arranging, the same button stands above the board. */}
+                    {!edit && (
+                      <Button size="small" onClick={() => setLibrary(true)}>
+                        <Plus size={15} aria-hidden="true" />
+                        Add widget
+                      </Button>
+                    )}
+                  </div>
                 }
               />
             )}

@@ -17,6 +17,7 @@ import contextlib
 import hashlib
 import json
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -118,6 +119,10 @@ class Desktops:
         #: view id -> what that window's SDK announced it understands. Volatile,
         #: and only ever used to say in advance that something will not work.
         self._view_features: dict[str, tuple[str, ...]] = {}
+        # Looking for a window of the same thing and opening one when there is
+        # none is a single step. Two quick presses are two requests, and each of
+        # them would find nothing.
+        self._opening = threading.Lock()
         self._auth = auth
         self._registry = registry
         # The connections service, attached after construction the way actions
@@ -1387,25 +1392,25 @@ class Desktops:
             if installation is None:
                 raise DesktopError(404, "That app is not installed.")
 
-        if reuse:
-            existing = self._match(desktop_id, kind, checked, installation)
+        with self._opening:
+            existing = self._match(desktop_id, kind, checked, installation) if reuse else None
             if existing is not None:
                 # Bringing it forward is a presentation change, so a minimized
                 # window comes back rather than staying hidden behind its icon.
-                self.store.update_view(existing["id"], minimized=False, raise_to_front=True)
-                self.select_view(desktop_id, existing["id"])
-                return self._describe(self.store.view(existing["id"]))
-
-        view_id = self.store.open_view(
-            desktop_id,
-            kind=kind,
-            target=checked,
-            installation_id=installation,
-            title=str(title or "")[:120],
-            opened_by=opened_by,
-            state=state,
-            bounds=bounds,
-        )
+                view_id = existing["id"]
+                self.store.update_view(view_id, minimized=False, raise_to_front=True)
+                self.select_view(desktop_id, view_id)
+            else:
+                view_id = self.store.open_view(
+                    desktop_id,
+                    kind=kind,
+                    target=checked,
+                    installation_id=installation,
+                    title=str(title or "")[:120],
+                    opened_by=opened_by,
+                    state=state,
+                    bounds=bounds,
+                )
         return self._describe(self.store.view(view_id))
 
     def open_terminal_view(

@@ -29,6 +29,9 @@ import {
   restorePatch,
   splitBounds,
   stackOrder,
+  topOf,
+  withChange,
+  withoutView,
   TITLE_BAR,
   workArea,
 } from '../web/src/desktops/window-state.js';
@@ -139,7 +142,11 @@ describe('arrangements', () => {
     assert.equal(dividerRatio(-500, AREA), 0.2);
     assert.equal(dividerRatio(5000, AREA), 0.8);
     assert.equal(dividerRatio(600, AREA), 0.5);
-    assert.equal(dividerRatio(600, { width: 0 }), 0.5, 'an unmeasured area is not a divide by zero');
+    assert.equal(
+      dividerRatio(600, { width: 0 }),
+      0.5,
+      'an unmeasured area is not a divide by zero',
+    );
   });
 });
 
@@ -153,8 +160,14 @@ describe('placing a view', () => {
   };
 
   test('a minimized window is not drawn at all', () => {
-    const hidden = view({ window: { minimized: true, bounds: { x: 0, y: 0, width: 600, height: 400 } } });
-    assert.equal(placeView(hidden, { layout, area: AREA }), null, 'not drawn, rather than drawn off-screen');
+    const hidden = view({
+      window: { minimized: true, bounds: { x: 0, y: 0, width: 600, height: 400 } },
+    });
+    assert.equal(
+      placeView(hidden, { layout, area: AREA }),
+      null,
+      'not drawn, rather than drawn off-screen',
+    );
   });
 
   test('a floating window uses its saved place, clamped', () => {
@@ -279,6 +292,40 @@ describe('minimize and restore', () => {
   });
 });
 
+describe('closing', () => {
+  const layout = {
+    revision: 4,
+    arrangement: 'floating',
+    maximizedView: null,
+    primaryView: null,
+    secondaryView: null,
+    dividerRatio: 0.5,
+    selectedView: 'a',
+  };
+
+  test('hands attention to the next window down', () => {
+    assert.equal(withoutView(layout, 'a', 'b').selectedView, 'b');
+    assert.equal(withoutView(layout, 'a').selectedView, null, 'nothing is left');
+    assert.deepEqual(withoutView(layout, 'b', 'c'), layout, 'another window keeps it');
+  });
+
+  test('gives the desk back when the closed window filled it', () => {
+    const filled = { ...layout, arrangement: 'maximized', maximizedView: 'a' };
+    const after = withoutView(filled, 'a', 'b');
+    assert.equal(after.arrangement, 'floating');
+    assert.equal(after.maximizedView, null);
+    assert.equal(withoutView(filled, 'b').arrangement, 'maximized');
+  });
+
+  test('leaves an empty pane rather than ending the split', () => {
+    const halves = { ...layout, arrangement: 'split', primaryView: 'a', secondaryView: 'b' };
+    const after = withoutView(halves, 'a', 'b');
+    assert.equal(after.arrangement, 'split');
+    assert.equal(after.primaryView, null);
+    assert.equal(after.secondaryView, 'b');
+  });
+});
+
 describe('dragging and resizing', () => {
   const bounds = { x: 100, y: 100, width: 600, height: 400 };
 
@@ -320,6 +367,41 @@ describe('dragging and resizing', () => {
 });
 
 describe('stacking', () => {
+  test('knows the highest place taken', () => {
+    assert.equal(topOf([]), 0);
+    assert.equal(topOf([{ window: { stack: 3 } }, { window: {} }, { window: { stack: 7 } }]), 7);
+  });
+
+  test('a window in front counts another press, as it does on the server', () => {
+    const views = [
+      { id: 'a', window: { stack: 4, minimized: false } },
+      { id: 'b', window: { stack: 3, minimized: true } },
+    ];
+    const pressed = withChange(views, 'a', { raise: true });
+    assert.deepEqual(pressed[0].window, { stack: 5, minimized: false });
+    const back = withChange(pressed, 'b', { raise: true, minimized: false });
+    // The answer to the press gives the first one its number, and it is not in
+    // front any more by then.
+    const answered = back.map((view) =>
+      view.id === 'a' ? { id: 'a', window: { stack: 5, minimized: false } } : view,
+    );
+    assert.deepEqual(
+      answered.map((view) => view.window.stack),
+      [5, 6],
+    );
+    assert.deepEqual(views[0].window, { stack: 4, minimized: false }, 'the caller keeps its own');
+  });
+
+  test('a window that is only moved or put away keeps its place', () => {
+    const views = [
+      { id: 'a', window: { stack: 1 } },
+      { id: 'b', window: { stack: 2 } },
+    ];
+    const moved = withChange(views, 'a', { bounds: { x: 1 }, minimized: true });
+    assert.deepEqual(moved[0].window, { stack: 1, bounds: { x: 1 }, minimized: true });
+    assert.equal(moved[1], views[1]);
+  });
+
   test('is back to front, and does not disturb the caller', () => {
     const views = [
       { id: 'a', window: { stack: 3 } },

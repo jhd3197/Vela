@@ -2,8 +2,10 @@
 /* ---------- The top bar ---------- */
 
 // The top of the frame, in the same material as the rail beside it, so it draws
-// no ground and no line of its own. Its height is a token because a window's
-// bar is exactly as tall: when one fills the stage it takes this one's place.
+// no ground and no line of its own. That material is a picture (see `.shell`),
+// so what is written on it is written in `--text`: a dimmer ink would be lost
+// over some of them. Its height is a token because a window's bar is exactly as
+// tall: when one fills the stage it takes this one's place.
 //
 // Nothing here writes a stacking number. The bar and its menus take their
 // places from the scale in `styles/_layers.scss`, which exists because the
@@ -27,13 +29,13 @@
   z-index: var(--layer-topbar);
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(170px, 440px) minmax(max-content, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: var(--space-4);
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--space-5) 0 0;
   font-size: var(--text-xs);
-  color: var(--text-dim);
+  color: var(--text);
 }
 
 .topbar-lead {
@@ -46,7 +48,6 @@
 .topbar-name {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -94,7 +95,9 @@
 
 /* One item an app published. It is a button because the one thing it does is
    raise that app's window; it is never a link, and it never carries an app's
-   own colour — `tone` names a role and the tokens answer it. */
+   own colour — `tone` names a role and the tokens answer it. The mark wears the
+   role's colour and the words never do, and because those colours are tuned for
+   a card, an item that has a tone brings a card with it. */
 .topbar-status {
   display: inline-flex;
   align-items: center;
@@ -115,15 +118,37 @@
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.topbar-status.is-positive {
+.topbar-status.is-positive,
+.topbar-status.is-caution,
+.topbar-status.is-critical {
+  background: var(--bg-card);
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 8%, var(--bg-card));
+  }
+}
+
+.topbar-status-mark {
+  flex: none;
+}
+
+/* An item that shows no icon still has a tone to tell. */
+span.topbar-status-mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.is-positive > .topbar-status-mark {
   color: var(--green);
 }
 
-.topbar-status.is-caution {
+.is-caution > .topbar-status-mark {
   color: var(--amber);
 }
 
-.topbar-status.is-critical {
+.is-critical > .topbar-status-mark {
   color: var(--red);
 }
 
@@ -148,21 +173,44 @@
   padding-left: var(--space-3);
 }
 
-/* The field itself. It is the brightest thing on the frame because it is the
-   one thing there to be typed into. */
+/* The field itself: small, and in the frame's own material, until it is used.
+   Then it opens out, because its results are as wide as it is. It stays open
+   while they are showing, or it would close under the one being pressed. */
 .topbar > .searchbox {
-  height: 32px;
-  padding: 0 var(--space-2) 0 var(--space-4);
-  border-radius: 9px;
-  background: var(--bg-card);
+  width: 208px;
+  height: 28px;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border-color: transparent;
+  border-radius: 14px;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
+  transition:
+    width var(--motion-base) ease,
+    background var(--motion-base) ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+  }
+
+  &:focus-within,
+  &:has(> .search-pop) {
+    width: 400px;
+    border-color: var(--accent-line);
+    background: var(--bg-card);
+  }
 
   input {
-    font-size: 13px;
+    font-size: 12.5px;
+  }
+
+  input::placeholder {
+    color: var(--text-dim);
   }
 
   .searchbox-kbd {
-    border-color: transparent;
-    background: var(--bg-inset);
+    border: none;
+    color: var(--text-dim);
     font-family: inherit;
   }
 }
@@ -224,9 +272,14 @@
     pointer-events: auto;
   }
 
-  /* Tones are tuned for the frame's own ground. On an app's colour the item
-     keeps its icon and its words, and the ink that reads there. */
+  /* On an app's colour an item keeps its icon and its words, in the ink that
+     reads there. */
   .topbar-status {
+    color: inherit;
+    background: none;
+  }
+
+  .topbar-status-mark {
     color: inherit;
   }
 
@@ -299,6 +352,7 @@
 
   > .searchbox {
     height: 36px;
+    border-radius: 18px;
     max-width: none;
   }
 }

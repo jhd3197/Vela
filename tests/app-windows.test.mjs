@@ -16,15 +16,17 @@
  * the picture. The version that wrote the flags straight onto the body cleared
  * them when the Launchpad closed, and took the desk's wallpaper with it. The
  * claim stack is what makes closing the top one give the picture back to
- * whoever is still asking, and that is what these check.
+ * whoever is still asking, and that is what these check. The frame around the
+ * page wears the same picture and never asks: it has it whichever page is open.
  */
 
 import assert from 'node:assert/strict';
-import { beforeEach, describe, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
 
 import { PAGE, WINDOW, presentationFor, windowFor } from '../web/src/desktops/open-app.js';
 import {
   claimWallpaper,
+  dressFrame,
   releaseWallpaper,
   wallpaperClaim,
   wallpaperFlags,
@@ -262,6 +264,60 @@ describe('who the wallpaper belongs to', () => {
     claimWallpaper(desk, flags('choroni'));
     releaseWallpaper({ id: 'stranger' });
     assert.equal(wallpaperClaim().id, 'choroni');
+  });
+
+  describe('and the frame around every page', () => {
+    // Enough of a page to write the flags on.
+    const own = new Map();
+    const body = {
+      dataset: {},
+      style: {
+        setProperty: (name, value) => own.set(name, value),
+        removeProperty: (name) => own.delete(name),
+      },
+    };
+
+    beforeEach(() => {
+      body.dataset = {};
+      own.clear();
+      globalThis.document = { body };
+    });
+
+    afterEach(() => {
+      dressFrame(null);
+      delete globalThis.document;
+    });
+
+    test('it has a picture with no desk on the stage', () => {
+      dressFrame(flags('avila'));
+      assert.equal(body.dataset.deskWallpaper, 'avila');
+      assert.equal(body.dataset.deskTone, 'dark');
+      assert.ok(!('desk' in body.dataset), 'and the stage has none');
+      assert.equal(wallpaperClaim(), null, 'because no page has asked for it');
+    });
+
+    test('leaving the desk changes the stage and nothing around it', () => {
+      dressFrame(flags('avila'));
+      claimWallpaper(desk, flags('avila'));
+      assert.equal(body.dataset.desk, 'on');
+      const around = { ...body.dataset };
+      releaseWallpaper(desk);
+      assert.deepEqual({ ...body.dataset, desk: 'on' }, around);
+      assert.ok(!('desk' in body.dataset));
+    });
+
+    test('a picture of your own is known by its address on every page', () => {
+      dressFrame(wallpaperFlags({ wallpaper: 'custom', customUrl: '/mine?v=2' }));
+      assert.equal(own.get('--desk-wallpaper-custom'), "url('/mine?v=2')");
+      dressFrame(flags('choroni'));
+      assert.ok(!own.has('--desk-wallpaper-custom'), 'and forgotten with it');
+    });
+
+    test('undressing it leaves nothing behind', () => {
+      dressFrame(flags('canaima'));
+      dressFrame(null);
+      assert.deepEqual(body.dataset, {});
+    });
   });
 });
 

@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import {
   createBrowserRouter,
   createRoutesFromElements,
+  Navigate,
   RouterProvider,
   Route,
   Outlet,
@@ -18,7 +19,6 @@ import SecurityProvider from './components/SecurityProvider.jsx';
 import DesktopsProvider from './desktops/DesktopsProvider.jsx';
 import TopBarProvider from './shell/TopBarProvider.jsx';
 import AppsOverlayProvider from './desktops/AppsOverlay.jsx';
-import Desk from './pages/Desk.jsx';
 import DesktopRoute from './desktops/DesktopRoute.jsx';
 import PhoneSetup from './pages/PhoneSetup.jsx';
 import AppView from './pages/AppView.jsx';
@@ -119,7 +119,9 @@ const router = createBrowserRouter(
         />
         {/* The manifest chooses the app view's host navigation. */}
         <Route path="/app/:id" element={<AppView />} />
-        <Route path="*" element={<Desk />} />
+        {/* An address Vela does not have is an old one or a mistyped one. It
+            goes to the desk's own, which is the one the frame knows. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </>,
   ),

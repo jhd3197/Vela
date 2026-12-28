@@ -10,15 +10,18 @@ import TopBar from '../shell/TopBar.jsx';
 import { useStageFilled } from '../shell/stage.js';
 import useDocumentTitle from '../shell/useDocumentTitle.js';
 import DesktopOverview from '../desktops/DesktopOverview.jsx';
+import { useDesktops } from '../desktops/DesktopsProvider.jsx';
+import { useFrameWallpaper } from '../desk/wallpaper.js';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import { PHONE } from '../breakpoints.js';
 
 // The outer shell: one frame around a stage. The rail and the top bar are the
-// frame, drawn in one material, and the stage is whatever you are looking at:
-// the desk and its painting, a page, or a window that fills it. The frame stays
-// at every width, so every destination and every pinned app is one tap away
-// with no hamburger step. On a phone the rail lies along the bottom, where a
-// thumb is, and the bar keeps to the mark, search and the bell.
+// frame, drawn in one material: the desktop's own picture, out of focus. The
+// stage is whatever you are looking at: the desk and that picture in focus, a
+// page, or a window that fills it. The frame stays at every width, so every
+// destination and every pinned app is one tap away with no hamburger step. On a
+// phone the rail lies along the bottom, where a thumb is, and the bar keeps to
+// the mark, search and the bell.
 //
 // The shell renders once around every host route and never remounts on
 // navigation. An app's own page renders its own `Shell` around itself so the
@@ -36,6 +39,8 @@ export default function Shell({ children }) {
   const hasChildren = Boolean(children);
   const phone = useMediaQuery(PHONE);
   const filled = useStageFilled();
+  const { appearance, appearanceLoaded } = useDesktops();
+  useFrameWallpaper(appearanceLoaded ? appearance : null);
   // One shell is mounted at a time (the routed pages, or an app workspace that
   // renders its own), so the global shortcut listener is owned here.
   const { shortcutsOpen, closeShortcuts } = useGlobalShortcuts();

@@ -833,7 +833,13 @@ questions in milliseconds instead of only in a browser at one size.
 `AppWindow` is what goes inside an app window, and `useDesktopViews` keeps a
 fast local copy of the server's records: a window follows the pointer at the
 refresh rate and the write happens once, on a trailing edge, because a gesture
-that emitted a request per frame would be a request storm.
+that emitted a request per frame would be a request storm. `window-writes.js`
+is that copy's way to the server. The writes of all the windows go out one after
+another, because the last one to come forward has to be the last one written, and
+an answer is used only while nothing newer was done: an old answer taken at its
+word hid a window again right after somebody brought it back. Closing a window
+waits for nothing and a drag is written as it ends, so a page reloaded straight
+after loses neither.
 
 `web/src/desktops/view-lifecycle.js` owns one app view's session and bridge and
 the end of both. The full-screen app page and the desktop's windows share it;
@@ -1313,6 +1319,7 @@ a page being torn down.
 | Location | Responsibility |
 | --- | --- |
 | `web/src/desktops/window-state.js` | Every rectangle: clamping, cascading, maximizing, split halves, and the 720 px threshold below which a split is drawn one pane at a time |
+| `web/src/desktops/window-writes.js` | What was done to each window on its way to the server, and which answers are still news |
 | `web/src/desktops/snap.js` | What a drag near an edge means, and the layout patches for snapping, swapping, leaving and vacating |
 | `web/src/desktops/SplitDivider.jsx` | The handle: pointer, keyboard, one revisioned save on release |
 | `web/src/desktops/EmptyPane.jsx` | A pane whose member left, and the picker that fills it |

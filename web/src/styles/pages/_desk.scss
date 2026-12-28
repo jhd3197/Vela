@@ -3,82 +3,60 @@
 
 /* ---------- Desk: a widget board over a wallpaper ---------- */
 
-/* The wallpaper is the ground of the stage. The frame around it keeps its own
-   colour, so nothing on the rail or the top bar has to be read over a picture,
-   and the picture is shown as it was painted. The body flag is set by Desk.jsx
-   while the route is mounted and removed on the way out, so no other page
-   inherits it. */
-body[data-desk] {
-  --desk-wallpaper: url('/wallpapers/choroni.jpg');
+/* A desktop's wallpaper is the ground of the stage while its desk is on it, and
+   out of focus it is the material of the frame on every page (see `_page.scss`).
+   `wallpaper.js` names the picture on the body in `data-desk-wallpaper`, and
+   says in `data-desk` whether it is on the stage as well. */
+
+/* The painted set: eight places drawn for Vela, shipped as images. The small
+   copy is the one the picker shows, and all the detail the frame needs. `sage`
+   and `night` are gradients, which cost nothing to ship and stay sharp at any
+   size. `custom` is the user's own image, served from their data directory.
+   `daily` never reaches here: it resolves to one of the painted ids in
+   `wallpaper.js` before the flag is set. */
+@each $place in choroni, paramo, medanos, chiguire, pueblo, avila, castillo, canaima {
+  body[data-desk-wallpaper='#{$place}'] {
+    --desk-wallpaper: url('/wallpapers/#{$place}.jpg');
+    --desk-wallpaper-small: url('/wallpapers/thumbs/#{$place}.jpg');
+  }
+}
+
+body[data-desk-wallpaper='sage'] {
+  --desk-wallpaper: #{wallpapers.paint(wallpapers.$sage)};
+  --desk-wallpaper-small: var(--desk-wallpaper);
+}
+
+body[data-desk-wallpaper='night'] {
+  --desk-wallpaper: #{wallpapers.paint(wallpapers.$night)};
+  --desk-wallpaper-small: var(--desk-wallpaper);
+}
+
+/* Each desktop has its own picture at its own address, which a stylesheet
+   cannot know, so `wallpaper.js` sets the variable. */
+body[data-desk-wallpaper='custom'] {
+  --desk-wallpaper: var(--desk-wallpaper-custom, none);
+  --desk-wallpaper-small: var(--desk-wallpaper);
+}
+
+body[data-desk-wallpaper] {
   --desk-night: transparent;
 }
 
 /* At night the same place, after dark: the picture is multiplied by a deep blue
    rather than covered by a grey, so its colours stay its own. */
-[data-theme='dark'] body[data-desk] {
+[data-theme='dark'] body[data-desk-wallpaper] {
   --desk-night: rgba(42, 55, 115, 0.86); // ratchet: allow tokens the colour of night over a picture
 }
 
-/* The painted set: eight places drawn for Vela, shipped as images. `sage` and
-   `night` are gradients, which cost nothing to ship and stay sharp at any size.
-   `custom` is the user's own image, served from their data directory. `daily`
-   never reaches here: it resolves to one of the painted ids in `wallpaper.js`
-   before the flag is set. */
-body[data-desk][data-desk-wallpaper='choroni'] {
-  --desk-wallpaper: url('/wallpapers/choroni.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='paramo'] {
-  --desk-wallpaper: url('/wallpapers/paramo.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='medanos'] {
-  --desk-wallpaper: url('/wallpapers/medanos.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='chiguire'] {
-  --desk-wallpaper: url('/wallpapers/chiguire.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='pueblo'] {
-  --desk-wallpaper: url('/wallpapers/pueblo.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='avila'] {
-  --desk-wallpaper: url('/wallpapers/avila.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='castillo'] {
-  --desk-wallpaper: url('/wallpapers/castillo.jpg');
-}
-
-body[data-desk][data-desk-wallpaper='canaima'] {
-  --desk-wallpaper: url('/wallpapers/canaima.jpg');
-}
-
 /* A picture that is dark already needs less of the night over it. */
-[data-theme='dark'] body[data-desk][data-desk-tone='dark'] {
+[data-theme='dark'] body[data-desk-tone='dark'] {
   --desk-night: rgba(42, 55, 115, 0.6); // ratchet: allow tokens the colour of night over a picture
-}
-
-body[data-desk][data-desk-wallpaper='sage'] {
-  --desk-wallpaper: #{wallpapers.paint(wallpapers.$sage)};
-}
-
-body[data-desk][data-desk-wallpaper='night'] {
-  --desk-wallpaper: #{wallpapers.paint(wallpapers.$night)};
-}
-
-/* Each desktop has its own picture at its own address, which a stylesheet
-   cannot know, so `wallpaper.js` sets the variable while the desk is mounted. */
-body[data-desk][data-desk-wallpaper='custom'] {
-  --desk-wallpaper: var(--desk-wallpaper-custom, none);
 }
 
 /* The gradient that is a night sky already, and a desk whose owner wants the
    picture as it is at every hour. */
-[data-theme='dark'] body[data-desk][data-desk-wallpaper='night'],
-[data-theme='dark'] body[data-desk][data-desk-dim='off'] {
+[data-theme='dark'] body[data-desk-wallpaper='night'],
+[data-theme='dark'] body[data-desk-dim='off'] {
   --desk-night: transparent;
 }
 
@@ -192,6 +170,23 @@ body[data-desk] .workspace-header > * {
 }
 
 /* ---------- the board ---------- */
+
+/* What a board with nothing on it says. On a card, like everything else that is
+   read over a picture. */
+.desk-empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  width: max-content;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border-radius: 13px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 28px rgba(var(--scrim-rgb), 0.28);
+  color: var(--text-dim);
+  font-size: var(--text-sm);
+}
 
 .desk-grid {
   position: relative;
