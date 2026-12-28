@@ -6,6 +6,8 @@ until the release workflow prepares a tested server version.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-28
+
 ### Added
 
 - **An app's tabs can stand in the bar of its window.** A window then has one
