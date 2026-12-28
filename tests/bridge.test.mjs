@@ -166,6 +166,93 @@ test('top bar items are granted, capped, and go down with the window', async () 
   assert.equal(published.length, 0);
 });
 
+test('an app’s tabs are drawn by the window it is in, and go when it does', async () => {
+  let listener;
+  globalThis.addEventListener = (_type, callback) => { listener = callback; };
+  globalThis.removeEventListener = () => {};
+  const messages = [], requests = [], published = [];
+  const source = { postMessage: (message) => messages.push(message) };
+  const open = async (onTabs) => {
+    messages.length = 0;
+    requests.length = 0;
+    published.length = 0;
+    const bridge = createBridge({ frame: { contentWindow: source },
+      session: { token: 'scoped-secret', installationId: 'installation-one', capabilities: ['storage'] },
+      context: { installationId: 'installation-one' },
+      onReady() {}, onDirty() {}, onNavigate() {}, onError() {}, onTabs,
+      fetcher: async (path, options) => { if (path !== '/api/app/features') requests.push({ path, options }); return new Response(JSON.stringify({ ok: true })); },
+    });
+    await listener({ source, origin: 'null', data: { type: 'vela:ready', protocol: 1, features: ['tabs', 'system.info'] } });
+    const nonce = messages[0].session;
+    const put = async (payload) => {
+      await listener({ source, origin: 'null', data: { type: 'vela:request', protocol: 1,
+        id: `n${messages.length}`, session: nonce, operation: 'tabs.publish', payload } });
+      return messages.at(-1);
+    };
+    return { bridge, put, init: messages[0] };
+  };
+  const tabs = [{ id: 'today', label: 'Today', icon: 'sun-horizon' }, { id: 'week', label: 'Week' }];
+
+  // The bar belongs to the window this app is already in: nothing was granted
+  // for it, and the app can tell from the handshake whether there is one.
+  let view = await open((state) => { published.push(state); });
+  assert.deepEqual(view.init.system.services['tabs.publish'], { version: 1, granted: true, available: true });
+  let answer = await view.put({ tabs, active: 'today', status: 'Updated 3:01 PM',
+    action: { id: 'refresh', label: 'Refresh', icon: 'arrow-clockwise' } });
+  assert.deepEqual(answer.result, { ok: true, shown: true });
+  assert.deepEqual(published.at(-1), { tabs, active: 'today', status: 'Updated 3:01 PM',
+    action: { id: 'refresh', label: 'Refresh', icon: 'arrow-clockwise', disabled: false } });
+  assert.equal(requests.length, 0, 'nothing is sent to the engine');
+
+  // An icon this dashboard does not have is a name all the same: the app and
+  // the dashboard are updated apart, and the label says what the tab is.
+  assert.equal((await view.put({ tabs: [{ id: 'a', label: 'A', icon: 'not-here-yet' }] })).result.ok, true);
+  assert.deepEqual(published.at(-1), { tabs: [{ id: 'a', label: 'A', icon: 'not-here-yet' }], active: null, status: '', action: null });
+
+  // Choosing one only tells the app. It answers by publishing what it shows.
+  view.bridge.chooseTab('week');
+  assert.equal(messages.at(-1).type, 'vela:tab');
+  assert.equal(messages.at(-1).id, 'week');
+  view.bridge.runTabAction('refresh');
+  assert.equal(messages.at(-1).type, 'vela:tab-action');
+
+  // Everything a bar could not draw as it was asked to is refused, whole.
+  const kept = published.length;
+  const tab = (over) => ({ tabs: [{ id: 'a', label: 'A', ...over }] });
+  for (const [payload, status] of [
+    [{}, 422],
+    [{ tabs: 'today' }, 422],
+    [{ tabs: [], extra: true }, 422],
+    [{ tabs: Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, label: 'T' })) }, 422],
+    [{ tabs: [...tabs, tabs[0]] }, 422],
+    [{ tabs, active: 'month' }, 422],
+    [{ tabs, status: 'x'.repeat(41) }, 422],
+    [tab({ id: 'No spaces' }), 422],
+    [tab({ label: '  ' }), 422],
+    [tab({ label: 'x'.repeat(33) }), 422],
+    [tab({ icon: 'https://evil.test/p.png' }), 422],
+    [tab({ icon: '<svg/>' }), 422],
+    [tab({ href: '/somewhere' }), 422],
+    [{ tabs, action: { id: 'go', label: 'Go', disabled: 'yes' } }, 422],
+    [{ tabs: [{ id: 'a', label: 'A'.repeat(2100) }] }, 413],
+  ]) {
+    assert.equal((await view.put(payload)).error?.status, status, JSON.stringify(payload).slice(0, 80));
+  }
+  assert.equal(published.length, kept, 'a refused list never reaches the bar');
+
+  // The window closing takes them down, as it does everything else it drew.
+  view.bridge.close();
+  assert.equal(published.at(-1), null);
+
+  // Where there is no bar to draw them in, the app is told so and keeps its
+  // own. A page without one says it from the start; a window may say it later.
+  view = await open(undefined);
+  assert.equal(view.init.system.services['tabs.publish'].available, false);
+  assert.deepEqual((await view.put({ tabs })).result, { ok: true, shown: false });
+  view = await open(() => false);
+  assert.deepEqual((await view.put({ tabs })).result, { ok: true, shown: false });
+});
+
 test('a surface window opens only with the grant, in the calling app’s name, on a legal path', async () => {
   let listener;
   globalThis.addEventListener = (_type, callback) => { listener = callback; };

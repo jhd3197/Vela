@@ -1,76 +1,59 @@
-// The strip along the bottom of the desk: what this computer is doing right
-// now, in one line.
+// The line in the desk's bottom corner: is there room, is there a copy, and who
+// can reach this computer.
 //
-// Everything here is already on the desk somewhere — in a widget, in the rail,
-// in Settings. The strip is for the things worth knowing without looking: how
-// many apps are running, whether anything needs you, how much room is left, and
-// whether this server is reachable from anywhere but this computer.
+// Those are the three things about the computer underneath worth knowing without
+// looking for them. What is running is on the rail and in All apps, and what
+// needs somebody is on the Today card and in the bell, so neither is said again.
 //
 // It draws only what it actually has. A server that cannot report its disks
-// shows no storage rather than a dash, and an empty strip does not render.
+// shows no storage rather than a dash, and an empty line does not render.
 import { useCallback } from 'react';
-import { api, formatBytes } from '../api.js';
-import { automationsApi } from '../automationsApi.js';
+import { ClockCounterClockwise, HardDrives, LockSimple } from '@phosphor-icons/react';
+import { api } from '../api.js';
 import { useResource } from '../hooks/useResource.js';
-import { useApps } from '../store.jsx';
+import { backedUp, formatBytes } from './metrics.js';
 
 // How this server can be reached, in the words the desk uses for it. `local`
 // is the default and the quietest thing Vela can be.
-const MODES = {
-  local: 'Local',
-  lan: 'LAN only',
-  https: 'HTTPS',
+const REACH = {
+  local: 'This computer only',
+  lan: 'This network only',
+  https: 'Secure connection',
 };
 
 export default function DeskStatus() {
-  const { apps } = useApps();
-
   const loadMetrics = useCallback((options) => api.systemMetrics(options), []);
   const { data: metrics } = useResource(loadMetrics, { intervalMs: 30000 });
-
-  const loadFlows = useCallback((options) => automationsApi.status(options), []);
-  const { data: flows } = useResource(loadFlows, { intervalMs: 60000 });
-
-  const loadSummaries = useCallback((options) => api.appWidgets(options), []);
-  const { data: summaries } = useResource(loadSummaries, { intervalMs: 60000 });
-
-  const running = (apps || []).filter((app) => app.installed && app.running).length;
-
-  // The first app that says it needs attention, named. One line is what there
-  // is room for, and the rest are in Needs you.
-  const attention = (() => {
-    const entry = (summaries?.widgets || []).find((item) => item?.summary?.attention);
-    if (!entry) return '';
-    const app = (apps || []).find((item) => item.id === entry.appId);
-    const caption = entry.summary?.caption || entry.summary?.value || 'needs you';
-    return `${app?.name || entry.appId} ${caption}`.trim();
-  })();
+  const loadBackups = useCallback((options) => api.backupStats(options), []);
+  const { data: backups } = useResource(loadBackups, { intervalMs: 60000 });
 
   // The volume Vela's own data sits on, which is the one that filling up stops
   // Vela working.
   const disk = (metrics?.disks || []).find((entry) => entry.reachable && entry.total);
-  const storage = disk ? `${formatBytes(disk.used)} of ${formatBytes(disk.total)}` : '';
-
-  const network = metrics?.network;
-  const today = network?.today?.total ? `${formatBytes(network.today.total)} today` : '';
-  const mode = MODES[network?.mode] || '';
 
   const parts = [
-    running ? `${running} ${running === 1 ? 'app' : 'apps'} running` : '',
-    flows?.runsToday ? `${flows.runsToday} ${flows.runsToday === 1 ? 'flow' : 'flows'} today` : '',
-    attention,
-    storage,
-    mode,
-    today,
+    disk && {
+      id: 'storage',
+      icon: HardDrives,
+      // The room left, not what is taken: on a disk that is nearly full, what is
+      // taken rounds to the whole of it.
+      text: `${formatBytes(disk.free)} free of ${formatBytes(disk.total)}`,
+    },
+    backups && { id: 'backup', icon: ClockCounterClockwise, text: backedUp(backups.lastSuccessAt) },
+    REACH[metrics?.network?.mode] && {
+      id: 'reach',
+      icon: LockSimple,
+      text: REACH[metrics.network.mode],
+    },
   ].filter(Boolean);
 
   if (!parts.length) return null;
-
   return (
-    <div className="desk-statusbar" role="status" aria-label="This server">
-      {parts.map((part, index) => (
-        <span key={part + index} className="desk-statusbar-part">
-          {part}
+    <div className="desk-statusbar" role="group" aria-label="This server">
+      {parts.map(({ id, icon: Icon, text }) => (
+        <span key={id} className="desk-statusbar-part">
+          <Icon size={16} aria-hidden="true" />
+          {text}
         </span>
       ))}
     </div>

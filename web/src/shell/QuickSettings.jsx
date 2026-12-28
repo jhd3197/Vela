@@ -23,7 +23,7 @@ import { useSettingsPopup } from '../components/SettingsProvider.jsx';
 import { useDesktops } from '../desktops/DesktopsProvider.jsx';
 import { openDesktopOverview } from '../desktops/DesktopOverview.jsx';
 import { BUNDLED_WALLPAPERS, resolveWallpaper } from '../desk/wallpaper.js';
-import { getTheme, setTheme } from '../theme.js';
+import useThemeChoice from '../hooks/useThemeChoice.js';
 import { OPEN_SHORTCUTS, comboLabel } from './keys.js';
 
 /** The next painted wallpaper after the one on screen, wrapping. */
@@ -38,7 +38,7 @@ export default function QuickSettings() {
   const button = useRef(null);
   const panel = useRef(null);
   const [place, setPlace] = useState(null);
-  const [theme, setThemeState] = useState(getTheme);
+  const [theme, chooseTheme] = useThemeChoice();
   const [note, setNote] = useState('');
   const { appearance, saveAppearance, selected, views } = useDesktops();
   const { openSettings } = useSettingsPopup();
@@ -55,7 +55,6 @@ export default function QuickSettings() {
     if (!open) return undefined;
     const box = button.current?.getBoundingClientRect();
     if (box) setPlace({ right: Math.max(8, innerWidth - box.right), top: box.bottom + 8 });
-    setThemeState(getTheme());
     setNote('');
     const onKey = (event) => {
       if (event.key === 'Escape') {
@@ -79,16 +78,8 @@ export default function QuickSettings() {
     if (open && place) panel.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [open, place]);
 
-  const pickTheme = (next) => {
-    const previous = theme;
-    setTheme(next);
-    setThemeState(next);
-    api.updateSettings({ theme: next }).catch((error) => {
-      setTheme(previous);
-      setThemeState(previous);
-      setNote(error.message || 'Could not save the theme.');
-    });
-  };
+  const pickTheme = (next) =>
+    chooseTheme(next).catch((error) => setNote(error.message || 'Could not save the theme.'));
 
   const patchDesk = async (change) => {
     setNote('');
@@ -164,7 +155,7 @@ export default function QuickSettings() {
                       checked={appearance.dim !== false}
                       onChange={(event) => patchDesk({ dim: event.target.checked })}
                     />
-                    Dim the wallpaper
+                    Darken the wallpaper at night
                   </label>
                   <label className="quick-switch">
                     <input

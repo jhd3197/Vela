@@ -38,6 +38,11 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 });
 
+// Something done to a window is on the screen before it is asked for here, so it
+// has to arrive even when the page is closed or reloaded the moment after. The
+// browser finishes a request like this one after its page has gone.
+const lasting = (options) => ({ ...options, keepalive: true });
+
 const scope = (id) => `/api/desktops/${encodeURIComponent(id)}`;
 
 export const desktopsApi = {
@@ -57,17 +62,18 @@ export const desktopsApi = {
   views: (id, options) => request(`${scope(id)}/views`, options),
   openView: (id, body) => request(`${scope(id)}/views`, json('POST', body)),
   updateView: (id, viewId, patch) =>
-    request(`${scope(id)}/views/${encodeURIComponent(viewId)}`, json('PATCH', patch)),
+    request(`${scope(id)}/views/${encodeURIComponent(viewId)}`, lasting(json('PATCH', patch))),
   closeView: (id, viewId) =>
-    request(`${scope(id)}/views/${encodeURIComponent(viewId)}`, { method: 'DELETE' }),
+    request(`${scope(id)}/views/${encodeURIComponent(viewId)}`, lasting({ method: 'DELETE' })),
   // Selecting is not saving an arrangement, which is why it has its own route
   // and carries no revision: clicking a window must not conflict with a drag
   // somebody else is finishing.
-  selectView: (id, viewId) => request(`${scope(id)}/selected-view`, json('POST', { viewId })),
+  selectView: (id, viewId) =>
+    request(`${scope(id)}/selected-view`, lasting(json('POST', { viewId }))),
 
   layout: (id, options) => request(`${scope(id)}/layout`, options),
   saveLayout: (id, revision, patch) =>
-    request(`${scope(id)}/layout`, json('PUT', { revision, ...patch })),
+    request(`${scope(id)}/layout`, lasting(json('PUT', { revision, ...patch }))),
 
   // ---- surfaces
   //

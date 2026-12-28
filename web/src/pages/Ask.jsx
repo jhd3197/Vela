@@ -952,7 +952,6 @@ export default function Ask() {
   return (
     <WorkspacePage
       scroll={false}
-      compactSearch
       className="ask-main"
       title={title}
       subtitle={

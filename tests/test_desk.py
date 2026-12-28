@@ -37,6 +37,85 @@ def widget(i, kind="clock", x=0, y=0, w=2, h=1, cfg=None):
     return {"i": i, "type": kind, "x": x, "y": y, "w": w, "h": h, "cfg": cfg or {}}
 
 
+def card(kind, layout="list"):
+    app, name = kind.split(":")
+    return {"type": kind, "app": app, "widget": name, "layout": layout}
+
+
+#: What every Vela up to 0.3.1 stored on its first start, arranged or not.
+FIRST_BOARDS = {
+    "desktop": [
+        widget("w1", "clock", 0, 0, 2, 1),
+        widget("w2", "apps", 2, 0, 4, 2),
+        widget("w3", "running", 0, 1, 2, 1),
+        widget("w4", "needs-you", 0, 2, 2, 2),
+        widget("w5", "ask", 2, 2, 4, 2),
+    ],
+    "phone": [
+        widget("w1", "clock", 0, 0, 2, 1),
+        widget("w2", "needs-you", 0, 1, 2, 1),
+        widget("w3", "apps", 0, 2, 2, 3),
+        widget("w4", "ask", 0, 5, 2, 1),
+    ],
+}
+
+
+def places(board):
+    return {w["type"]: (w["x"], w["y"], w["w"], w["h"]) for w in board["widgets"]}
+
+
+class LayoutTests(unittest.TestCase):
+    """The desk Vela lays out until somebody arranges it."""
+
+    def test_the_first_list_about_today_is_large_and_two_other_apps_are_small(self):
+        boards = default_boards([
+            card("notes:saved", "stat"), card("notes:recent"), card("tasks:today"),
+            card("tasks:progress", "progress"), card("calendar:agenda"), card("finance:month"),
+            card("garden:today"), card("household:buy"),
+        ])
+        self.assertEqual(places(boards["desktop"]), {
+            "today": (0, 0, 2, 2),
+            "tasks:today": (2, 0, 2, 2),
+            # A list says more than a count, so Notes shows its latest notes.
+            "notes:recent": (0, 2, 2, 1),
+            "finance:month": (2, 2, 2, 1),
+            "apps": (0, 3, 4, 1),
+        })
+        self.assertEqual([w["type"] for w in boards["phone"]["widgets"]],
+                         ["today", "tasks:today", "notes:recent", "finance:month", "apps"])
+
+    def test_it_fits_together_however_little_there_is_to_show(self):
+        offers = {
+            "nothing": [],
+            "one list": [card("household:buy")],
+            "one number": [card("typing:speed", "stat")],
+            "two numbers": [card("typing:speed", "stat"), card("focus:now", "stat")],
+            "a list and a number": [card("household:buy"), card("focus:now", "stat")],
+            "a list and two numbers": [
+                card("household:buy"), card("focus:now", "stat"), card("typing:speed", "stat"),
+            ],
+            # These two have their lines on the Today card already.
+            "only what Today shows": [card("calendar:agenda"), card("health:today", "progress")],
+        }
+        for name, cards in offers.items():
+            with self.subTest(name):
+                known = KNOWN | {entry["type"] for entry in cards}
+                boards = default_boards(cards)
+                for key, cols in (("desktop", 6), ("phone", 2)):
+                    widgets = boards[key]["widgets"]
+                    self.assertEqual(validate_widgets(widgets, cols, known), widgets)
+                    self.assertEqual(widgets[0]["type"], "today")
+                    self.assertIn("apps", [w["type"] for w in widgets])
+                # A date alone does not get a tall card.
+                tall = any(entry["widget"] in ("agenda", "today") for entry in cards)
+                self.assertEqual(widgets[0]["h"], 2 if tall else 1)
+                # No hole in the four columns it uses.
+                cells = {(w["x"] + x, w["y"] + y) for w in boards["desktop"]["widgets"]
+                         for x in range(w["w"]) for y in range(w["h"])}
+                rows = max(y for _, y in cells) + 1
+                self.assertEqual(cells, {(x, y) for x in range(4) for y in range(rows)})
+
+
 class ValidationTests(unittest.TestCase):
     def test_a_valid_board_comes_back_normalised(self):
         board = [widget("w1"), widget("w2", y=1), widget("w3", "apps", x=2, y=0, w=4, h=2)]
@@ -91,7 +170,45 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(loaded["revision"], 0)
         self.assertEqual(loaded["boards"], default_boards())
         self.assertEqual([w["type"] for w in loaded["boards"]["phone"]["widgets"]],
-                         ["clock", "needs-you", "apps", "ask"])
+                         ["today", "apps"])
+
+    def test_a_desk_nobody_arranged_follows_the_apps_until_somebody_does(self):
+        cards = []
+        known = KNOWN | {"tasks:today", "notes:recent"}
+        desk = Desktops(self.root, known_types=lambda: known, desk_cards=lambda: cards)
+        cards.append(card("tasks:today"))
+        self.assertIn("tasks:today", places(desk.boards(self.id)["boards"]["desktop"]))
+
+        # Arranging the desktop board is not a decision about the phone's, even
+        # when an app had its first thing to say since the page read them both.
+        boards = {"desktop": {"cols": 6, "widgets": [widget("w1", "ask", w=4, h=2)]},
+                  "phone": {"cols": 2, "widgets": None}}
+        cards.append(card("notes:recent"))
+        saved = desk.save_boards(self.id, boards, 0)
+        now = desk.boards(self.id)
+        self.assertEqual(now, saved)
+        self.assertTrue(now["boards"]["desktop"]["arranged"])
+        self.assertFalse(now["boards"]["phone"]["arranged"])
+        self.assertEqual(places(now["boards"]["desktop"]), {"ask": (0, 0, 4, 2)})
+        self.assertIn("notes:recent", places(now["boards"]["phone"]))
+
+        # Giving a board back lays it out again, with what there is by then.
+        boards["desktop"]["widgets"] = None
+        saved = desk.save_boards(self.id, boards, 1)
+        self.assertEqual(saved["boards"]["desktop"], default_boards(cards)["desktop"])
+        self.assertEqual(desk.boards(self.id)["boards"], default_boards(cards))
+        self.assertEqual(desk.store.boards(self.id)["widgets"], {})
+
+    def test_the_desk_an_earlier_vela_wrote_by_itself_is_laid_out_again(self):
+        self.desktops.store.save_boards(self.id, copy.deepcopy(FIRST_BOARDS), 0)
+        self.assertEqual(self.desktops.boards(self.id)["boards"], default_boards())
+        # One widget moved is an arrangement, and is kept as it is.
+        moved = copy.deepcopy(FIRST_BOARDS)
+        moved["desktop"][4]["h"] = 3
+        self.desktops.store.save_boards(self.id, moved, 1)
+        boards = self.desktops.boards(self.id)["boards"]
+        self.assertEqual(boards["desktop"]["widgets"], moved["desktop"])
+        self.assertEqual(boards["phone"], default_boards()["phone"])
 
     def test_saving_bumps_the_revision(self):
         boards = default_boards()

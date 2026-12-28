@@ -25,9 +25,10 @@ inside the hub. Legacy v1 views share its origin; v2 embedded documents have
 opaque sandbox origins:
 
 - **Process apps**: when running, the hub **reverse-proxies** `/apps/{id}/` â†’
-  `http://127.0.0.1:{port}/`. Paths and query strings are forwarded. Hub cookies,
-  authorization, hop-by-hop headers and upstream Set-Cookie are stripped;
-  responses stream back. When the app is not running, `/apps/{id}/` returns
+  `http://127.0.0.1:{port}/`. Paths, query strings and request bodies are
+  forwarded, a body with its `Content-Length`. Hub cookies, authorization,
+  hop-by-hop headers and upstream Set-Cookie are stripped; responses stream back.
+  When the app is not running, `/apps/{id}/` returns
   409 `{"detail": "app {id} is not running"}` (process apps) or
   404 `{"detail": "app {id} is not installed"}` (web apps not yet installed).
 - **Web apps**: served statically at `/apps/{id}/` (unchanged from v1).
@@ -588,12 +589,14 @@ reading); `domain` is `[min, max]` with `min` below `max`, and is the range the
 series is read against — without one the desk scales to the series itself, which
 both flattens a series under one spike and inflates a flat one into meaningless
 mountains; `actions` at most three, each naming one of the app's own actions; `attention` is the boolean the rail's dot reads; `badge` is a count
-of at most three characters drawn on the app's icon in the Launchpad — an app
+of at most three characters drawn on the app's icon in All apps — an app
 with several widgets is badged once, from the first summary of its that carries
 one, and a longer value is refused rather than clipped into a number that reads
 wrong, so shorten it yourself (`"99+"`); `expiresAt` is an
-ISO 8601 timestamp after which the desk marks the summary stale. Nothing nests
-further and nothing is rendered as markup.
+ISO 8601 timestamp after which the desk marks the summary stale. Without one a
+summary is stale after an hour, so say so when yours holds longer: a list of what
+is due today is right until midnight. Nothing nests further and nothing is
+rendered as markup.
 
 | Endpoint                          | Authorization / behavior                                                                                          |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -605,12 +608,37 @@ The SDK exposes `Vela.widgets.publish(id, summary)`. Summaries are stored in
 `app-data.sqlite` keyed by app id, replaced rather than accumulated, and deleted
 when the app is uninstalled — unlike app data, which survives for a reinstall.
 The desk merges one widget type per declared widget, named `<appId>:<widgetId>`,
-renders it inside the app card chrome, shows "as of …" once a summary is past
-`expiresAt` or older than an hour, and "Open <app> to update" when there is no
-summary yet. An action is offered only when it appears in that app's granted
-actions; choosing it opens the app, because the engine has no host-initiated
-action path and the desk does not act for the user. Notes and Health are the
-first apps to use this.
+renders it inside the app card chrome, shows "as of …" once a summary is stale,
+and "Open <app> to update" when there is no summary yet. An action is offered only
+when it appears in that app's granted actions; choosing it opens the app, because
+the engine has no host-initiated action path and the desk does not act for the
+user. Notes and Health are the first apps to use this.
+
+#### What the desk shows by itself
+
+Two widget ids mean something to the desk. They are ordinary widgets in every
+other way: anybody can add them, and an older hub draws them like any other.
+
+| `id`     | What it says                                    | What the desk does with it                                              |
+| -------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
+| `agenda` | What is coming up, one row each: name, then when | Each row is a line on the **Today** card                                |
+| `today`  | This app's own day: what is due, or a figure     | One line on the Today card: the first row and how many more, or `value` |
+
+Give rows a `detail`. A single row without one is read as the app saying that
+there is nothing: an `agenda` then shows it only when no app has anything to say,
+and a `today` is left out. Set `badge` to the real count when there is more than
+the rows hold, and `expiresAt` to when the day ends: a stale `today` is left out,
+and a stale `agenda` says "Open <app> to see today".
+
+A board nobody has arranged is laid out by the server each time it is read, from
+the apps that have published something, the ones pinned to the rail first and the
+rest by name. The Today card comes first. One app gets a large card, for a widget
+of layout `list` or `keyvalue`, and a `today` is preferred for it; that app's
+line then leaves the Today card. Up to two more apps get a small card, with a
+list before a figure. The apps themselves follow. Nothing is chosen for an app
+that has published nothing, so publish as soon as yours has loaded. The first
+change a person saves makes the board theirs, and from then on Vela moves nothing
+on it.
 
 An automation is the second kind of caller. It holds no app session and cannot
 declare requests in a manifest, so it authorizes differently while sharing the
@@ -624,11 +652,13 @@ app id. See [the automations guide](AUTOMATIONS.md).
 
 ### App contributions to the top bar
 
-The dashboard has a global top bar on wide layouts. It names whatever has
-focus — the selected window on the desk, or the current page — and its
-right-hand rail carries search, notifications and the time. An app with the
+The dashboard has a global top bar on wide layouts: the desktop you are on, then
+search, then quick settings, notifications and the time. An app with the
 `topbar` capability can add two things to it: **menus**, declared in the
-manifest, and **status items**, published while it runs.
+manifest and shown at the left with the app's name while it has focus, and
+**status items**, published while it runs and shown at the right. While a window
+fills the screen its own bar takes the top bar's place, and both stand on that
+one.
 
 It is the widget bargain again, and for the same reason: the app supplies data
 and the host draws it. No app code runs on the bar, nothing an app sends is
@@ -674,8 +704,8 @@ vocabulary is a later decision, and it will be a closed set too.
 
 #### Published status items
 
-`Vela.topbar.publish(items)` puts up to three small items in the bar's right
-rail. Each is a flat object; everything but `id` is optional:
+`Vela.topbar.publish(items)` puts up to three small items at the right of the
+bar. Each is a flat object; everything but `id` is optional:
 
 ```json
 [{ "id": "temp", "icon": "thermometer", "label": "-4°C", "title": "Oslo, feels like -9", "tone": "caution" }]
@@ -696,14 +726,16 @@ free string is the point: an app names an icon, it never supplies one, so the
 bar can never be pointed at an image the app controls.
 
 `tone` is `neutral` (the default), `positive`, `caution` or `critical`. An app
-names a role and the host's tokens answer it; an app never names a colour.
+names a role and the host's tokens answer it; an app never names a colour. The
+host puts the colour on the item's icon, or on a dot when it has none, and never
+on its words, so the words have to say it as well.
 
 Publishing replaces the previous list, so `[]` takes the items down. Clicking an
 item raises the window of the app that published it, and does nothing else —
 not a link, not an action. An item published from an app's full-screen page has
 no window to raise, so clicking it does nothing at all.
 
-An item is never anonymous. There is no room in a 36-pixel strip to write an
+An item is never anonymous. There is no room in a 44-pixel strip to write an
 app's name beside a temperature, so the host puts it in the tooltip and in the
 accessible name instead: `Weather: Oslo, feels like -9`. A person can always
 find out what put something in their menu bar, which is the same rule desk
@@ -732,6 +764,97 @@ run on both hosts should ask for it under `capabilities.optional` and check
 `topbar.publish` answers the request with "Operation is not granted" rather
 than failing the app. `Vela.topbar.publish` needs SDK `0.5.0` or later; nothing
 else in the SDK changed.
+
+### App tabs in the window bar
+
+An app with several screens usually draws a row of tabs of its own, which puts
+two bars at the top of its window: Vela's, with the name and the controls, and
+the app's. It can hand that row over instead. The app sends the names, Vela draws
+them in the window's bar beside the app's name, and the app is told which one was
+pressed.
+
+```js
+let current = 'today';
+
+async function publishTabs() {
+  let shown = false;
+  try {
+    ({ shown } = await Vela.tabs.publish(
+      [
+        { id: 'today', label: 'Today', icon: 'sun-horizon' },
+        { id: 'week', label: 'Week', icon: 'kanban' },
+      ],
+      {
+        active: current,
+        status: 'Saved',
+        action: { id: 'add', label: 'New task', icon: 'plus' },
+        onSelect: (id) => { current = id; showScreen(id); publishTabs(); },
+        onAction: () => openEditor(),
+      },
+    ));
+  } catch { /* A host without this keeps the app's own tabs. */ }
+  document.querySelector('.my-tabs').hidden = shown;
+}
+```
+
+**Nothing has to be granted.** The bar belongs to the window the app is already
+in. It is the widget bargain again: the app supplies data and the host draws it,
+so nothing here is rendered as markup, carries a URL or names a colour.
+
+**Keep your own tabs until `shown` is true.** A host with no bar for them answers
+`shown: false`, and an older one refuses the call, as does the SDK in an app that
+was opened outside Vela. An app that hides its own row first is an app nobody can
+get around in.
+
+| Field | What it is |
+| --- | --- |
+| `tabs` | Up to eight `{ id, label, icon? }`. `id` matches `^[a-z][a-z0-9-]{0,31}$` and is unique; `label` is at most 32 characters |
+| `active` | The id of the tab showing. It has to be one of `tabs`; leave it out when none is |
+| `status` | A few words beside the tabs, at most 40 characters: "Saved", "Updated 3:01 PM" |
+| `action` | One button, `{ id, label, icon?, disabled? }` |
+
+The whole message is at most 2048 bytes. Publishing replaces what was there, so
+the app publishes again whenever any of it changes, and `tabs: []` clears the
+row. In a narrow window the icons go first, then the app's name and the status,
+and a row that still does not fit scrolls, with the active tab in view. So never
+put something in `status` that is said nowhere else. Without an icon the action
+shows its label; with one, the label is its tooltip and its accessible name.
+
+Pressing a tab does not change the bar by itself: the app shows that screen and
+publishes the new `active`, so the bar never claims a screen the app did not
+open. The app is told with `vela:tab` or `vela:tab-action`, each with the `id`;
+the SDK turns those into `onSelect` and `onAction`. After a press with a pointer
+the host gives the keyboard back to the app; from the keyboard the focus stays in
+the bar, so the next tab is one key away.
+
+`icon` names a mark the host ships, by its [Phosphor](https://phosphoricons.com)
+name: `archive`, `arrows-clockwise`, `article`, `backpack`, `basket`, `bell`,
+`book-open`, `book-open-text`, `bookmark-simple`, `books`, `broom`,
+`calendar-dots`, `cards-three`, `chalkboard`, `chart-bar`, `chart-line`,
+`chart-line-up`, `chat-circle`, `check-circle`, `clock`,
+`clock-counter-clockwise`, `code`, `columns`, `envelope-simple`, `file-text`,
+`files`, `folder`, `gauge`, `gear-six`, `grid-nine`, `hard-drives`, `heart`,
+`hourglass-medium`, `house`, `images`, `info`, `kanban`, `keyboard`, `lightbulb`,
+`link-simple`, `list`, `list-bullets`, `list-checks`, `magnifying-glass`,
+`map-pin`, `music-notes`, `package`, `paint-brush`, `plug`, `plus`,
+`potted-plant`, `pulse`, `receipt`, `repeat`, `scan`, `scribble`, `signpost`,
+`sliders-horizontal`, `spade`, `squares-four`, `star`, `suitcase-rolling`, `sun`,
+`sun-horizon`, `tag`, `timer`, `tray`, `user`, `users` and `wallet`. Six short
+names work as well: `bulb`, `chart`, `refresh`, `search`, `settings` and
+`sliders`. An app and a dashboard are updated apart, so a name this host does not
+have is left out rather than refused.
+
+| Operation | Authorization / behavior |
+| --------- | ------------------------ |
+| `tabs.publish` (bridge) | Any app session. Answers `{ ok, shown }`; 422 for an unknown field, a repeated or malformed id, an `active` that is not one of the tabs or an over-length string; 413 over 2048 bytes |
+
+Like status items, tabs are not stored. They belong to one open view and go with
+it, so publish them again from `Vela.ready`. An app's own page shows them in the
+same bar; a seamless view has no bar, and the agent's browser shows none.
+
+**Versioning.** `Vela.tabs` arrived with this hub's copy of the SDK, which every
+app is served from `_vela/sdk.js`; check for it before calling, as above. A host
+that knows `tabs.publish` lists it in [service discovery](#service-discovery-and-local-file-preview).
 
 ### App-served surface windows
 
@@ -1134,13 +1257,14 @@ request line no longer appears for every poll.
 
 An embedded SDK app can use `await Vela.system.info()` after the handshake.
 The result describes the current frame. A version 1 response lists
-`storage.read`, `storage.write`, `widgets.publish`, `topbar.publish` and
-`surfaces.open` under `services`. Each entry has its own version,
-`granted` for the session capability and `available` for view support.
-An agent window has neither a top bar nor a surface opener. A full-screen
-dashboard app page supports the top bar, while a dashboard app window also
-supports opening surfaces. Check both fields. Each operation still checks the
-session, request and required approvals when it runs.
+`storage.read`, `storage.write`, `widgets.publish`, `topbar.publish`,
+`tabs.publish` and `surfaces.open` under `services`. Each entry has its own
+version, `granted` for the session capability and `available` for view support.
+`tabs.publish` needs no capability, so it is always granted.
+An agent window has no top bar, no bar for tabs and no surface opener. A
+full-screen dashboard app page supports the top bar and tabs, while a dashboard
+app window also supports opening surfaces. Check both fields. Each operation still
+checks the session, request and required approvals when it runs.
 
 The SDK announces `system.info` in the protocol 1 ready message. An older
 host omitting the descriptor yields version 0 with an empty service map.
@@ -1572,46 +1696,48 @@ for KNOWN app ids; `/apps` (bare) belongs to the SPA. The embedded app route is
 
 ## Frontend Expectations — the Hub Shell
 
-The dashboard is a full shell, not a single grid page: a global top bar above a
-narrow rail beside a workspace, in the Nocturne visual language (Inter, pale
-lavender surfaces, purple-leaning accents, colorful per-app icon tiles from each
-manifest `color`, restrained 14px card corners), in light and dark.
+The dashboard is a full shell, not a single grid page: one frame around a
+**stage**. The frame is a rail and a top bar drawn as one surface, the desktop's
+own wallpaper out of focus, and the stage is what you are looking at, with rounded
+corners: the desk, a page, or a window that fills it. It speaks the Nocturne visual language (Inter, pale lavender
+surfaces, purple-leaning accents, solid app tiles in each manifest's `color`),
+in light and dark.
 
 Surfaces that overlap take their stacking from one named scale
 (`web/src/styles/_layers.scss`) rather than a number chosen where it is used:
-base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
+workspace, attached panel, overlay, top bar, rail, flyout, switcher, menu.
 
-- **Top bar** (36px, wide layouts only): a translucent strip across the top of
-  the workspace, beside the full-height rail. The left names whatever has
-  **focus** and carries that app's declared top bar menus; the right holds the
-  status items running apps have published, the ⌘K search palette (which opens
-  centred under the bar), the notification bell and the clock. Focus has one
-  answer: on the desk it is the selected window, on `/app/{id}` it is that app,
-  and on every other route it is that page. When nothing has focus — an empty
-  desk, or a selected window that is minimized — the left is blank. It is not
-  rendered at phone widths — the rail is the only chrome there, and the
-  workspace header carries search and the bell instead, so exactly one copy of
-  each control exists at any width.
-- **Rail** (desktop, 62px): the Vela mark, which opens and closes the
-  **Launchpad** (a click anywhere else on the rail also closes it), then the
-  desktop menu — choosing a desktop also returns to the desk, so there is no
-  separate Home button — and the windows open on this desktop, then the apps the
-  user **pinned** (core tools and installed apps alike, in the saved order), a
-  separator, the apps that are **open but not pinned** under an **OPEN** label,
-  and Settings — plus, for a remote session, Sign out — at the foot. The default
-  pins are **Ask** and the **Marketplace**. There is no "More" menu and no
-  separate "All apps" control; every other app lives in the Launchpad. The OPEN
-  label is absent, not empty, when nothing unpinned is running, and a pinned app
-  that is also running stays in the pinned group rather than appearing twice. An
-  app carries an attention dot only when one of its own published widget
-  summaries says `attention`. Pins are stored on the server as `rail.pinned`
-  (core ids or app ids; the dashboard drops any that no longer resolve).
-  Right-click, Shift+F10 or long-press a pinned item to unpin it or move it up
-  or down, or an open item to pin it; the same pin actions are in the Launchpad
-  and the app-window menu. The open destination gets a raised surface, an edge
-  marker and `aria-current`; every icon is named on hover and keyboard focus,
-  and the app region scrolls so the foot controls stay reachable in a short
-  window.
+- **Top bar** (44px): the left is the desktop you are on, with a menu that
+  switches, adds, renames and deletes desktops and shows them all; its name is
+  written only when there is more than one. The declared menus of the app in
+  focus stand beside it, with that app's name. Search is in the middle: a small
+  field that opens out into the ⌘K palette. The right holds the status items running apps have
+  published, quick settings, the notification bell and the clock. Focus has one
+  answer: on the desk it is the selected window, and on `/app/{id}` it is that
+  app. While a window is maximized its own bar takes this bar's place, and the
+  right side lies over that one with search folded to an icon, so there is one
+  bar at any time. At phone widths the bar holds the Vela mark, search and the
+  bell; an app on screen replaces it with its own.
+- **Rail** (64px, or along the bottom at phone widths): the Vela mark, then one
+  list, then **All apps**, and at the foot Settings, light or dark, and who you
+  are — plus, for a remote session, Sign out. The list is the apps the user
+  **pinned** (core tools and installed apps alike, in the saved order) followed
+  by whatever else has a window on this desktop, in the order it was opened. The
+  default pins are **Ask** and the **Marketplace**. An app whose process runs
+  without a window is on the **Running** tab of All apps and not here. The mark
+  goes to the desk; on the desk it puts every window away and, pressed again,
+  brings the same ones back. An icon opens its app, brings its window forward, or
+  minimizes the window that is already in front. A bar at the icon's edge says
+  that it is open: long for the one in front, which also has `aria-current` and a
+  raised surface, and short for one behind it or put away. An app carries an
+  amber dot only when one of its own published widget summaries says `attention`.
+  Pins are stored on the server as `rail.pinned` (core ids or app ids; the
+  dashboard drops any that no longer resolve). They can be dragged into another
+  order, and an app dragged from All apps is pinned where it is dropped.
+  Right-click, Shift+F10 or long-press an icon to open it, move it, or pin or
+  unpin it; the same pin actions are in All apps and the app menu. Every icon is
+  named on hover and keyboard focus, with the state of its window, and the list
+  scrolls so the foot controls stay reachable in a short window.
 - **Settings**: on wide layouts a desk window — a `host` view with surface
   `settings`, one per desktop — with the section list beside the section, like
   a desktop OS settings app. Asking for a section (`/settings#section`, search,
@@ -1619,34 +1745,35 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   that section. Host views are owner chrome: they are never agent targets, and
   the surface list is closed (`library`, `ask`, `settings`). At phone widths
   Settings is a full-screen view over the page instead.
-- **Launchpad** (`/apps`): a full-screen app grid over the blurred wallpaper,
-  the one place that answers "which apps do I have". It replaces the earlier
-  All apps drawer and the Manage apps page. A centred hero search sits at the
-  top and filters the grid live; Enter opens the first match; `Ctrl+Space`
-  (`Cmd+Space` on a Mac) toggles it from anywhere and Escape returns to the
-  previous route. The grid is sectioned **Open** (running apps), **Apps**
-  (installed, alphabetical), **Vela** (Vela's own tools) and a final "get more
-  apps" tile leading to the Marketplace. Each tile is a large icon with a label, a
-  green dot when the app is running and an amber dot when a summary says
-  `attention`. Right-click, Shift+F10 or a long press opens a context menu —
-  Open, Pin to rail, Add widget to desk (when the app declares widgets), App
-  settings, Stop (running process apps) and Remove — and arrow keys move
-  between tiles in the `role="grid"`. Open counts live in
-  `<data_dir>/usage.json` behind `GET /api/usage` and `POST /api/usage/{id}`:
-  one count per app per day, thirty days kept, written only when someone
-  deliberately opens something, removed with the app, and never sent anywhere. On a phone it is a four-column grid the
-  rail stays beside.
-- **Phone**: there is no bottom bar and no hamburger. Every page keeps the
-  rail on screen at every width — beside its content, never over it — so a
-  destination or a ready app opens with one tap. A page's own panel slides in
-  from the left edge beside the rail: Ask puts its conversation list there, so
-  apps and conversations are one gesture away from the chat. A swipe up from the
-  desk's bottom edge opens the Launchpad; a swipe down from the top closes it;
+- **All apps** (`/apps`): every app in a panel over whatever was on screen, the
+  one place that answers "which apps do I have". A search field at the top
+  filters the grid live; Enter opens the first match; `Ctrl+Space` (`Cmd+Space`
+  on a Mac) toggles it from anywhere, and Escape or a press beside the panel puts
+  it away. Four tabs cut the same set: **All** (installed apps by name, then
+  Vela's own tools, then a tile leading to the Marketplace), **Frequent** (the
+  twelve opened most, once enough has been opened), **Running** and **Updates**.
+  Each tile is a large icon with a label, the app's own `badge` when it has one,
+  and an amber dot when a summary says `attention`. Right-click, Shift+F10 or a
+  long press opens a context menu — Open, Open full screen, Pin to rail, Add
+  widget to desk (when the app declares widgets), App settings, Stop (running
+  process apps) and Remove — and arrow keys move between tiles in the
+  `role="grid"`. Open counts live in `<data_dir>/usage.json` behind
+  `GET /api/usage` and `POST /api/usage/{id}`: one count per app per day, thirty
+  days kept, written only when someone deliberately opens something, removed with
+  the app, and never sent anywhere. On a phone it is a four-column grid that
+  fills the stage.
+- **Phone**: there is no hamburger. The rail lies along the bottom of every page
+  — beside its content, never over it — with up to six apps, **All apps** and
+  Settings, so an app opens with one tap; the mark, search and the bell are at
+  the top. A window is the whole stage, and minimizing it there changes only what
+  that phone shows, never the windows on the computer. A page's own panel slides
+  in from the left edge: Ask puts its conversation list there. A swipe up from
+  the desk's bottom edge opens All apps; a swipe down from its top closes it;
   press-and-hold raises the same context menus a right-click gives.
 - **Shortcuts**: `web/src/shell/keys.js` is the one list of key combinations;
   the listeners, the shortcut sheet and the hints beside menu items all read
   it. The shell's listener owns `Ctrl+K`/`⌘K` search, `Ctrl+Space`/`⌘Space`
-  to toggle the Launchpad, `Ctrl+1`..`Ctrl+9` for the pinned apps in rail
+  to toggle All apps, `Ctrl+1`..`Ctrl+9` for the pinned apps in rail
   order, `Alt+Shift+←/→` to step between desktops, `Esc`, and `?` or `Ctrl+/`
   for the sheet. The window host owns the window keys, which act on the
   selected window: `` Alt+` `` switcher (Alt held; release chooses), `Alt+↑/↓`
@@ -1658,25 +1785,28 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   works. Modifier chords fire even in a field; plain keys and the Alt
   shortcuts yield to editable targets. None of them reach an app's iframe.
 - **Workspace**: an optional context panel, a contextual header and the content
-  surface. At phone widths, where there is no top bar, the header carries the
-  ⌘K search palette (apps, settings entries and same-origin mini-app data) and
-  the notification bell; on wide layouts the bar owns both and the header does
-  not draw a second copy. A healthy server is not reported: the header shows a
-  “Can’t connect to Vela” notice with Retry only when the engine resource has
-  actually failed, and the server address badge only while developer tools are
-  on. Missing or still-loading data is neither.
+  surface. The header holds a page's title and its actions, and is not drawn when
+  a page has neither; search and the bell are the top bar's at every width. A
+  healthy server is not reported: the header shows a “Can’t connect to Vela”
+  notice with Retry only when the engine resource has actually failed, and the
+  server address badge only while developer tools are on. Missing or
+  still-loading data is neither.
   Pages that show their own `<h1>` do not repeat it in the header; Ask uses it.
-- **App window** (`/app/{id}`, hub and compact chrome): the workspace is topped
-  by the app's own **title bar** instead of the contextual header — a back
-  control to where the app was opened from (else Desk), the app icon and name, a
-  state pill (Running / Starting / Stopped / Not supported), a thin progress
-  line while the frame loads, up to two of the app's granted quick actions, the
-  notifications bell, and a `⋯` menu (Pin/Unpin, Add widget to desk, App
-  settings, Reload app, Open in new tab, Stop app, Close). It has no search
-  field; `Ctrl+K` still opens the palette. While the frame connects, the app is
+- **Windows** (hub and compact chrome): a window has one bar, in the app's own
+  colour, deep on the window in front and pale on the ones behind it, with a thin
+  mat of the same colour around the app. The bar holds the app's icon and name,
+  [the tabs it published](#app-tabs-in-the-window-bar), and minimize, maximize
+  and close. Every hue is brought to the same lightness, so the text on the bar
+  reads whatever `color` a manifest names (`web/src/appTint.js`).
+- **An app's own page** (`/app/{id}`, hub and compact chrome) has the same bar in
+  the same colour. In place of minimize and maximize it has a `⋯` menu (Pin/Unpin,
+  Add widget to desk, App settings, Reload app, Open in new tab, Stop app, Close),
+  and its close control leads back to where the app was opened from (else the
+  desk). A state is written in the bar only while it is something other than
+  running. While the frame connects, the app is
   shown centred over a dimmed ground; after a 10-second timeout that becomes
   "This app did not respond" with Reload and Stop. A missing app shows "App
-  unavailable" with a Marketplace link. `view.appearance: "dark"` draws the bar
+  unavailable" with a Marketplace link. `view.appearance: "dark"` draws this bar
   in the dark tokens under any hub theme. Seamless apps keep their floating Vela
   menu instead, extended with Pin and Add widget.
 - **Desk** (`/`): the home of Vela is a widget board over the user's wallpaper,
@@ -1685,17 +1815,15 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   server actually knows. Widgets are rendered by the host and never invent
   data — a widget type ships only once a real source for it exists, so weather,
   Health, Money, Meals, Photos and Paperless are absent rather than mocked.
-  The seeded board is **Your apps** (the tile grid, each tile an Open control
-  showing the app's own short purpose, plus one "Add an app" tile and
-  placeholders while the first list loads), **Clock** (time, weekday and date),
-  **Running now** (the apps the engine reports running, "Nothing running."
-  otherwise) and **Ask** (the newest conversation's title and last line, and a
-  box that opens Ask with what was typed). There are two boards: six columns
-  above 860px and two below, edited and stored separately, never reflowed into
-  each other. Each widget is a labelled region. The seeded phone board is
-  **Clock**, **Needs you** (the apps whose own summaries say `attention`, with
-  “Everything’s running.” when none do), **Your apps** as a four-column icon
-  grid, and **Ask**.
+  A board nobody has arranged is not stored: the server lays it out each time it
+  is read, from **Today** (the date, the weather when it is on, a line for what
+  each app has on today, and what needs you), a card for up to three apps that
+  have published something, and **Your apps** (every app, each tile an Open
+  control). See [what the desk shows by itself](#what-the-desk-shows-by-itself).
+  With nothing published yet that is the date and the apps. There are two boards:
+  six columns above 860px and two below, edited and stored separately, never
+  reflowed into each other. Each widget is a labelled region. While a window is
+  open the board steps back behind it.
 - **Arranging the desk**: **Add widget** opens a grouped, searchable list of
   every placeable type — Vela's own first, then one group per app that provides
   any. **Arrange desk** turns on dragging and resizing, undo and redo
@@ -1704,11 +1832,14 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   move, Shift+arrows resize, Delete removes, each announced through an
   `aria-live` region. **Done** saves, **Cancel** restores, and navigating away
   with unsaved changes prompts. A long press enters Arrange mode on a phone.
-  Boards persist in `<data_dir>/desk.json` behind `GET/PUT /api/desk`; a `PUT`
-  built on an older `revision` answers 409 with the current one and the
-  dashboard reloads and says so, and an invalid board answers 422 without
-  storing anything. A board may only name a widget type that exists now, so
-  uninstalling an app removes its widgets rather than leaving dead frames.
+  Boards persist behind `GET/PUT /api/desk`, which is the first desktop under its
+  original name. Each board that is read says whether somebody `arranged` it; a
+  `PUT` holds both, and `widgets: null` leaves one for Vela to lay out, which is
+  what **Reset desk** sends. A `PUT` built on an older `revision` answers 409 with
+  the current one and the dashboard reloads and says so, and an invalid board
+  answers 422 without storing anything. A board may only name a widget type that
+  exists now, so uninstalling an app removes its widgets rather than leaving dead
+  frames.
 - **Files** (`/files`, a core app): browses the folders named in
   `settings.files.shares` (`id`, `label`, `path`, `writable`), managed in
   Settings › Files and defaulting to one `Downloads` share under
@@ -1733,8 +1864,8 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   hands the browser a blob rather than linking at `/api/…` directly, and a text
   preview is shown as text rather than rendered.
 - **Identity** (`settings.identity`: `serverName`, `displayName`, `initial`):
-  two labels the user chose. `serverName` is what the desk and the Launchpad
-  call this computer, not the address it answers on — naming it changes nothing
+  two labels the user chose. `serverName` is what the desk and All apps call
+  this computer, not the address it answers on — naming it changes nothing
   about how the server listens. `initial` is derived from the display name (or
   the server name) on read and is never accepted from a caller, so no two
   surfaces can show a different letter for the same person; a patch offering
@@ -1744,25 +1875,26 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   with the initial, labelled "<displayName> · <serverName>", opening Settings ›
   General; with no name there is no avatar rather than a placeholder letter.
   Ask greets by display name when there is one.
-- **Needs you actions and Later**: each flagged row carries the summary's
+- **Needs you and Later**: what is waiting for a person is one list
+  (`web/src/desk/useNeedsYou.js`) — the apps whose summaries say `attention`, one
+  row each, and whatever the engine is waiting on. The Today card shows the first
+  and how many more there are; the bell and the **Needs you** widget show all of
+  it. Each app's row has **Open** and **Later**, and in the widget the summary's
   `actions` that the user has already granted — they open the app, as the app's
-  own widget does; Vela does not run an app's action on its behalf — and a
-  **Later** button. Later calls
+  own widget does; Vela does not run an app's action on its behalf. Later calls
   `POST /api/widgets/{app}/{widget}/snooze` and puts that one widget aside for
   eight hours in `<data_dir>/snooze.json`; `DELETE` on the same path brings it
   back. A snoozed entry is still returned in full by `GET /api/widgets` and is
   still drawn by the app's own widget — the summary is untouched and the app is
-  told nothing — but it carries `snoozedUntil`, and the desk's Needs you list,
-  the rail's dot and the Launchpad's attention dot leave it out until then. An
-  expired snooze is deleted the next time the file is read, and uninstalling an
-  app forgets its snoozes.
-- **Status strip** (`.desk-statusbar`, desktop only, pinned to the bottom of the
-  workspace, hidden while arranging): apps running · flows today · the first
-  app whose summary says `attention` · the room left on the volume Vela's data
-  sits on · the connection mode · what this computer moved today. It draws only
-  the parts it actually has and does not render at all when it has none. On a
-  phone the Launchpad's header line carries the running count and today's total
-  instead.
+  told nothing — but it carries `snoozedUntil`, and the list, the rail's dot and
+  the one in All apps leave it out until then. An expired snooze is deleted the
+  next time the file is read, and uninstalling an app forgets its snoozes.
+- **Status strip** (`.desk-statusbar`, wide layouts only, in the desk's bottom
+  corner, hidden while arranging): how much of the volume Vela's data sits on is
+  used, when the last backup was made, and the connection mode in words. It draws
+  only the parts it actually has and does not render at all when it has none. On
+  a phone the top of All apps carries the server's name, the running count and
+  today's traffic instead.
 - **Connection mode** (`network.mode` in `GET /api/system/metrics`): `https`
   when the server was started with a certificate or the Wi-Fi listener is up,
   `lan` when it is bound wider than loopback or reached through a configured
@@ -1782,9 +1914,11 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   cached for 15 minutes, and returns `{"enabled": false}` without making any
   request while the switch is off. Coordinates are rounded to two decimal places
   before they leave the computer, and nothing else is sent — no key, no account,
-  no identifier. The clock widget shows the reading when there is one.
+  no identifier. The Today card and the clock widget show the reading when there
+  is one.
 - **Dragging an app onto the desk**: an app tile in the desk's **Your apps**
-  widget is draggable and carries `application/x-vela-app`. Dropping it on bare
+  widget or in All apps is draggable and carries `application/x-vela-app`.
+  Dropping it on bare
   board adds that app's first declared widget at the cell it landed on, pushing
   neighbours down if it does not fit, and opens Arrange so it can be moved at
   once. An app that declares no widget, or one already on the board, says so
@@ -1794,17 +1928,22 @@ base, workspace, rail, top bar, window title bar, attached panel, flyout, menu.
   eight painted images `choroni` (the default), `paramo`, `medanos`, `chiguire`,
   `pueblo`, `avila`, `castillo` and `canaima`, the `sage` and `night` gradients,
   `daily` (a standing choice that resolves to one of the painted set by the
-  local day of the year and moves on at midnight), or `custom` — plus **Dim the
-  wallpaper** and **Show app names**. `GET/PUT/DELETE /api/wallpaper` stores one
-  image in the data directory: JPEG, PNG or WebP only, checked against its own
-  header rather than its declared type, at most 8 MB, replaced rather than
-  accumulated, and removing it returns the desk to `choroni`. The drawn picture
-  rides on `data-desk-wallpaper` and the standing choice on `data-desk-choice`,
-  which differ only under `daily`; `data-desk-tone` carries a per-image
-  `light`/`dark` hint that nudges the overlay so widget text stays readable over
-  either.
-- **Desk widgets and their sources**: `clock` (the browser's clock),
-  `apps` and `running` (`/api/apps`), `ask` (`/api/chat/conversations`),
+  local day of the year and moves on at midnight), or `custom` — plus **Darken at
+  night** (`dim`), which shows the picture in the dark theme as it would look
+  after sunset, and **Show app names** (`labels`). `GET/PUT/DELETE /api/wallpaper`
+  stores one image in the data directory: JPEG, PNG or WebP only, checked against
+  its own header rather than its declared type, at most 8 MB, replaced rather
+  than accumulated, and removing it returns the desk to `choroni`. The drawn
+  picture rides on `data-desk-wallpaper` and the standing choice on
+  `data-desk-choice`, which differ only under `daily`; `data-desk-tone` carries a
+  per-image `light`/`dark` hint, so a picture that is dark already is darkened
+  less. All of them are on the body on every page, because the rail and the top
+  bar are drawn over the picture too; `data-desk` is there only while the desk is
+  on the stage.
+- **Desk widgets and their sources**: `today` (the browser's clock, `/api/weather`
+  and `/api/widgets`), `needs-you` (`/api/widgets` and the engine's own
+  activity), `clock` (the browser's clock and `/api/weather`), `apps` and
+  `running` (`/api/apps`), `ask` (`/api/chat/conversations`),
   `system` and `volume` (`GET /api/system/metrics`), `flows`
   (`/api/automations/status` — `runsToday`, `failuresToday`,
   `averageDurationMs`, counted since this computer's midnight) and `backups`

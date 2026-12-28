@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 // The painted set that ships with Vela: eight places drawn for the desk rather
 // than stock photography, so there is no licence to track and no face to
@@ -70,14 +70,12 @@ function useDailyTick(active) {
 
 // ---------------------------------------------------------- who is asking
 //
-// The desk and the Launchpad are on screen at the same time: All apps opens
-// *over* the desk rather than replacing it. Both want the same picture, and
-// both used to write these flags straight onto `<body>` from an effect that
-// cleared them again on the way out. Closing All apps therefore ran the
-// Launchpad's cleanup while the desk underneath was still mounted and still
-// expecting its wallpaper — and the desk's own effect, having already run and
-// having no reason to run again, never put it back. The picture vanished and
-// stayed gone until something unrelated changed.
+// Two owners can be on screen at once: one desktop's board is mounted before the
+// last one's has finished leaving, and a page that opens over the desk may want
+// a picture too. When each wrote these flags straight onto `<body>` from an
+// effect that cleared them again on the way out, the one leaving took the
+// picture from the one that stayed, whose own effect had already run and had no
+// reason to run again. The picture vanished until something unrelated changed.
 //
 // So this is a stack of claims rather than a write. Each owner claims what it
 // wants drawn, the topmost claim is what is on the body, and releasing one
@@ -87,7 +85,16 @@ function useDailyTick(active) {
 /** `{ owner, flags }`, oldest first. The last one is what is drawn. */
 const claims = [];
 
-/** What is drawn right now, or null when nobody is asking. Read by tests. */
+/**
+ * The picture the rail and the top bar are drawn over, whichever page is open.
+ *
+ * It is not a claim: a claim puts the picture on the stage, and only a page may
+ * ask for that. Kept beside them because both are written to the same flags, and
+ * a page that is asking for a picture has it in the frame as well.
+ */
+let frame = null;
+
+/** What is drawn on the stage, or null when nobody is asking. Read by tests. */
 export function wallpaperClaim() {
   return claims.length ? claims[claims.length - 1].flags : null;
 }
@@ -95,9 +102,11 @@ export function wallpaperClaim() {
 function paint() {
   const body = typeof document === 'undefined' ? null : document.body;
   if (!body) return;
-  const flags = wallpaperClaim();
+  const claim = wallpaperClaim();
+  if (claim) body.dataset.desk = 'on';
+  else delete body.dataset.desk;
+  const flags = claim || frame;
   if (!flags) {
-    delete body.dataset.desk;
     delete body.dataset.deskWallpaper;
     delete body.dataset.deskChoice;
     delete body.dataset.deskDim;
@@ -105,7 +114,6 @@ function paint() {
     body.style.removeProperty('--desk-wallpaper-custom');
     return;
   }
-  body.dataset.desk = 'on';
   body.dataset.deskWallpaper = flags.id;
   body.dataset.deskChoice = flags.choice;
   body.dataset.deskDim = flags.dim;
@@ -136,6 +144,12 @@ export function releaseWallpaper(owner) {
   paint();
 }
 
+/** Draw the frame over a picture, or over nothing. */
+export function dressFrame(flags) {
+  frame = flags;
+  paint();
+}
+
 /** The flags a desk's appearance implies, with nothing on the page touched. */
 export function wallpaperFlags(desk) {
   const choice = desk?.wallpaper || DEFAULT_WALLPAPER;
@@ -149,22 +163,41 @@ export function wallpaperFlags(desk) {
   };
 }
 
-// The wallpaper belongs to the whole shell, not to one page: it sits behind the
-// translucent rail as well as the workspace, and it has to survive a page that
-// floats over another one. Both the Desk and the Launchpad claim it the same
-// way, which is why the rules live here rather than in either page.
-export function useWallpaperBody(desk) {
+// The flags of a desk, the same object until one of them changes, and kept up
+// with the date while Daily is chosen. Null until it is known how the desk is
+// dressed, and then whatever is drawn stays: the picture of the desktop someone
+// is leaving is a better thing to look at than one nobody chose.
+function useFlags(desk) {
   const { id, choice, tone, dim, customUrl } = wallpaperFlags(desk);
-  useDailyTick(choice === 'daily');
+  useDailyTick(Boolean(desk) && choice === 'daily');
+  const known = Boolean(desk);
+  return useMemo(
+    () => (known ? { id, choice, tone, dim, customUrl } : null),
+    [known, id, choice, tone, dim, customUrl],
+  );
+}
+
+/** Put a desk's picture on the stage for as long as this page is open. */
+export function useWallpaperBody(desk) {
+  const flags = useFlags(desk);
   // One identity per mounted owner, so re-running for a new wallpaper updates
   // this owner's claim rather than stacking a second one on top of it.
   const owner = useRef(null);
   if (!owner.current) owner.current = { page: true };
   useEffect(() => {
-    claimWallpaper(owner.current, { id, choice, dim, tone, customUrl });
-  }, [id, choice, dim, tone, customUrl]);
+    if (flags) claimWallpaper(owner.current, flags);
+  }, [flags]);
   useEffect(() => {
     const self = owner.current;
     return () => releaseWallpaper(self);
   }, []);
+}
+
+/** Draw the frame over a desk's picture on every page. The shell calls this. */
+export function useFrameWallpaper(desk) {
+  const flags = useFlags(desk);
+  useEffect(() => {
+    if (flags) dressFrame(flags);
+  }, [flags]);
+  useEffect(() => () => dressFrame(null), []);
 }

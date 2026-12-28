@@ -12,7 +12,7 @@ import { AppsProvider } from '../../src/store.jsx';
 import { EngineProvider } from '../../src/engine.jsx';
 import SettingsProvider from '../../src/components/SettingsProvider.jsx';
 import DesktopsProvider from '../../src/desktops/DesktopsProvider.jsx';
-import { createDesktopsMock } from './desktops-mock.js';
+import { DESK_ID, createDesktopsMock } from './desktops-mock.js';
 import Shell from '../../src/components/Shell.jsx';
 import AppView from '../../src/pages/AppView.jsx';
 import WorkspacePage from '../../src/components/WorkspacePage.jsx';
@@ -61,12 +61,13 @@ const SETS = {
   ],
 };
 
-// The same installation with nothing running, so the OPEN group can be checked
-// for absence as well as presence.
-SETS.idle = SETS.many.map((app) => ({ ...app, running: false }));
-
-const set = new URLSearchParams(location.search).get('apps') || 'many';
-const apps = (SETS[set] || SETS.many).map((app) => ({
+// The address chooses the scene: `apps` is the installation, `pins` what is
+// pinned, `open` the apps that have a window already, in the order they were
+// opened, and `at` the page it starts on.
+const scene = new URLSearchParams(location.search);
+const listed = (key, fallback = '') => (scene.get(key) ?? fallback).split(',').filter(Boolean);
+const pins = listed('pins', 'ask,library');
+const apps = (SETS[scene.get('apps')] || SETS.many).map((app) => ({
   version: '1.0.0',
   category: 'utilities',
   supported: true,
@@ -75,6 +76,13 @@ const apps = (SETS[set] || SETS.many).map((app) => ({
 }));
 
 const desktops = createDesktopsMock();
+for (const appId of listed('open')) {
+  const { json: view } = desktops.answer('POST', `/api/desktops/${DESK_ID}/views`, {
+    kind: 'app',
+    appId,
+  });
+  desktops.layout.selectedView = view.id;
+}
 
 const real = window.fetch.bind(window);
 window.fetch = async (input, init) => {
@@ -100,11 +108,11 @@ window.fetch = async (input, init) => {
       storage_bytes: 1024,
     });
   if (url.includes('/api/platforms')) return json({ current: 'windows', supported: ['windows'] });
-  // The default pins: Ask and the Library. PATCH is accepted so the pin/unpin
-  // controls persist optimistically without a real server.
+  // Ask and the Marketplace unless the address says otherwise. PATCH is accepted
+  // so the pin/unpin controls persist optimistically without a real server.
   if (url.includes('/api/settings'))
     return json({
-      rail: { pinned: ['ask', 'library'] },
+      rail: { pinned: pins },
       // A named server, so the rail draws its avatar. The letter is
       // derived by the engine, never sent by the dashboard.
       identity: { displayName: 'Marco', serverName: 'vela.marco.house', initial: 'M' },
@@ -148,7 +156,7 @@ const router = createMemoryRouter(
       <Route path="/app/:id" element={<AppView />} />
     </Route>,
   ),
-  { initialEntries: ['/'] },
+  { initialEntries: [scene.get('at') || '/'] },
 );
 
 createRoot(document.getElementById('root')).render(

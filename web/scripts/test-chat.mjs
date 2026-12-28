@@ -158,8 +158,12 @@ const server = createServer(async (req, res) => {
       '.png': 'image/png',
       '.svg': 'image/svg+xml',
     };
+    // Read before anything is said about it: the paintings are the server's and
+    // not part of the build, so there are files here that every page asks for
+    // and nobody has.
+    const contents = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
+    res.end(contents);
   } catch {
     res.writeHead(404);
     res.end();
@@ -357,7 +361,7 @@ try {
   await checkLayout();
   await page.screenshot({ path: path.join(shots, 'conversation-phone.png') });
   // On a phone the header's one control opens the conversation list in a
-  // drawer beside the rail, which stays on screen.
+  // drawer. The rail along the bottom stays on screen.
   assert.equal(await page.getByRole('button', { name: 'Open navigation' }).count(), 0);
   assert.equal(await page.locator('.rail').isVisible(), true);
   await page.getByRole('button', { name: 'Show conversations' }).click();

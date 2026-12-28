@@ -3,7 +3,7 @@
 
 .toast-stack {
   position: fixed;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(16px + var(--stage-below));
   right: max(24px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;

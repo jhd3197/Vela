@@ -2,23 +2,41 @@
 
 ## Move around Vela
 
-The desk is what Vela opens on. It is a board of widgets over a wallpaper:
-your apps, the time, what is running, and your last conversation with Ask.
-Choosing an app opens it; if it is stopped, opening it starts it. Widgets only
-show things Vela really knows — nothing on the desk is a placeholder.
+The desk is what Vela opens on: what today holds, what your apps have to say,
+and the apps themselves, over a wallpaper. Choosing an app opens it; if it is
+stopped, opening it starts it. The desk only shows things Vela really knows —
+nothing on it is a placeholder.
 
-The board is the same on a wide screen and a phone, laid out differently: six
-columns of widgets on a desktop, two in your hand. Each is remembered on its
-own, so arranging one never rearranges the other.
+**Today** is the first card. Under the date, and the temperature if you have
+turned the weather on, is what your apps say about the day: what is coming up in
+Calendar, and a line for each other app with something due. Press a line to open
+its app. When something needs you, it is at the foot of that card with **Open**
+and **Later**, and in the bell, which has a dot for as long as anything is
+waiting. After it come the apps that have something to show, then the rest of
+your apps, and a line in the corner says how full the disk is, when Vela last
+made a backup and who can reach this computer.
 
-A narrow rail runs down the left of the dashboard. The Vela logo at the top
-opens **All apps**, the way an operating system's logo opens its launcher;
-click it again, or anything else on the rail, to put it away. Below it are your
-desktops — choose one to go back to its desk from anywhere — then the windows
-open on this desktop, the apps you have **pinned** — Ask and the Library to
-begin with — a divider, and the apps that are **open** but not pinned. Settings
-sits at the bottom. Hover or tab to an icon to see its name. The open
-destination is marked on the rail, so you always know where you are.
+Vela lays the desk out by itself, from the apps you have, until you arrange it.
+From the first change you save it is yours, and it stays the way you left it. A
+wide screen and a phone each have a board of their own, so arranging one never
+rearranges the other.
+
+A narrow rail runs down the left of the dashboard, and along the bottom on a
+phone. It is one list: the apps you have **pinned**, in your order, then
+whatever else is open. A mark at the edge of an icon says that it is open — long
+for the window you are in, short for one that is behind it or put away — and an
+amber dot says the app needs you. Pressing an icon opens its app, brings its
+window forward, or puts away the window you are already in. Under the list is
+**All apps**, and at the foot are Settings, light or dark, and you. Hover or tab
+to an icon to see its name and where its window is.
+
+The Vela mark in the corner shows the desk. From another page it takes you
+there. On the desk it puts every window away, and pressed again it brings the
+same ones back.
+
+The top bar has search in the middle, and quick settings, the bell and the time
+on the right. On the left is the desktop you are on, which is only an icon while
+you have one; its menu adds another, renames or removes one, and shows them all.
 
 On a wide screen **Settings** opens as a window on your desk, with its sections
 in a list down the side, the way a desktop operating system's settings app
@@ -27,46 +45,39 @@ only ever one: opening Settings again, or a link to one part of it such as
 **Personalise** or a notification's settings, brings that window forward at the
 section asked for. On a phone Settings is a full screen, as before.
 
-Pin whatever you reach for: right-click an app on the rail or in the Launchpad,
-or press and hold it on a phone, and choose **Pin to rail** — then **Move up**
-or **Move down** to order your pins, or **Unpin** to remove one. Vela's own
-tools (Ask, Automations, the Library, Settings and, for developers, System) can
-be pinned just like any app. Everything else you have is one tap away in the
-Launchpad, so the rail stays short.
+Pin whatever you reach for: right-click an app on the rail or in All apps, or
+press and hold it on a phone, and choose **Pin to rail**. Drag your pins into
+the order you want, or use **Move up** and **Move down** in the same menu;
+**Unpin from rail** takes one off. An app dragged from All apps onto the rail is
+pinned where you drop it. Vela's own tools (Ask, Automations, the Marketplace,
+Files, Settings and, for developers, System) can be pinned just like any app.
+Ask and the Marketplace are, to begin with.
 
-The windows open on the desktop you are looking at sit under a small **OPEN**
-label, with the one you are in marked and the ones you have put away saying so.
-Below that, under **RUNNING**, are apps whose process is going without a window
-here and without a pin — server activity rather than something on your screen.
-An app never appears in both of those, and a label with nothing under it is
-simply not there. Your pins stay where you put them either way: a pin is a
-place to start an app from, not a report of what it is doing.
-
-The **Launchpad** is every app in one place, full-screen over your wallpaper.
+**All apps** is every app in one place, in a panel over whatever you were doing.
 Four tabs cut the same set: **All**, **Frequent** (the twelve you open most,
 counted on this computer over the last month and shown once you have opened a
-few things), **Running** and **Updates**. An app can put a small count on its
-own icon — unread items, say — and Vela does the same for waiting updates and
-for automations that failed today.
+few things), **Running** and **Updates**. An app can be running without a window
+anywhere: that is something the server is doing, so it is on the Running tab and
+not on your rail. An app can put a small count on its own icon — unread items,
+say — and Vela does the same for waiting updates and for automations that failed
+today. An amber dot on an icon means the app needs you.
+
 Open it from the rail or by pressing **Ctrl+Space** (**Cmd+Space** on a Mac).
 Start typing to filter the grid and press Enter to open the first match; Escape
-closes it again. Apps
-that are running are grouped first, then everything you have installed, then
-Vela's own tools, and a last tile leads to the Library for more. Right-click a
-tile — or press and hold it on a phone — for Open, Open full screen, Add widget
-to desk, App settings, Stop and Remove.
+closes it again, and so does a click beside it. Vela's own tools are after your
+apps, and a last tile leads to the Marketplace for more. Right-click a tile — or
+press and hold it on a phone — for Open, Open full screen, Add widget to desk,
+App settings, Stop and Remove.
 
-The rail stays on screen at every size, including on a phone, so a ready app
-or any destination is always one tap away, and the page never needs a menu
-button to reach them.
+On a phone the mark, search and the bell are at the top, and the rail is under
+your thumb at every page, so another app is always one tap away.
 
-From a keyboard: **Ctrl+K** searches, **Ctrl+Space** opens or closes the
-Launchpad, **Ctrl+1** to **Ctrl+9** open the pinned apps by their place on the
-rail, **Alt+Shift+←** and **Alt+Shift+→** step between desktops,
-**Alt+Shift+↑** shows every desktop at once, **Alt+Shift+L** locks Vela when an
-app lock is set up, **Esc** backs out of the Launchpad, a menu or a dialog, and
-**?** (or **Ctrl+/**) shows the whole list. On a Mac, Ctrl is **Cmd** and Alt
-is **Option**.
+From a keyboard: **Ctrl+K** searches, **Ctrl+Space** opens or closes All apps,
+**Ctrl+1** to **Ctrl+9** open the pinned apps by their place on the rail,
+**Alt+Shift+←** and **Alt+Shift+→** step between desktops, **Alt+Shift+↑** shows
+every desktop at once, **Alt+Shift+L** locks Vela when an app lock is set up,
+**Esc** backs out of All apps, a menu or a dialog, and **?** (or **Ctrl+/**)
+shows the whole list. On a Mac, Ctrl is **Cmd** and Alt is **Option**.
 
 Windows have keys of their own, for the window you are using:
 
@@ -89,31 +100,36 @@ keys.
 Opening an app puts it in a **window on your desk**, the way an app on any other
 computer does. The frame is up the moment you click — the app's icon holds the
 wait under a sweeping hairline in the title bar, and the app rises into place
-when it answers. Drag its title bar to move it and its edges to resize it.
-Dragging it to the left or right edge snaps it to that half, to the top
-maximizes it, and to a corner puts it in that quarter; an outline shows where
-it will go before you let go. Rest the pointer on the maximize button for
-**snap layouts**: halves, thirds, two thirds and a third, a half and two
-quarters, or four quarters. Click a space to put the window there. The two
-halves share a divider you can drag; every other layout leaves the window
-where you put it, free to move. Right-click the title bar for the same
-arranging without a drag. Windows stay where you leave them, each desktop keeps
-its own, and the app keeps running whatever the window is doing.
+when it answers.
 
-Right-click the wallpaper and choose **Show desktop** to put every window away
-at once; **Bring windows back** puts the same ones back as they were. With more
-than one desktop, **All desktops** (also in the rail's desktop menu) shows them
-side by side with their wallpaper, how many windows each has open and whether
-one needs you.
+A window is framed in its app's own colour. The one you are using is deep, with
+white writing on it, and the ones behind it are pale, so which is which is plain
+at a glance. It has one bar for everything: the app's icon and name, its own
+tabs, and the window's controls. Pressing a tab there is the same as pressing it
+in the app. An app that has not been updated for this keeps its tabs inside the
+window, where they were. While a window is open the cards on the desk step back
+behind it.
+
+Drag a window by its bar to move it and by its edges to resize it. Dragging it
+to the left or right edge snaps it to that half, to the top maximizes it, and to
+a corner puts it in that quarter; an outline shows where it will go before you
+let go. Rest the pointer on the maximize button for **snap layouts**: halves,
+thirds, two thirds and a third, a half and two quarters, or four quarters. Click
+a space to put the window there. The two halves share a divider you can drag;
+every other layout leaves the window where you put it, free to move. Right-click
+the title bar for the same arranging without a drag. Windows stay where you
+leave them, each desktop keeps its own, and the app keeps running whatever the
+window is doing.
+
+Press the Vela mark, or right-click the wallpaper and choose **Show desktop**,
+to put every window away at once; the same again brings them back as they were.
+With more than one desktop, **All desktops** (also in the desktop menu on the
+top bar) shows them side by side with their wallpaper, how many windows each has
+open and whether one needs you.
 
 The sliders button beside the bell opens **quick settings**: light or dark,
-the next wallpaper and this desktop's dimming and labels, Show desktop, All
-desktops, the shortcut list, and Lock when an app lock is set up.
-
-Pinned apps on the rail can be dragged into a new order, and an installed app
-dragged from All apps onto the pinned group is pinned where you drop it. Hover
-over a rail icon for its name; an open window's label also says whether it is
-in front, minimized, maximized or in one half.
+the next wallpaper, whether it darkens at night, app names on the desk, Show
+desktop, All desktops, the shortcut list, and Lock when an app lock is set up.
 
 The title bar has three controls, and they do three different things:
 
@@ -122,37 +138,42 @@ The title bar has three controls, and they do three different things:
   back. The window travels into its icon in the rail; clicking that icon brings
   it back the same way. Clicking the icon of the window you are already in puts
   it away again.
-- **Maximize** fills the desk, and restores it to its own size again.
+- **Maximize** gives the window everything beside the rail. Its bar takes the
+  place of the top bar, with search, the bell and the time on it. The same button
+  makes the window its own size again.
 - **Close** ends the window, and is the only one of the three that asks about
   unsaved work.
 
 Opening an app that already has a window brings that window forward rather than
-opening a second copy of it — the same thing a taskbar button does.
+opening a second copy of it — the same thing a taskbar button does. If another
+window fills the screen, it comes forward over it.
 
 Some apps do not open in a window, and open **full screen** instead: an app on a
 phone, where a window would be the whole screen with a bar on top; an app that
 opens outside Vela; a connected site, which has its own view; and an app you
 have not installed yet. You can always ask for the full-screen page yourself —
-right-click an app in the Launchpad and choose **Open full screen** — and a link
+right-click an app in All apps and choose **Open full screen** — and a link
 straight to an app is always the full-screen page.
 
-The full-screen page has a title bar of its own: a back arrow to where you opened
-the app from, its name and whether it is running, and a **⋯** menu to pin it to
-the rail, add its widget to your desk, reach its settings, reload it, open it in
-a new tab, stop it or close it. While an app is starting you see it over a dimmed
-background; if it never answers, Vela says so and offers to reload or stop it. An
-app that asks for a seamless view opens on its own instead, with a small Vela
-menu in its corner that holds the same actions. Either way, if an app has unsaved
-work, leaving it asks before anything is lost. **App settings**,
-in the title-bar menu or the Vela menu, holds the app's permissions, its
-connection, updates and removal.
+The full-screen page has the same bar as a window, in the app's colour and with
+its tabs. In place of minimize and maximize it has a **⋯** menu to pin the app
+to the rail, add its widget to your desk, reach its settings, reload it, open it
+in a new tab or stop it, and its cross takes you back to where you opened the
+app from. While an app is starting you see it over a dimmed background; if it
+never answers, Vela says so and offers to reload or stop it. An app that asks
+for a seamless view opens on its own instead, with a small Vela menu in its
+corner that holds the same actions. Either way, if an app has unsaved work,
+leaving it asks before anything is lost. **App settings**, in the bar's menu or
+the Vela menu, holds the app's permissions, its connection, updates and removal.
 
-Search is in the top bar (on a phone, the magnifier at the top-right): click it or press **⌘K** / **Ctrl+K** and
-the field opens in the middle of the screen, ready to reach an app, a note, a
-setting or Ask. The desk's own controls open with a **right-click** — a long
-press on a phone — anywhere on the wallpaper: **Add widget**, **Arrange
-desk**, **Personalise** and **Reset desk**, which puts the board being looked at
-back to the one Vela ships (your other board is left alone).
+Search is the small field in the middle of the top bar: press it, or **⌘K** /
+**Ctrl+K**, and type to reach an app, a note or a setting, or to ask Vela
+something. It opens out while you use it. While a window fills the screen it is a
+magnifier on that window's bar. The desk's own controls open with a
+**right-click** — a long press on a phone — anywhere on the wallpaper: **Add
+widget**, **Arrange desk**, **Personalise** and, once you have arranged the board
+you are looking at, **Reset desk**, which gives it back to Vela to lay out (your
+other board is left alone).
 
 ## Arrange your desk
 
@@ -165,10 +186,10 @@ resize it small, medium or large, or remove it — without arranging the whole
 board.
 
 There is a quicker way for an app that has a widget: drag the app straight out
-of the **Your apps** widget and drop it where you want it. Vela puts that app's
-widget at the spot you dropped it and opens arranging so you can nudge it. An
-app with no widget of its own says so rather than dropping something unrelated
-on your board.
+of the **Your apps** widget, or out of All apps, and drop it where you want it.
+Vela puts that app's widget at the spot you dropped it and opens arranging so
+you can nudge it. An app with no widget of its own says so rather than dropping
+something unrelated on your board.
 
 While you are arranging, drag a widget by its top bar to move it, or its
 bottom-right corner to resize it. Everything else moves out of the way, and
@@ -192,19 +213,19 @@ separate board: arranging one never rearranges the other.
 ## Make the desk yours
 
 **Settings › Appearance** sets what the desk looks like: light or dark, the
-style, and this desktop's wallpaper, dimming, labels and weather. **Personalise**
-in the desk menu opens it there. To add or remove the Ask widget, use **Add
+style, and this desktop's wallpaper, app names and weather. **Personalise** in
+the desk menu opens it there. To add or remove the Ask widget, use **Add
 widget** or the widget's own menu, like any other widget.
 
 **Style** decides what every surface in Vela is made of: the ground, the cards,
-the lines, and the colour that marks what is running. Vela ships seven —
-Vela, Caribe, Tepuy, Cayena, Llano, Sereno and Alto contraste — and the strip
-beside each name is drawn from its own colours, so you can see what you are
-choosing. Picking one changes the dashboard, every app window's title bar and
-the rail at once, with no reload. **Light** and **Dark** are chosen just above
-it: a style decides what light and dark are made of, not which of the two you
-are in. Some themes suggest a wallpaper that suits them;
-Vela says so and changes nothing until you press **Use it**.
+the lines, and the colour that marks what is running. Vela ships seven — Vela,
+Caribe, Tepuy, Cayena, Llano, Sereno and Alto contraste — and the strip beside
+each name is drawn from its own colours, so you can see what you are choosing.
+Picking one changes the dashboard and the rail at once, with no reload; a window
+keeps the colour of its app. **Light** and **Dark** are chosen just above it: a
+style decides what light and dark are made of, not which of the two you are in.
+Some themes suggest a wallpaper that suits them; Vela says so and changes
+nothing until you press **Use it**.
 
 **Import a theme…** takes a theme file somebody made. Vela shows you its name,
 who wrote it and how much it would change before any of it is applied, keeps
@@ -217,25 +238,29 @@ goes back to the stock look straight away. Imported themes are included in your
 backups.
 
 Every theme Vela ships is checked, every time Vela is built, so that its text
-stands out from what is behind it. Alto contraste goes further than the rest.
+stands out from what is behind it. Alto contraste goes further than the rest, and
+keeps the rail and the top bar plain, with no picture behind them.
 
-Vela ships eight painted places — Choroní, Páramo, Médanos, Chigüire, Pueblo, Ávila,
-Castillo and Canaima — plus the Sage and Night gradients. **Daily** rotates
-through the painted set, moving to the next picture at midnight. Or pick **Use
-your own** — a JPEG, PNG or WebP up to 8 MB, which stays on your own computer and
-is never sent anywhere. The bundled wallpapers are Vela's own generated artwork,
-so there is no third-party licence to honour when you share a screenshot.
-**Dim the wallpaper** keeps widget text readable over a bright picture; turn it
-off if you would rather see the picture. **Show app names** switches between named tiles
-and icons only, and **Ask on this board** adds or removes the Ask widget from
-whichever board you are looking at.
+Vela ships eight painted places — Choroní, Páramo, Médanos, Chigüire, Pueblo,
+Ávila, Castillo and Canaima — plus the Sage and Night gradients. **Daily**
+rotates through the painted set, moving to the next picture at midnight. Or pick
+**Use your own** — a JPEG, PNG or WebP up to 8 MB, which stays on your own
+computer and is never sent anywhere. The bundled wallpapers are Vela's own
+generated artwork, so there is no third-party licence to honour when you share a
+screenshot. **Darken at night** shows the picture in the dark theme as it would
+look after sunset; turn it off to see it as it is. **Show app names** switches
+between named tiles and icons only.
 
-**Show the weather** is the one thing on your desk that uses the internet. Type a
-town or city and press **Find**; Vela looks it up once, keeps the coordinates and
-forgets the name, then shows the temperature on your clock widget. It asks
-Open-Meteo at most four times an hour and sends nothing else — no account, no
-identifier and nothing about your apps. Turn it off and Vela stops asking
-entirely.
+The rail and the top bar are drawn over the same picture, out of focus, whichever
+page you are on. If your computer is set to more contrast or less transparency,
+they are plain instead.
+
+**Show the weather** is the one thing on your desk that uses the internet. Type
+a town or city and press **Find**; Vela looks it up once, keeps the coordinates
+and forgets the name, then shows the temperature on the Today card and the Clock
+widget. It asks Open-Meteo at most four times an hour and sends nothing else —
+no account, no identifier and nothing about your apps. Turn it off and Vela
+stops asking entirely.
 
 ## Files
 
@@ -255,25 +280,28 @@ Nothing outside a share is ever served. A folder on a drive that is not plugged
 in is listed and marked unavailable rather than hidden, so you can see why it is
 not working.
 
-Vela asks for two names the first time you open it: what it should call you,
-and what to call this computer. Both can be left blank and both are changed
-later in **Settings → General**. Your initial appears at the bottom of the rail,
-the server's name at the top of the Launchpad on a phone, and Ask greets you by
-name. The server name is a label — it is not the address this computer answers
-on, and changing it changes nothing about how Vela is reached.
+Vela asks for two names the first time you open it: what it should call you, and
+what to call this computer. Both can be left blank and both are changed later in
+**Settings → General**. Your initial appears at the bottom of the rail, the
+server's name at the top of All apps on a phone, and Ask greets you by name. The
+server name is a label — it is not the address this computer answers on, and
+changing it changes nothing about how Vela is reached.
 
-When an app says it needs you, its row on the desk carries whatever it offered
-to do about it and a **Later**. Later puts that one thing aside for eight hours:
-it leaves the Needs you list and the dot on the rail goes with it. Nothing is
-dismissed and the app is not told — open the app and it still shows exactly what
-it did before — and it comes back on its own when the time is up.
+When an app says it needs you, its row on the desk and in the bell has **Open**
+and **Later**. Later puts that one thing aside for eight hours: it leaves the
+desk and the bell, and the dot on the rail goes with it. Nothing is dismissed and
+the app is not told — open the app and it still shows exactly what it did before
+— and it comes back on its own when the time is up. The **Needs you** widget,
+which you can add to your desk, lists everything that is waiting, with whatever
+each app offered to do about it.
 
-Along the bottom of the desk is a single line about this computer: how many apps
-are running, how many automations ran today, anything that needs you, the room
-left where your data is kept, how this server can be reached (**Local**, **LAN
-only** or **HTTPS**) and how much it has sent and received today. It shows only
-the parts Vela can actually report. On a phone the same line appears at the top
-of the Launchpad instead.
+In the bottom corner of the desk is a single line about this computer: how full
+the disk your data is on is, when the last backup was made, and who can reach
+this server (**This computer only**, **This network only** or **Secure
+connection**). It shows only the parts Vela can actually report. What is
+running, and how your automations went, are widgets you can add. On a phone the
+line is at the top of All apps, and says how many apps are running and how much
+this computer has sent and received today.
 
 On a phone, press and hold an empty part of the wallpaper to open the desk menu,
 then choose Personalise to open Settings › Appearance.
@@ -287,9 +315,9 @@ An app never draws on your desk. It sends Vela a short summary — a number, a
 few rows, how far something has got — and Vela draws it, always with the app's
 name and icon on it. Nothing an app sends can run, and nothing can be longer
 than a few lines. If an app has not sent anything yet, the widget says so and
-offers to open it. If what it sent is more than an hour old, or the app said it
-would go out of date, Vela shows when it was from instead of pretending it is
-current.
+offers to open it. An app can say how long what it sent holds, and otherwise it
+holds for an hour. After that Vela shows when it was from instead of pretending
+it is current.
 
 An app has to ask for this when you install it: the permission reads **Show
 summaries on your desk**, and names the widgets it wants to offer. Refuse it and
@@ -302,12 +330,16 @@ something is wrong.
 
 ## On a phone
 
-The rail stays down the side at every width — there is no bottom bar and no
-hamburger — so an app or a destination is always one tap away. Swipe up from the
-bottom edge of the desk to open the Launchpad, and swipe down from the top of
-the Launchpad to close it again. Press and hold an app tile, a rail icon, a
-widget or the bare wallpaper for the same menus a right-click gives on a
-computer.
+The rail lies along the bottom of every page, under your thumb, with the apps
+you pinned and what is open, **All apps** and Settings, so there is no hamburger
+and an app is always one tap away. The mark, search and the bell are at the top.
+An app fills the space between them, with its tabs in its own bar, and pressing
+its icon again or the mark takes you back to the desk. That changes only what
+this phone is showing: the windows on your computer stay as they are.
+
+Swipe up from the bottom edge of the desk to open All apps, and swipe down from
+its top to close it again. Press and hold an app tile, a rail icon, a widget or
+the bare wallpaper for the same menus a right-click gives on a computer.
 
 Vela is meant to be used from a phone as well as a computer. Tapping a field
 does not zoom the page and leave it zoomed, and when the keyboard opens the box
@@ -723,7 +755,7 @@ closed, and stop while Vela is not running. See
 
 ## Install and update
 
-The **Marketplace** (in the rail, or "Get more apps" in the Launchpad) has three
+The **Marketplace** (in the rail, or "Get more apps" in All apps) has three
 tabs. **Discover** is the apps you do not have yet — browse or search, then
 Install. **Installed** is everything on this computer, including connected web
 apps, where you open an app's details to update or remove it. **Updates**

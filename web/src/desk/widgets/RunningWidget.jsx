@@ -5,9 +5,14 @@
 import AppIcon from '../../components/AppIcon.jsx';
 import { useApps } from '../../store.jsx';
 import useOpenApp from '../../desktops/useOpenApp.js';
+import { rowsThatFit } from '../grid/size.js';
 import { DeskEmpty, WidgetStatus } from './primitives.jsx';
 
-export default function RunningWidget() {
+// The card's edges and heading, and a row with the space under it.
+const HEAD = 56;
+const ROW = 32;
+
+export default function RunningWidget({ widget, ctx }) {
   const { apps } = useApps();
   const openApp = useOpenApp();
   const running = (apps || [])
@@ -19,10 +24,10 @@ export default function RunningWidget() {
 
   return (
     <WidgetStatus
+      room={rowsThatFit(running.length, widget?.h || 1, ctx, { taken: HEAD, line: ROW })}
       cells={running.map((app) => ({
         id: app.id,
         name: app.name,
-        meta: 'Running',
         state: 'ok',
         lead: (
           <button

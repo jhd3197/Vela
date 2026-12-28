@@ -9,9 +9,9 @@ happens when something needs you.
 
 ## Setting one up
 
-Open the rail's desktop menu and choose **Agent**. A desktop that is still yours
-shows a short setup with four questions — which model, which apps, which
-websites, and what happens when it wants to change something.
+Open the desktop menu at the left of the top bar and choose **Agent**. A desktop
+that is still yours shows a short setup with four questions — which model, which
+apps, which websites, and what happens when it wants to change something.
 
 Vela refuses to start a desktop that could not work. A missing model server, or
 a model that cannot call tools, is said plainly next to the choice.
@@ -152,9 +152,9 @@ Vela's decision to make.
 
 Every window has a title bar with three controls that do three different things.
 **Minimize** puts it away and nothing else — the app keeps running, its session
-stays open, and an agent working in it carries on. **Maximize** fills the desk.
-**Close** is the only one that ends the window, and the only one that asks about
-unsaved work.
+stays open, and an agent working in it carries on. **Maximize** gives the window
+everything beside the rail, with its bar in the top bar's place. **Close** is the
+only one that ends the window, and the only one that asks about unsaved work.
 
 Drag a title bar to the left or right edge and Vela shows the half the window
 would take; let go and it goes there. The other half keeps whatever it had, or

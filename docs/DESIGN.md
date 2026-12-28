@@ -13,6 +13,8 @@ than by care, this says which check.
   The stylesheet is generated and committed; editing it by hand fails the check.
 - **No colour is written anywhere else.** A hex outside the token sheet fails
   the check in the file it was written in.
+- **An app's colour is the app's.** Its tile and its window are drawn in the
+  colour its manifest names, and `web/src/appTint.js` works out every tone of it.
 - **Rhythm is a scale.** `padding`, `gap` and `margin` read `--space-1…8`.
 - **Widgets are drawn with primitives.** `web/src/components/ds/` over
   `web/src/styles/primitives/`. A widget an app published and one Vela drew
@@ -41,7 +43,7 @@ document may carry.
 | wall | `--scrim`, `--glass` | a colour |
 | ink | `--on-wall`, `--on-accent` | a colour |
 
-`--scrim` is the ink a wallpaper is veiled with and a dialog is backed with.
+`--scrim` is the ink a dialog is backed with, and All apps over what is behind it.
 `--glass` is the surface that floats on a wallpaper. `--on-wall` is ink drawn
 straight onto a photograph, where `--text` would vanish. `--on-accent` is ink on
 a button flooded with the accent — a theme with a pale accent needs a dark one.
@@ -65,8 +67,6 @@ a button flooded with the accent — a theme with a pale accent needs a dark one
   against a white card misses the bar two surfaces over.
 - **`--accent-line`.** Ramp step 300 on a light base, 500 on a dark one.
 - **`--nav-active-text/-bg/-bar`**, which follow the three above.
-- **`--veil` and `--veil-plain`**, the desk's wallpaper overlay built from
-  `--scrim`.
 - **`--scrim-rgb`, `--glass-rgb`, `--on-wall-rgb`**, the same colours as bare
   channels for `rgba(var(--scrim-rgb), 0.5)`.
 
@@ -80,7 +80,22 @@ changes what Vela is coloured with, never how densely it is set.
 | `--space-1…8` | 3, 6, 8, 11, 14, 17, 22, 28 px |
 | `--text-xs…3xl` | 11.5, 12.5, 14, 15, 17, 20, 25, 32 px |
 | `--motion-fast/base/slow` | 120, 200, 320 ms, with `--ease` |
-| dimensions | `--rail-w`, `--rail-control`, `--panel-w`, `--header-pad`, `--content-pad` |
+| dimensions | `--rail-w`, `--rail-control`, `--rail-h`, `--topbar-h`, `--stage-gap`, `--stage-radius`, `--stage-below`, `--panel-w`, `--header-pad`, `--content-pad` |
+
+The dashboard is a frame around one rounded **stage**. The frame is the rail and
+the top bar, drawn as one surface: `--bg-rail` with the desktop's wallpaper
+showing through it, out of focus, on every page. The stage is the page, inset by
+`--stage-gap`, and it is where `--glow` is painted. `--topbar-h` is also the
+height of a window's bar, because a maximized window's bar takes the top bar's
+place. On a phone the rail lies along the bottom, `--rail-h` tall, and
+`--stage-below` is what is left under the stage for a window or a menu to clear.
+
+Whatever stands on the frame stands on a picture nobody here has seen, so it is
+drawn in `--text`: not in a dimmer ink, and not in a role's colour. What needs one
+of those brings a surface with it, as the search field and a status item with a
+tone do. How much of the picture shows is set beside `.shell` in `_page.scss`,
+low enough that `--text` can be read over any of them. The high-contrast theme and
+a computer that asks for more contrast or less transparency get `--bg-rail` alone.
 
 ### Legacy names
 
@@ -94,8 +109,8 @@ ten thousand lines and these names are its vocabulary.
 Adapted from ServerKit's `docs/THEMING.md`, kept where they still hold.
 
 - **Accent as a line, never a flood.** Marks, rings, bars, focus, the active
-  rail bar. The exception is a filled primary button, which Vela already fills
-  and which users would notice changing.
+  rail bar. The exceptions are a filled primary button, which Vela already fills
+  and which users would notice changing, and an app's own colour, below.
 - **No pure black or white as a surface.** Every value comes from a ramp. Shade
   is the exception: ambient darkness mixed from black is a shadow, not a colour.
 - **Headings sit at weight 500 and never past it.** Hierarchy is size and space.
@@ -103,6 +118,33 @@ Adapted from ServerKit's `docs/THEMING.md`, kept where they still hold.
   carry 3:1. The accent-on-ground pair carries 3:1.
 - **Elevation is three steps from tokens.** On a light ground an edge and a soft
   ink shadow; on a dark one an edge and ambient darkness. Never stacked.
+
+## An app's colour
+
+Two things are filled with colour on purpose, and both are filled with the app's
+own: its tile, and the frame of its window. They are how you tell apps apart at a
+glance, so neither is tinted by a theme. `web/src/appTint.js` derives every tone
+from the manifest's `color`, in OKLCH, and is the only place that does.
+
+- **The tile is the declared colour, solid,** with a white mark. A colour too
+  pale for white, such as a yellow, takes dark ink; one in between is deepened
+  until white reaches 3:1.
+- **The window's hue is the app's and its lightness is Vela's.** Apps choose
+  colours that differ in lightness as much as in hue, and every bar has to carry
+  the same white text. The window in front is deep, the ones behind it pale, and
+  each base has its own steps. Chroma is capped and never raised, so a grey app
+  has a grey window.
+- **An app that declares no colour gets one from its id,** the same one every
+  time.
+- **The tone reaches the stylesheet as `--tone-*`,** set on the window or the
+  tile by `toneStyle`. A component never writes the colour itself.
+
+A window has one bar. The app's tabs, its status and its one button are drawn in
+it by `web/src/shell/AppTabs.jsx` from what the app published (see
+[App tabs in the window bar](CONTRACT.md#app-tabs-in-the-window-bar)), so the app
+does not draw a second one. The tab you are on joins the app beneath it, so it
+wears the ground apps are drawn on, which follows light and dark and not the
+theme.
 
 ## The primitive layer
 
@@ -148,11 +190,13 @@ looks right under a theme written next year.
 2. Add it to `CORE_WIDGETS` in `desk/types.jsx` with an `icon`, a `name` and a
    `tone`. The card header — the tinted icon and the 14px title the prototype's
    recipe calls for — is applied there by `withCard`, once for every widget,
-   so a widget added later cannot forget it. `bare: true` opts out; the clock
-   is the only one that does, because the time is its own heading.
+   so a widget added later cannot forget it. `bare: true` opts out, for a widget
+   that is its own heading: the clock's time, the Today card's date, and the apps.
 3. Render `DeskEmpty` when the source has nothing, rather than a chart of zero.
    A bar chart of nothing reads as a measurement of zero that was never taken.
 4. Keep the widget's default `w`/`h` so saved boards do not reflow.
+5. Show whole rows only: `desk/grid/size.js` says how many fit in the card. A list
+   Vela makes itself, such as Needs you, ends with how many more there are.
 
 ## Choosing shared controls
 
@@ -233,10 +277,11 @@ They all run inside `npm --prefix web run check`, through `scripts/ratchet.mjs`.
 | `style-ownership` | A class is defined at the top level of more than one partial |
 
 A line may opt out with `// ratchet: allow tokens <reason>`, which is counted
-and listed by `--report`. The escapes that exist are all art rather than
-interface colour: a bot's identity colour, the two gradient wallpapers, app tile
-art generated from an app id, the agent host's deliberate no-tokens policy, and
-the canvas an app paints for itself.
+and listed by `--report`. The escapes that exist are art rather than interface
+colour — a bot's identity colour, the two gradient wallpapers, app tile art
+generated from an app id, the night over a picture — or belong to something
+that is not the dashboard: the agent host's deliberate no-tokens policy, and the
+ground an app paints for itself.
 
 After changing anything under `web/src/design/`, run:
 
@@ -333,8 +378,8 @@ declaration and open something else.
 
 Both bases are *also* written as a scoped stylesheet, under
 `[data-theme='light']` and `[data-theme='dark']`. That is not redundant with the
-inline properties. An element that re-asserts a base — an app window's dark
-title bar, a Settings preview of the base you are not in — matches
+inline properties. An element that re-asserts a base — the dark bar an app may
+ask for, a Settings preview of the base you are not in — matches
 `[data-theme='…']` in the generated stylesheet directly, and a value declared on
 an element beats one inherited from the root. Without the applied theme under
 both selectors, such an element falls back to the stock look while everything
@@ -362,6 +407,12 @@ base it declares:
 
 A translucent surface is measured over the ground behind it, because that is
 what the eye sees.
+
+The frame is the one surface this gate cannot measure, because part of it is a
+picture. `test-top-bar.mjs` measures it as the browser paints it instead: in every
+bundled theme and base, over black and over white, what is written on the rail,
+the top bar and the search field carries **4.5:1**, and **7:1** on the frame of the
+high-contrast theme.
 
 **A bundled theme that fails does not ship** — `build-themes.mjs` writes nothing
 while the gate is red. `test-shared-ui.mjs` measures the same pairs again in a

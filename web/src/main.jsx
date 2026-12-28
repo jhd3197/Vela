@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import {
   createBrowserRouter,
   createRoutesFromElements,
+  Navigate,
   RouterProvider,
   Route,
   Outlet,
@@ -18,12 +19,12 @@ import SecurityProvider from './components/SecurityProvider.jsx';
 import DesktopsProvider from './desktops/DesktopsProvider.jsx';
 import TopBarProvider from './shell/TopBarProvider.jsx';
 import AppsOverlayProvider from './desktops/AppsOverlay.jsx';
-import Desk from './pages/Desk.jsx';
 import DesktopRoute from './desktops/DesktopRoute.jsx';
 import PhoneSetup from './pages/PhoneSetup.jsx';
 import AppView from './pages/AppView.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ConfirmProvider from './components/ConfirmProvider.jsx';
+import AppSummariesProvider from './desk/AppSummariesProvider.jsx';
 import OperationsProvider from './operations/OperationsProvider.jsx';
 import { installErrorReporting } from './errors.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -66,13 +67,17 @@ const router = createBrowserRouter(
                         {/* What the engine is doing, read once for the rail's
                             dot, the bell, the desk and the System page. */}
                         <OperationsProvider>
-                          <SettingsProvider>
-                            {/* All apps draws over the page, so its host wraps
-                                the routes rather than being one of them. */}
-                            <AppsOverlayProvider>
-                              <Outlet />
-                            </AppsOverlayProvider>
-                          </SettingsProvider>
+                          {/* And what installed apps have published, for the
+                              same readers. */}
+                          <AppSummariesProvider>
+                            <SettingsProvider>
+                              {/* All apps draws over the page, so its host wraps
+                                  the routes rather than being one of them. */}
+                              <AppsOverlayProvider>
+                                <Outlet />
+                              </AppsOverlayProvider>
+                            </SettingsProvider>
+                          </AppSummariesProvider>
                         </OperationsProvider>
                       </TopBarProvider>
                     </DesktopsProvider>
@@ -114,7 +119,9 @@ const router = createBrowserRouter(
         />
         {/* The manifest chooses the app view's host navigation. */}
         <Route path="/app/:id" element={<AppView />} />
-        <Route path="*" element={<Desk />} />
+        {/* An address Vela does not have is an old one or a mistyped one. It
+            goes to the desk's own, which is the one the frame knows. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </>,
   ),

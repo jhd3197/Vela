@@ -30,6 +30,51 @@
           const capabilities = Vela.context.capabilities || [];
           grants.textContent = `capabilities: ${capabilities.join(', ') || 'none'}`;
 
+          // This app's own tabs, for the bar of the window it is in. That needs
+          // no grant, so every one of the three has it. A press only asks: with
+          // `follow` the app does what it was asked and publishes the new
+          // current tab, and without it the bar has to stay where it was.
+          window.publishTabs = async ({ active = 'today', follow = true } = {}) => {
+            const { shown } = await Vela.tabs.publish(
+              [
+                { id: 'today', label: 'Today', icon: 'sun' },
+                { id: 'week', label: 'Week', icon: 'calendar-dots' },
+                { id: 'archive', label: 'Archive', icon: 'no-such-mark' },
+              ],
+              {
+                active,
+                status: `Showing ${active}`,
+                action: { id: 'new', label: 'New reading', icon: 'plus' },
+                onSelect: (id) => {
+                  state.textContent = `asked for ${id}`;
+                  if (follow) window.publishTabs({ active: id });
+                },
+                onAction: (id) => {
+                  state.textContent = `did ${id}`;
+                },
+              },
+            );
+            return shown;
+          };
+          window.takeTabsDown = async () => (await Vela.tabs.publish([])).shown;
+          window.tryForbiddenTabs = async () => {
+            const results = [];
+            for (const [tabs, options] of [
+              [Array.from({ length: 9 }, (_, n) => ({ id: `t${n}`, label: `Tab ${n}` }))],
+              [[{ id: 'a', label: 'x'.repeat(40) }]],
+              [[{ id: 'a', label: 'One', href: 'https://evil.test' }]],
+              [[{ id: 'a', label: 'One' }], { active: 'b' }],
+            ]) {
+              try {
+                await Vela.tabs.publish(tabs, options);
+                results.push('accepted');
+              } catch (error) {
+                results.push(`refused: ${error.message}`);
+              }
+            }
+            return results;
+          };
+
           // Publishing from `ready`, because items are runtime state: a
           // reload, a restart or a reopened window starts with an empty bar.
           if (!capabilities.includes('topbar')) {

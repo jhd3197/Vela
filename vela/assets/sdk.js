@@ -5,7 +5,7 @@
   // host that does not know a feature simply never uses it, and a host that
   // knows one an older SDK lacks must not use it either — which is why this is
   // negotiated rather than assumed from the protocol number.
-  const features = ['approvals', 'system.info'];
+  const features = ['approvals', 'system.info', 'tabs'];
   let system = { version: 0, services: {} };
 
   // A browser File selected by the user. No path, handle or host call.
@@ -23,6 +23,7 @@
   const subscribers = new Set();
   const waiting = new Set();
   let session, context, saveHandler, readyResolve, readyReject, approvalHandler;
+  let tabHandlers = {};
   const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
   // Consumers may attach later; avoid an unhandled rejection on standalone visits.
   ready.catch(() => {});
@@ -107,6 +108,10 @@
     } else if (message.type === 'vela:context') {
       context = message.context;
       subscribers.forEach((callback) => callback(context));
+    } else if (message.type === 'vela:tab' || message.type === 'vela:tab-action') {
+      const handler = message.type === 'vela:tab' ? tabHandlers.onSelect : tabHandlers.onAction;
+      try { handler?.(message.id); }
+      catch (error) { console.error(error); /* An app's own handler must not break the bridge. */ }
     } else if (message.type === 'vela:save') {
       try {
         if (!saveHandler) throw new Error('This app does not support saving from the host.');
@@ -142,6 +147,18 @@
     // from its own icon set. Publishing replaces whatever was there, so an
     // empty list takes them down, and closing the window takes them down too.
     topbar: Object.freeze({ publish: (items = []) => invoke('topbar.publish', { items }) }),
+    // Hand this app's own tabs to the bar of the window it is in, so the window
+    // has one bar and not two. Data, never markup: `[{ id, label, icon }]`,
+    // where `icon` is a name from the host's set. `active` is the id of the tab
+    // showing, `status` a few words beside them and `action` one button,
+    // `{ id, label, icon, disabled }`. `onSelect(id)` and `onAction(id)` say what
+    // was pressed; the app changes what it shows and publishes the new `active`.
+    // Publishing replaces what was there. The answer's `shown` is true once the
+    // host draws them. Until then, and on a host without this, keep your own.
+    tabs: Object.freeze({ publish(tabs = [], { active = null, status = '', action = null, onSelect, onAction } = {}) {
+      tabHandlers = { onSelect, onAction };
+      return invoke('tabs.publish', { tabs, active, status, action });
+    } }),
     // Open a link in a new browser tab. The host only opens https links on the
     // site of this app's http connection (api.github.com allows github.com).
     navigation: Object.freeze({ returnToApps: () => invoke('navigation.return'), close: () => invoke('navigation.close'), openLink: (url) => invoke('navigation.open', { url: String(url) }) }),

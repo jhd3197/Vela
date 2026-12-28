@@ -224,7 +224,6 @@ export default function AutomationEditor() {
       title={detail.name}
       subtitle={triggerLabel(detail.trigger)}
       scroll={false}
-      search={false}
       className="automation-editor"
       lead={
         <Link

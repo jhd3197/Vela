@@ -125,11 +125,11 @@ class DesktopMigrationTests(unittest.TestCase):
         self.assertEqual(self.store.appearance(result["desktopId"])["wallpaper"], "choroni")
         self.assertTrue(any("no image was stored" in note for note in result["notes"]))
 
-    def test_no_saved_desk_gets_the_same_widgets_a_fresh_desk_has_always_had(self):
+    def test_no_saved_desk_stores_no_arrangement(self):
+        # Nobody arranged anything, so there is nothing to write down: the desk
+        # is laid out from the installed apps each time it is read.
         result = self.run_migration()
-        boards = self.store.boards(result["desktopId"])["widgets"]
-        self.assertEqual([w["type"] for w in boards["desktop"]][:2], ["clock", "apps"])
-        self.assertTrue(boards["phone"])
+        self.assertEqual(self.store.boards(result["desktopId"])["widgets"], {})
         self.assertTrue(any("No saved desk" in note for note in result["notes"]))
 
     def test_an_unreadable_desk_keeps_the_file_and_reports_the_repair(self):
@@ -166,7 +166,7 @@ class DesktopMigrationTests(unittest.TestCase):
         self.desk.write_text(json.dumps({"widgets": []}), encoding="utf-8")
         result = self.run_migration()
         self.assertTrue(result["migrated"])
-        self.assertTrue(self.store.boards(result["desktopId"])["widgets"]["desktop"])
+        self.assertEqual(self.store.boards(result["desktopId"])["widgets"], {})
 
     def test_one_missing_board_does_not_cost_the_other(self):
         self.write_desk(
@@ -179,7 +179,7 @@ class DesktopMigrationTests(unittest.TestCase):
         result = self.run_migration()
         boards = self.store.boards(result["desktopId"])["widgets"]
         self.assertEqual([w["i"] for w in boards["desktop"]], ["keep"])
-        self.assertTrue(boards["phone"], "the missing phone board is seeded, not left empty")
+        self.assertNotIn("phone", boards, "a missing board is left for Vela to lay out, not stored empty")
         self.assertTrue(any("phone board was missing" in note for note in result["notes"]))
 
     def test_running_it_again_changes_nothing(self):

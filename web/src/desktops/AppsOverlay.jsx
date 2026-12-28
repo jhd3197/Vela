@@ -36,20 +36,25 @@ export default function AppsOverlayProvider({ children }) {
     setRequest(location.key);
   }, [location.key]);
 
-  const closeApps = useCallback(() => {
-    setRequest(null);
-    if (routed) {
-      // Arrived by link: go where the person was before, replacing the entry so
-      // Back does not step straight into the overlay again.
-      navigate(launchpadReturnTo(), { replace: true });
-      return;
-    }
-    const returnTo = opener.current;
-    opener.current = null;
-    if (returnTo?.isConnected && typeof returnTo.focus === 'function') {
-      returnTo.focus({ preventScroll: true });
-    }
-  }, [routed, navigate]);
+  // `refocus: false` is for a press somewhere else: focus is already on its way
+  // to what was pressed, and pulling it back would undo that.
+  const closeApps = useCallback(
+    ({ refocus = true } = {}) => {
+      setRequest(null);
+      if (routed) {
+        // Arrived by link: go where the person was before, replacing the entry so
+        // Back does not step straight into the overlay again.
+        navigate(launchpadReturnTo(), { replace: true });
+        return;
+      }
+      const returnTo = opener.current;
+      opener.current = null;
+      if (refocus && returnTo?.isConnected && typeof returnTo.focus === 'function') {
+        returnTo.focus({ preventScroll: true });
+      }
+    },
+    [routed, navigate],
+  );
 
   const toggleApps = useCallback(() => {
     if (open) closeApps();
@@ -62,9 +67,9 @@ export default function AppsOverlayProvider({ children }) {
     if (!routed && request && request !== location.key) setRequest(null);
   }, [routed, request, location.key]);
 
-  // The page behind is scenery while the grid is up: its own search field must
-  // not be the second searchbox a screen reader finds, and Tab must not walk
-  // into a form nobody can see. The rail stays live — it is how you get out.
+  // What is on the stage is scenery while the grid is up: a screen reader must
+  // not read two pages at once, and Tab must not walk into a form nobody can
+  // see. The rail and the top bar stay live — they are how you get out.
   useEffect(() => {
     if (!open) return undefined;
     const workspace = document.querySelector('.shell-main > .workspace');
@@ -85,7 +90,7 @@ export default function AppsOverlayProvider({ children }) {
       {children}
       {open && (
         <div className="apps-overlay">
-          <Launchpad onClose={closeApps} />
+          <Launchpad onClose={() => closeApps()} />
         </div>
       )}
     </AppsOverlayContext.Provider>

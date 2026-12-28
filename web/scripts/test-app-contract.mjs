@@ -222,13 +222,18 @@ try {
         Math.abs(reported.height - actual.height) <= 1,
         JSON.stringify({ reported, actual }),
       );
-      // A hub app keeps the rail at every width, so its frame is always the
-      // window minus that column rather than the whole window.
+      // A hub app keeps the rail at every width, down the side of a wide screen
+      // and along the bottom of a phone, so its frame is always the window minus
+      // the rail rather than the whole window.
       if (mode === 'hub') {
-        const rail = await page.locator('.rail').evaluate((el) => el.getBoundingClientRect().width);
-        assert.ok(rail >= 44, `the hub rail is ${rail}px at ${viewport.width}px`);
+        const rail = await page.locator('.rail').boundingBox();
+        const [thickness, room, used] =
+          rail.width > rail.height
+            ? [rail.height, viewport.height, actual.height]
+            : [rail.width, viewport.width, actual.width];
+        assert.ok(thickness >= 44, `the hub rail is ${thickness}px at ${viewport.width}px`);
         assert.ok(
-          actual.width <= viewport.width - rail,
+          used <= room - thickness,
           'the hub frame sits beside the rail rather than under it',
         );
       }
@@ -243,17 +248,22 @@ try {
       'app polling must not remount the workspace iframe',
     );
 
-    // The title bar names the app, shows its state and a way back, and carries
-    // no search field of its own (the palette is still Ctrl+K).
+    // The bar is the one the app's window has: the app's name and a way to close
+    // it. An app that is running as it should says nothing about its state, and
+    // there is no search field in the bar (the palette is still Ctrl+K).
     await page.goto(`${base}/app/compact-fixture`);
-    await page.locator('.app-titlebar').waitFor();
+    const titleBar = page.locator('.app-titlebar');
+    await titleBar.waitFor();
+    await titleBar.locator('.window-title', { hasText: 'Compact Fixture' }).waitFor();
     assert.equal(
-      await page.locator('.app-titlebar').getByRole('button', { name: 'Back' }).count(),
+      await titleBar.getByRole('button', { name: 'Close Compact Fixture', exact: true }).count(),
       1,
     );
-    // The state pill appears once the app record settles.
-    await page.locator('.app-pill').first().waitFor();
-    assert.equal(await page.locator('.app-titlebar').getByRole('searchbox').count(), 0);
+    await page.waitForFunction(
+      () => document.querySelector('iframe') && !document.querySelector('.appview-loading'),
+    );
+    assert.equal(await titleBar.locator('.window-status').count(), 0);
+    assert.equal(await titleBar.getByRole('searchbox').count(), 0);
     // The window menu can pin the app to the rail.
     await page.getByRole('button', { name: 'App menu' }).click();
     assert.equal(await page.getByRole('menuitem', { name: 'Pin to rail' }).count(), 1);

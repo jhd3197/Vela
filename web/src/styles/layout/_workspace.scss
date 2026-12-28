@@ -1,6 +1,11 @@
 // tokens: spacing
-/* ---------- Workspace: context panel, contextual header, content ---------- */
+/* ---------- The stage: context panel, contextual header, content ---------- */
 
+/* What the rail and the top bar frame: the desk and its painting, a page, or a
+   window that fills it. Two sides belong to the rail and the bar; the other two
+   are a thin strip of the same material, so the frame goes all the way round.
+   Clipped rather than hidden: something focused past its edge must not be able
+   to scroll the whole stage out from under the frame. */
 .workspace {
   position: relative;
   z-index: var(--layer-workspace);
@@ -8,7 +13,26 @@
   min-width: 0;
   min-height: 0;
   display: flex;
-  background: var(--bg-workspace);
+  margin: 0 var(--stage-gap) var(--stage-below) 0;
+  border-radius: var(--stage-radius);
+  overflow: hidden;
+  overflow: clip;
+  /* The theme's glow is on the stage, not on the frame: the frame is the same
+     whatever it is around, or moving from the desk to a page would change it. */
+  background: var(--glow), var(--bg-workspace);
+}
+
+/* A window that fills the stage has a bar of its own, exactly as tall as the
+   top bar, so the stage grows up over that one and out to the window's edges
+   (see `shell/stage.js`). How far it grew is what the other windows are held
+   back by, so they stay where they were. */
+body[data-stage] .workspace {
+  --grow-top: calc(var(--topbar-h) + env(safe-area-inset-top));
+  --grow-right: var(--stage-gap);
+  --grow-bottom: calc(var(--stage-below) - env(safe-area-inset-bottom));
+
+  margin: calc(-1 * var(--grow-top)) 0 env(safe-area-inset-bottom);
+  border-radius: 0;
 }
 
 .workspace-panel {
@@ -36,7 +60,6 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--header-pad);
-  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
   min-height: 56px;
   background: var(--bg-header);
   backdrop-filter: blur(18px);
@@ -80,12 +103,15 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--content-pad);
-  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  padding-bottom: 48px;
 }
 
-/* Pages that own their own scrolling regions, such as Ask and app workspaces. */
+/* Pages that own their own scrolling regions, such as Ask and app workspaces, and
+   the desk. Clipped rather than hidden here too: a window can hang over the edge,
+   and there is no scroll bar to bring back what the app in it has moved. */
 .workspace-content-fixed {
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   padding: 0;

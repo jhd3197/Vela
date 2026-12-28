@@ -1,4 +1,10 @@
-// A window on a desktop: a title bar, its controls and whatever is inside it.
+// A window on a desktop: its bar, a thin mat in the same colour, and whatever is
+// inside it.
+//
+// There is one bar. It is drawn in the app's own colour and holds the app's
+// mark and name, the tabs the app handed over (`shell/AppTabs.jsx`) and the
+// window's controls. The window in front has it deep, the ones behind have it
+// pale, so which one you are in can be seen from across the room.
 //
 // The controls are not interchangeable and the code keeps them apart on
 // purpose. **Minimize** hides the window and nothing else — the app keeps
@@ -25,6 +31,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Copy, DotsThree, Minus, Square, X } from '@phosphor-icons/react';
 import ContextMenu from '../components/ui/ContextMenu.jsx';
+import AppTabs from '../shell/AppTabs.jsx';
 import { moveBounds, resizeBounds } from './window-state.js';
 import { comboLabel } from '../shell/keys.js';
 
@@ -44,7 +51,16 @@ export default function WindowFrame({
   viewId,
   title,
   icon,
+  // The colours of the bar and the mat, as custom properties (`toneStyle`).
+  tones,
+  // What the app inside handed over for the bar, and where the keyboard goes
+  // once one of them has been pressed.
+  tabs = null,
+  onLeaveBar,
   bounds,
+  // Put away, or covered by one that fills the desk. The window keeps its place
+  // and its size, so what is inside it never notices.
+  away = false,
   area,
   selected,
   maximized,
@@ -56,6 +72,8 @@ export default function WindowFrame({
   // What the app's manifest said about its own window.
   resizable = true,
   maximizable = true,
+  // On a phone a window is the whole stage: there is nothing to size it against.
+  phone = false,
   travel,
   status,
   busy = false,
@@ -166,14 +184,16 @@ export default function WindowFrame({
       // must not be remounted — so it is moved by transform and takes no
       // pointer input while it is in flight.
       className={`window-frame${selected ? ' is-selected' : ''}${placed ? ' is-placed' : ''}${
-        travel ? ' is-travelling' : ''
-      }`}
+        maximized ? ' is-maximized' : ''
+      }${away ? ' is-away' : ''}${travel ? ' is-travelling' : ''}`}
       hidden={!bounds}
       style={{
-        left: bounds?.x,
-        top: bounds?.y,
-        width: bounds?.width,
-        height: bounds?.height,
+        ...tones,
+        // A maximized one takes the top bar's place as well, which is outside
+        // the area windows are placed in, so the stylesheet lays it out.
+        ...(maximized
+          ? null
+          : { left: bounds?.x, top: bounds?.y, width: bounds?.width, height: bounds?.height }),
         '--window-depth': depth,
         ...travel,
       }}
@@ -187,7 +207,11 @@ export default function WindowFrame({
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-        onDoubleClick={() => maximizable && onMaximize?.()}
+        onDoubleClick={(event) => {
+          // Two quick presses on a tab or a control are two presses of it.
+          if (event.target.closest?.('button')) return;
+          if (maximizable && !phone) onMaximize?.();
+        }}
         // The bar's right-click is the window menu, the way a title bar's has
         // always been. Only the bar: right-click inside the window belongs to
         // the app running in it.
@@ -211,27 +235,29 @@ export default function WindowFrame({
         <h2 className="window-title" id={titleId}>
           {title}
         </h2>
+        <AppTabs name={title} state={tabs} onLeave={onLeaveBar} />
         {status || busy ? <span className="window-status">{status || 'Opening…'}</span> : null}
+        {/* Minimize, maximize and close at rest — two of them for a window
+            that cannot be maximized. The menu is the extra control only for
+            somebody who reaches for it: by keyboard, where it appears on
+            focus, or by right-clicking the bar. It stands outside the group so
+            that appearing never moves the other three. */}
+        {actions?.length ? (
+          <button
+            type="button"
+            className="window-control window-menu sr-only"
+            ref={menuButton}
+            aria-label={`Window actions for ${title}`}
+            aria-haspopup="menu"
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              setMenu({ x: box.left, y: box.bottom + 4 });
+            }}
+          >
+            <DotsThree size={16} weight="bold" aria-hidden="true" />
+          </button>
+        ) : null}
         <div className="window-controls">
-          {/* Minimize, maximize and close at rest — two of them for a window
-              that cannot be maximized. The menu is the extra control only for
-              somebody who reaches for it: by keyboard, where it appears on
-              focus, or by right-clicking the bar. */}
-          {actions?.length ? (
-            <button
-              type="button"
-              className="window-control window-menu sr-only"
-              ref={menuButton}
-              aria-label={`Window actions for ${title}`}
-              aria-haspopup="menu"
-              onClick={(event) => {
-                const box = event.currentTarget.getBoundingClientRect();
-                setMenu({ x: box.left, y: box.bottom + 4 });
-              }}
-            >
-              <DotsThree size={16} weight="bold" aria-hidden="true" />
-            </button>
-          ) : null}
           <button
             type="button"
             className="window-control"
@@ -240,9 +266,9 @@ export default function WindowFrame({
             title={`Minimize (${comboLabel('minimize')})`}
             onClick={onMinimize}
           >
-            <Minus size={14} weight="bold" aria-hidden="true" />
+            <Minus size={16} aria-hidden="true" />
           </button>
-          {maximizable ? (
+          {maximizable && !phone ? (
             <button
               type="button"
               className="window-control"
@@ -274,9 +300,9 @@ export default function WindowFrame({
                   the size it was. The arrows this replaces read as "zoom",
                   which is not what either of them does. */}
               {maximized ? (
-                <Copy size={14} weight="bold" aria-hidden="true" />
+                <Copy size={15} aria-hidden="true" />
               ) : (
-                <Square size={14} weight="bold" aria-hidden="true" />
+                <Square size={14} aria-hidden="true" />
               )}
             </button>
           ) : null}
@@ -288,7 +314,7 @@ export default function WindowFrame({
             title={`Close (${comboLabel('close-window')})`}
             onClick={onClose}
           >
-            <X size={14} weight="bold" aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
         {/* The wait for a cold launch belongs to the chrome, not the content:
@@ -303,7 +329,7 @@ export default function WindowFrame({
           keyboard, a screen reader or a touch device is not a person who should
           be told to drag a title bar to the edge of the screen — the keyboard
           trigger above and the bar's right-click both open this. */}
-      {bounds && menu && actions?.length ? (
+      {!away && menu && actions?.length ? (
         <ContextMenu
           open
           x={menu.x}

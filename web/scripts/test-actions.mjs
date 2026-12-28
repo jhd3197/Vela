@@ -54,6 +54,9 @@ try {
   const mf = meals.frameLocator('iframe'),
     nf = notes.frameLocator('iframe');
   await mf.locator('#dataStatus').filter({ hasText: 'Saved to your engine' }).waitFor();
+  // The app can say that while its cover is still on the screen, and a press made
+  // then lands on the cover. A picture is only taken once everything is drawn.
+  await meals.screenshot();
   await mf.locator('#sendWeek').click();
   await mf.locator('#actionStatus').filter({ hasText: 'Allow this action' }).waitFor();
   await meals.reload();

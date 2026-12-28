@@ -37,7 +37,7 @@ server.on('error', (error) => {
 
 /** Open the rail's desktop menu and wait for it. */
 async function openMenu(page) {
-  await page.locator('.rail-desktop-item').click();
+  await page.locator('.topbar .desktop-switcher-button').click();
   await page.locator('.desktop-menu').waitFor();
 }
 
@@ -71,7 +71,7 @@ try {
 
   await page.goto(base + '/');
   await page.locator('.desk-grid').waitFor();
-  await page.locator('.rail-desktop-item').waitFor();
+  await page.locator('.topbar .desktop-switcher-button').waitFor();
 
   // --- opening the Agent window on a personal desktop shows the setup ------
   await openMenu(page);
@@ -168,18 +168,18 @@ try {
 
   // --- the window is a window ---------------------------------------------
   await window.getByRole('button', { name: /^Minimize / }).click();
-  await page.locator('.window-frame').waitFor({ state: 'detached' });
+  await window.waitFor({ state: 'hidden' });
   assert.equal(
-    await page.locator('.rail-views .rail-view-item').count(),
+    await page.locator('.rail-views .rail-item').count(),
     1,
     'minimizing keeps it open and in the rail',
   );
-  await page.locator('.rail-views .rail-view-item').click();
+  await page.locator('.rail-views .rail-item').click();
   await page.locator('.agent-setup').waitFor();
 
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: the Agent window opens as owner chrome from the rail, its setup asks the four ' +
+    'PASS: the Agent window opens as owner chrome from the desktop menu, its setup asks the four ' +
       'questions without jargon, defaults to asking before changes, refuses to start a desktop ' +
       'that allows nothing, agrees with the engine about the runtime and models, refuses a task ' +
       'on a personal desktop, keeps approvals behind owner authentication, and minimizes and ' +

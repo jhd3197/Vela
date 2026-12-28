@@ -13,38 +13,46 @@
 }
 
 @media (max-width: bp.$phone) {
-  /* The rail stays on screen at phone widths on every page: it sits beside the
-     content it never covers, so a destination or a ready app is one tap away
-     with no hamburger. One inset, applied once, on top of the shared top
-     padding. */
-  .rail {
-    padding-top: calc(var(--rail-top, var(--space-8)) + env(safe-area-inset-top));
+  :root {
+    --topbar-h: 48px;
+    --stage-below: calc(var(--rail-h) + env(safe-area-inset-bottom));
   }
 
+  /* The frame turns on its side: the rail lies along the bottom, where a thumb
+     is, and the stage has the whole width between it and the bar (see the end
+     of `_rail.scss`). */
+  .shell {
+    flex-direction: column-reverse;
+  }
+
+  .workspace {
+    margin: 0 var(--stage-gap);
+  }
+
+  /* What fills the stage here brings the only bar there is: the top one is not
+     drawn, so there is nothing to stand over. */
+  body[data-stage] .workspace {
+    --grow-right: var(--stage-gap);
+    --grow-bottom: 0px;
+    --grow-left: var(--stage-gap);
+
+    margin: 0;
+  }
+
+  /* A header that also carries a title and actions wraps rather than squeezing
+     every control onto one line. */
   .workspace-header {
-    padding: var(--space-4) var(--space-5);
-    padding-top: calc(var(--space-4) + env(safe-area-inset-top));
+    flex-wrap: wrap;
     gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
   }
 
   .workspace-content {
-    padding: var(--space-6) var(--space-6) calc(var(--space-8) + env(safe-area-inset-bottom));
+    padding: var(--space-6) var(--space-6) var(--space-8);
   }
 
   .workspace-content-fixed {
-    padding: 0 0 env(safe-area-inset-bottom);
-  }
-
-  /* A header that also carries a title and actions gives search its own row
-     rather than squeezing every control. */
-  .workspace-header {
-    flex-wrap: wrap;
-    row-gap: var(--space-3);
-  }
-
-  .workspace-header > .searchbox {
-    order: 3;
-    flex: 1 0 100%;
+    padding: 0;
   }
 
   .searchbox {
@@ -58,10 +66,6 @@
 
   .host-badge {
     display: none;
-  }
-
-  .tiles-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
   }
 
   .group-row {
@@ -87,7 +91,7 @@
     left: max(16px, env(safe-area-inset-left));
     right: max(16px, env(safe-area-inset-right));
     max-width: none;
-    bottom: calc(18px + env(safe-area-inset-bottom));
+    bottom: calc(12px + var(--stage-below));
   }
 
   .appview-open-label {
@@ -95,49 +99,18 @@
   }
 }
 
-/* A short window still has to reach the composer, install actions and the
-   rail's utility controls. */
+/* A short window still has to reach the composer and install actions. */
 @media (max-height: bp.$short) {
-  /* A short window gives the extra top space back so the footer controls stay
-     reachable; the phone inset is still honoured through the same variable. */
-  .rail {
-    --rail-top: 10px;
-  }
-
-  /* The mark opens All apps, so a short window shrinks it rather than
-     dropping it. */
-  .rail-home {
-    margin-bottom: var(--space-1);
-  }
-
-  .rail-mark {
-    width: 22px;
-    height: 22px;
-  }
-
-  .workspace-content {
+  .workspace-content:not(.workspace-content-fixed) {
     padding-block: var(--space-5);
   }
 }
 
-/* A narrow phone gives the rail a little less width so the workspace beside
-   it keeps a usable column. */
+/* A page can be very narrow — 200% browser zoom on a phone leaves it about
+   180px — so it and its panels give up some of their padding, and a control
+   wraps its label rather than widening the column. */
 @media (max-width: bp.$narrow) {
-  .rail {
-    --rail-w: 54px;
-    --rail-control: 40px;
-  }
-
-  .rail-menu {
-    left: calc(100% + 6px);
-    min-width: 168px;
-  }
-
-  /* The column beside the rail can be very narrow — 200% browser zoom on a
-     phone leaves it about 140px — so the page and its panels give up some of
-     their padding, and a control wraps its label rather than widening the
-     column. */
-  .workspace-content {
+  .workspace-content:not(.workspace-content-fixed) {
     padding-inline: var(--space-4);
   }
 

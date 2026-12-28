@@ -13,14 +13,14 @@ import {
   Trash,
 } from '@phosphor-icons/react';
 import { useApps } from '../store.jsx';
-import useMediaQuery from '../hooks/useMediaQuery.js';
-import { PHONE } from '../breakpoints.js';
 import WorkspacePage from '../components/WorkspacePage.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import ContextMenu from '../components/ui/ContextMenu.jsx';
 import useSwipe from '../hooks/useSwipe.js';
 import DeskGrid from '../desk/grid/DeskGrid.jsx';
+import { ROW_GAP, ROW_HEIGHT } from '../desk/grid/size.js';
+import { useAppSummaries } from '../desk/AppSummariesProvider.jsx';
 import { DeskDataProvider } from '../desk/DeskDataProvider.jsx';
 import WidgetLibrary from '../desk/WidgetLibrary.jsx';
 import WidgetOptions from '../desk/WidgetOptions.jsx';
@@ -28,9 +28,11 @@ import { useSettingsPopup } from '../components/SettingsProvider.jsx';
 import useDeskBoards from '../desk/useDeskBoards.js';
 import { useDesktops } from '../desktops/DesktopsProvider.jsx';
 import DesktopViewHost from '../desktops/DesktopViewHost.jsx';
+import usePhoneWindow from '../desktops/usePhoneWindow.js';
 import { openDesktopOverview } from '../desktops/DesktopOverview.jsx';
 import { comboLabel } from '../shell/keys.js';
 import useOpenApp from '../desktops/useOpenApp.js';
+import { carriesApp } from '../desktops/app-reference.js';
 import { firstWidget } from '../desk/addAppWidget.js';
 import { useWallpaperBody } from '../desk/wallpaper.js';
 import useWeather from '../desk/weather.js';
@@ -46,9 +48,10 @@ import AppWidget from '../desk/widgets/AppWidget.jsx';
 import { useConfirm } from '../hooks/useConfirm.js';
 import {
   colsOf,
-  defaultBoards,
+  isArranged,
   MAX_WIDGETS_PER_BOARD,
   widgetsOf,
+  withoutArrangement,
   withWidgets,
 } from '../desk/boards.js';
 import { compact, findFreeSpot, nextWidgetId, pushDown } from '../desk/grid/layout.js';
@@ -73,19 +76,19 @@ export default function Desk() {
 }
 
 function DesktopBoard() {
-  const { apps, pushToast } = useApps();
+  const { apps, error: appsError, pinned, pushToast } = useApps();
   const openApp = useOpenApp();
   const navigate = useNavigate();
-  const phone = useMediaQuery(PHONE);
+  const { phone, shown: phoneShows } = usePhoneWindow();
   // On a phone, a swipe up from the bottom edge opens the Launchpad.
   const swipeUp = useSwipe({ onUp: () => navigate('/apps', { state: { returnTo: '/' } }) });
   const boardKey = phone ? 'phone' : 'desktop';
   const types = useWidgetTypes(apps, AppWidget);
-  const knownTypes = useMemo(() => types.map((type) => type.id), [types]);
+  const knownTypes = useMemo(() => apps && types.map((type) => type.id), [apps, types]);
   // Which workspace this is. Boards, wallpaper and the arrangement session all
   // hang off it, so switching desktops changes all three together.
-  const { desktops, selectedId, appearance, views } = useDesktops();
-  const { boards, revision, loaded, save } = useDeskBoards(knownTypes, selectedId);
+  const { desktops, selectedId, appearance, appearanceLoaded, views, create } = useDesktops();
+  const { boards, revision, loaded, save, reload } = useDeskBoards(knownTypes, selectedId);
 
   // How this desktop is dressed, plus the one desk setting that is global.
   // Both are changed in Settings › Appearance: the look through the desktops
@@ -103,11 +106,11 @@ function DesktopBoard() {
     [appearance, settings],
   );
 
-  // The wallpaper, the dim toggle and the desk flag all belong to the whole
-  // shell rather than to this page's scroll box: the picture sits behind the
-  // rail as well. They are claimed rather than written, so All apps floating
-  // over this page and then closing again cannot take the picture with it.
-  useWallpaperBody(desk);
+  // The wallpaper is the ground of the whole stage rather than of this page's
+  // scroll box. It is claimed rather than written, so one page replacing another
+  // for a moment cannot take the picture with it, and not before it is known
+  // which picture this desktop has.
+  useWallpaperBody(appearanceLoaded ? desk : null);
 
   const [edit, setEdit] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -123,8 +126,11 @@ function DesktopBoard() {
   // right-click menu.
   const [deskMenu, setDeskMenu] = useState(null);
   const [widgetMenu, setWidgetMenu] = useState(null);
+  const [dropping, setDropping] = useState(false);
   const addButton = useRef(null);
   const deskMenuButton = useRef(null);
+  // What scrolls. The windows beside it are placed on the stage and do not.
+  const board = useRef(null);
 
   // Arrange mode edits a draft of both boards. The baseline is what the server
   // last confirmed, so Cancel is "put it back" and undo/redo work across the
@@ -141,15 +147,45 @@ function DesktopBoard() {
     if (!editRef.current) reset(boards);
   }, [boards, reset]);
 
-  // What every widget is told about the desk it is on.
-  // Weather rides on the desk context so the clock widget can show it without
-  // fetching for itself; it asks for nothing while the switch is off.
-  const weather = useWeather(desk?.weather?.enabled);
-  const deskContext = useMemo(() => ({ desk, phone, weather }), [desk, phone, weather]);
+  // A desk nobody has arranged is laid out from what the apps have to show and
+  // which of them are on the rail, so it is asked for again when that changes: an
+  // app opened for the first time has its card when its window is closed.
+  const { data: summaries } = useAppSummaries();
+  const offer = useMemo(
+    () =>
+      summaries &&
+      JSON.stringify([
+        pinned,
+        (summaries.widgets || [])
+          .filter((entry) => entry.summary)
+          .map((entry) => appWidgetTypeId(entry.appId, entry.id)),
+      ]),
+    [summaries, pinned],
+  );
+  const followed = useRef(null);
+  const follows = loaded && !isArranged(boards, boardKey);
+  useEffect(() => {
+    if (!offer || followed.current === offer) return;
+    const first = followed.current === null;
+    followed.current = offer;
+    if (!first && follows && !editRef.current) reload();
+  }, [offer, follows, reload]);
 
   const shown = edit ? draft : boards;
   const cols = colsOf(shown, boardKey);
   const widgets = widgetsOf(shown, boardKey);
+
+  // What every widget is told about the desk it is on: how it is dressed, which
+  // board this is, and what else is on it, so the Today card does not repeat an
+  // app that has a card of its own.
+  // Weather rides on the desk context so the clock widget can show it without
+  // fetching for itself; it asks for nothing while the switch is off.
+  const weather = useWeather(desk?.weather?.enabled);
+  const onBoard = widgets.map((widget) => widget.type).join(' ');
+  const deskContext = useMemo(
+    () => ({ desk, phone, weather, arranging: edit, shown: new Set(onBoard.split(' ')) }),
+    [desk, phone, weather, edit, onBoard],
+  );
 
   const setWidgets = useCallback(
     (next, options = {}) => transaction((current) => withWidgets(current, boardKey, next), options),
@@ -199,11 +235,10 @@ function DesktopBoard() {
     return false;
   }, [isDirty, save, draft, reset, leaveEdit, pushToast]);
 
-  // Reset the board being looked at back to the seed Vela ships. Only this
-  // board changes; the other one (phone or desktop) is untouched.
+  // Give the board being looked at back to Vela to lay out. Only this board
+  // changes; the other one (phone or desktop) is untouched.
   const resetDesk = useCallback(async () => {
-    const seed = defaultBoards();
-    const result = await save(withWidgets(boards, boardKey, seed[boardKey].widgets));
+    const result = await save(withoutArrangement(boards, boardKey));
     if (!result.ok) pushToast(result.message || 'The desk changed elsewhere; reloaded.', 'error');
   }, [save, boards, boardKey, pushToast]);
 
@@ -211,7 +246,9 @@ function DesktopBoard() {
   // desktop at a glance. Offered only when there is something to do, so the
   // menu never lists a thing it cannot do.
   const windowItems = [];
-  if (views.ordered?.some((view) => !view.window?.minimized)) {
+  if (phone) {
+    // A phone is on the desk or in one window. There is nothing to put away.
+  } else if (views.ordered?.some((view) => !view.window?.minimized)) {
     windowItems.push({
       label: 'Show desktop',
       icon: Desktop,
@@ -234,37 +271,48 @@ function DesktopBoard() {
       onSelect: openDesktopOverview,
     });
   }
-  if (windowItems.length) windowItems.push({ separator: true });
+  // The top bar's switcher makes the first extra desktop on a wide screen. A
+  // phone's bar has no room for it until there is something to switch between.
+  if (phone && desktops.length === 1) {
+    windowItems.push({ label: 'New desktop', icon: SquaresFour, onSelect: () => create() });
+  }
 
   // The wallpaper menu, opened from the top-right ⋯ or a right-click / long
   // press on empty board. Reuses the shared ContextMenu.
   const deskMenuItems = [
-    { label: 'Add widget', icon: Plus, onSelect: () => setLibrary(true) },
-    {
-      label: 'Arrange desk',
-      icon: Crop,
-      disabled: !loaded || revision === null,
-      onSelect: () => setEdit(true),
-    },
-    { label: 'Personalise', icon: PaintBrush, onSelect: () => openSettings('appearance') },
-    { separator: true },
-    ...windowItems,
-    {
-      label: 'Reset desk',
-      icon: ArrowUUpLeft,
-      onSelect: async () => {
-        const sure = await confirm({
-          title: 'Reset this desk?',
-          message:
-            'This replaces the current layout with the one Vela ships. Your other board is ' +
-            'unchanged.',
-          confirmText: 'Reset desk',
-          variant: 'primary',
-        });
-        if (sure) await resetDesk();
+    [
+      { label: 'Add widget', icon: Plus, onSelect: () => setLibrary(true) },
+      {
+        label: 'Arrange desk',
+        icon: Crop,
+        disabled: !loaded || revision === null,
+        onSelect: () => setEdit(true),
       },
-    },
-  ];
+      { label: 'Personalise', icon: PaintBrush, onSelect: () => openSettings('appearance') },
+    ],
+    windowItems,
+    isArranged(boards, boardKey)
+      ? [
+          {
+            label: 'Reset desk',
+            icon: ArrowUUpLeft,
+            onSelect: async () => {
+              const sure = await confirm({
+                title: 'Reset this desk?',
+                message:
+                  'Your arrangement is replaced by the one Vela makes from your apps. Your other ' +
+                  'board is unchanged.',
+                confirmText: 'Reset desk',
+                variant: 'primary',
+              });
+              if (sure) await resetDesk();
+            },
+          },
+        ]
+      : [],
+  ]
+    .filter((group) => group.length)
+    .flatMap((group, index) => (index ? [{ separator: true }, ...group] : group));
   const openDeskMenu = (x, y, opener) => {
     deskMenuButton.current = opener || null;
     setDeskMenu({ x, y });
@@ -496,17 +544,31 @@ function DesktopBoard() {
 
   const busy = saving;
   const blocked = blocker.state === 'blocked';
+  // With a window up the desk steps back behind it: see `.desk.has-windows`. It
+  // comes forward again while an app is being dragged over it, or there would be
+  // nothing to see where it is about to be dropped.
+  const covered =
+    !edit &&
+    !dropping &&
+    (phone ? Boolean(phoneShows) : (views.ordered || []).some((view) => !view.window?.minimized));
 
   return (
-    <WorkspacePage compactSearch className="desk-workspace">
+    <WorkspacePage scroll={false} scroller={board} className="desk-workspace">
       <DeskDataProvider>
         <div
-          className={`desk${edit ? ' desk-arranging' : ''}`}
+          className={`desk${edit ? ' desk-arranging' : ''}${covered ? ' has-windows' : ''}`}
           onKeyDown={onKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endPress}
           onPointerCancel={endPress}
+          onDragEnter={(event) => {
+            if (carriesApp(event.dataTransfer)) setDropping(true);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false);
+          }}
+          onDrop={() => setDropping(false)}
           onContextMenu={(event) => {
             // Right-click bare wallpaper opens the wallpaper menu, like a
             // desktop; a widget keeps its own menu.
@@ -515,60 +577,69 @@ function DesktopBoard() {
             openDeskMenu(event.clientX, event.clientY);
           }}
         >
-          {/* Search lives in the top bar, which opens it centred over this
-              spot, so the wallpaper carries only the arranging controls, and
-              only while arranging. */}
-          {edit && (
-            <div className="desk-top">
-              <div className="desk-top-actions">
-                <Button size="icon" aria-label="Undo" disabled={!canUndo || busy} onClick={undo}>
-                  <ArrowCounterClockwise size={16} aria-hidden="true" />
-                </Button>
-                <Button size="icon" aria-label="Redo" disabled={!canRedo || busy} onClick={redo}>
-                  <ArrowClockwise size={16} aria-hidden="true" />
-                </Button>
-                <Button ref={addButton} disabled={busy} onClick={() => setLibrary(true)}>
-                  <Plus size={15} aria-hidden="true" />
-                  Add widget
-                </Button>
-                <Button disabled={busy} onClick={cancel}>
-                  Cancel
-                </Button>
-                <Button variant="primary" pending={busy} onClick={done}>
-                  Done
-                </Button>
+          <div className="desk-board" ref={board}>
+            {/* Search lives in the top bar, so the wallpaper carries only the
+                arranging controls, and only while arranging. */}
+            {edit && (
+              <div className="desk-top">
+                <div className="desk-top-actions">
+                  <Button size="icon" aria-label="Undo" disabled={!canUndo || busy} onClick={undo}>
+                    <ArrowCounterClockwise size={16} aria-hidden="true" />
+                  </Button>
+                  <Button size="icon" aria-label="Redo" disabled={!canRedo || busy} onClick={redo}>
+                    <ArrowClockwise size={16} aria-hidden="true" />
+                  </Button>
+                  <Button ref={addButton} disabled={busy} onClick={() => setLibrary(true)}>
+                    <Plus size={15} aria-hidden="true" />
+                    Add widget
+                  </Button>
+                  <Button disabled={busy} onClick={cancel}>
+                    Cancel
+                  </Button>
+                  <Button variant="primary" pending={busy} onClick={done}>
+                    Done
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+            {/* Nothing is drawn until the board this desktop actually saved has
+                arrived, and the apps whose cards are on it. Showing the seeded
+                default first and then rearranging it is worse than a moment of
+                wallpaper, and it would be wrong on every desk but a brand new
+                one. */}
+            {loaded && (apps || appsError) && (
+              <DeskGrid
+                widgets={widgets}
+                types={types}
+                cols={cols}
+                rowHeight={ROW_HEIGHT[boardKey]}
+                gap={ROW_GAP[boardKey]}
+                edit={edit}
+                ctx={deskContext}
+                selectedId={selected}
+                onSelect={setSelected}
+                onChange={(next) => setWidgets(next)}
+                onWidgetMenu={onWidgetMenu}
+                onViewMenu={(widget, x, y) => setWidgetMenu({ widget, x, y })}
+                onAppDrop={dropApp}
+                empty={
+                  <div className="desk-empty">
+                    This desk is empty.
+                    {/* While arranging, the same button stands above the board. */}
+                    {!edit && (
+                      <Button size="small" onClick={() => setLibrary(true)}>
+                        <Plus size={15} aria-hidden="true" />
+                        Add widget
+                      </Button>
+                    )}
+                  </div>
+                }
+              />
+            )}
+          </div>
           <p className="sr-only" role="status" aria-live="polite">
             {announcement}
           </p>
-          {/* Nothing is drawn until the board this desktop actually saved has
-              arrived. Showing the seeded default first and then rearranging it
-              is worse than a moment of wallpaper, and it would be wrong on
-              every desk but a brand new one. */}
-          {loaded && (
-            <DeskGrid
-              widgets={widgets}
-              types={types}
-              cols={cols}
-              rowHeight={phone ? 120 : 150}
-              gap={phone ? 12 : 16}
-              edit={edit}
-              ctx={deskContext}
-              selectedId={selected}
-              onSelect={setSelected}
-              onChange={(next) => setWidgets(next)}
-              onWidgetMenu={onWidgetMenu}
-              onViewMenu={(widget, x, y) => setWidgetMenu({ widget, x, y })}
-              onAppDrop={dropApp}
-              empty={
-                <p className="vela-empty">
-                  Your desk is empty. Use <b>Add widget</b> to put something on it.
-                </p>
-              }
-            />
-          )}
           {/* Windows sit over the board. They are not part of the arrangement
               session: moving a window is not arranging the desk. */}
           {!edit && (

@@ -9,15 +9,21 @@
 // save that forgot which one would land on whichever desktop came first.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { desktopsApi } from '../desktops/desktopsApi.js';
-import { defaultBoards, repairBoards } from './boards.js';
+import { boardsToSave, defaultBoards, repairBoards } from './boards.js';
 
 export const deskApi = {
   load: (desktopId) => desktopsApi.boards(desktopId),
-  save: (desktopId, revision, boards) => desktopsApi.saveBoards(desktopId, revision, boards),
+  save: (desktopId, revision, boards) =>
+    desktopsApi.saveBoards(desktopId, revision, boardsToSave(boards)),
 };
 
 const idle = { boards: defaultBoards(), revision: null, error: null, loaded: false };
 
+/**
+ * `knownTypes` is null until the list of apps has arrived. Every type an app
+ * provides is unknown until then, and taking a card off the desk because the
+ * two requests finished in the other order would lose it at the next save.
+ */
 export default function useDeskBoards(knownTypes, desktopId) {
   // `loaded` is false until this desktop's own board has arrived. The seeded
   // boards are a shape for the code between mount and answer, not something to
@@ -60,6 +66,26 @@ export default function useDeskBoards(knownTypes, desktopId) {
   }, [apply, desktopId]);
 
   /**
+   * Ask again for a desk nobody has arranged, which the server lays out from the
+   * apps. A save that finished in the meantime is newer than this answer.
+   */
+  const reload = useCallback(async () => {
+    if (!desktopId) return;
+    const payload = await deskApi.load(desktopId).catch(() => null);
+    if (!payload) return;
+    setState((previous) =>
+      previous.revision !== null && payload.revision < previous.revision
+        ? previous
+        : {
+            boards: repairBoards(payload.boards, typesRef.current),
+            revision: payload.revision,
+            error: null,
+            loaded: true,
+          },
+    );
+  }, [desktopId]);
+
+  /**
    * Store both boards. Returns `{ ok: true }`, `{ ok: false, conflict: true,
    * boards }` after reloading what is really there, or `{ ok: false, message }`.
    */
@@ -84,5 +110,5 @@ export default function useDeskBoards(knownTypes, desktopId) {
     [desktopId, state.revision, apply],
   );
 
-  return useMemo(() => ({ ...state, save }), [state, save]);
+  return useMemo(() => ({ ...state, save, reload }), [state, save, reload]);
 }

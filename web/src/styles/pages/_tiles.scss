@@ -1,97 +1,7 @@
 // tokens: spacing
-/* ---------- App tiles ---------- */
+/* ---------- Placeholders ---------- */
 
-/* The launcher's tiles and their loading placeholders. They began on the Home
-   page; the desk's `apps` widget and the Library share them now, so the rules
-   stay here rather than moving into either one. */
-
-.tiles-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
-  gap: var(--space-5);
-}
-
-.tile-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border-radius: var(--radius);
-  text-decoration: none;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  appearance: none;
-  border: none;
-  cursor: pointer;
-  background: var(--bg-card);
-  box-shadow: var(--shadow-card);
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.tile-card:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-pop);
-}
-
-/* While the app is being started the tile stays in place and says so. */
-.tile-card:disabled {
-  cursor: progress;
-  opacity: 0.75;
-}
-
-.tile-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tile-card-name {
-  font-weight: 500;
-  font-size: var(--text-base);
-}
-
-.tile-card-meta {
-  font-size: 11px;
-  color: var(--text-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tile-add {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border-radius: var(--radius);
-  text-decoration: none;
-  color: var(--text-faint);
-  border: 1px dashed var(--border-strong);
-  transition:
-    color 160ms ease,
-    border-color 160ms ease;
-}
-
-.tile-add:hover {
-  color: var(--accent-strong);
-  border-color: var(--accent-line);
-}
-
-.tile-add-name {
-  font-weight: 500;
-  font-size: var(--text-md);
-}
-
-.tile-add-sub {
-  font-size: 11px;
-}
-
-/* Placeholders while the first app list arrives. They carry no text, and the
+/* Drawn while the first app list arrives. They carry no text, and the
    surrounding status region announces the loading state. */
 .skeleton {
   display: block;
@@ -120,8 +30,4 @@
 .skeleton-line-short {
   width: 45%;
   height: 9px;
-}
-
-.tile-card-skeleton {
-  pointer-events: none;
 }
