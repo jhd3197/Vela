@@ -57,7 +57,14 @@ export default function WidgetFrame({
     onMenu?.(action, widget);
   };
 
-  const className = ['desk-frame', edit && 'desk-frame-edit', selected && 'desk-frame-selected']
+  // A widget with edges of its own is drawn to them.
+  const flush = type?.flush || type?.hug?.(widget);
+  const className = [
+    'desk-frame',
+    flush && 'is-flush',
+    edit && 'desk-frame-edit',
+    selected && 'desk-frame-selected',
+  ]
     .filter(Boolean)
     .join(' ');
 

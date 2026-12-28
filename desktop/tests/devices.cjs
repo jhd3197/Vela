@@ -152,7 +152,7 @@ async function launch() {
       .locator("#portable strong")
       .filter({
         hasText:
-          /Unencrypted workspace · <?\d+(?:\.\d)? [GM]iB free of \d+(?:\.\d)? [GM]iB/,
+          /Unencrypted workspace · <?\d+(?:\.\d)? [GMT]iB free of \d+(?:\.\d)? [GMT]iB/,
       })
       .waitFor();
     assert.deepEqual(
@@ -236,10 +236,117 @@ async function assertStopped(device) {
   throw Error(device + " is still listening after Desktop closed");
 }
 
-async function checkFiles(device, upload) {
+function deviceUrl(device) {
   const directory = directoryOf(device);
   const port = Number(fs.readFileSync(path.join(directory, "port"), "ascii"));
   assert(Number.isInteger(port) && port > 1023 && port <= 65535);
+  return "http://127.0.0.1:" + port;
+}
+
+// Import a disposable copy through the review API, then take the source
+// offline. The installed package alone must be enough to reopen the app.
+async function installChat(device) {
+  const base = deviceUrl(device);
+  const folder = path.join(disposable, "source-" + device);
+  fs.cpSync(
+    path.resolve(__dirname, "../../tests/fixtures/chat-fixture"),
+    folder,
+    {
+      recursive: true,
+    },
+  );
+  const bootstrap = await fetch(base + "/api/session", {
+    headers: { "X-Vela-Bootstrap": "1" },
+    redirect: "error",
+  });
+  assert.equal(bootstrap.status, 200);
+  const { token } = await bootstrap.json();
+  async function post(route, data) {
+    const response = await fetch(base + "/api/releases/" + route, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+      redirect: "error",
+    });
+    assert.equal(response.status, 200, device + " fixture install");
+    return response.json();
+  }
+  const review = await post("prepare", { folder });
+  assert.equal(review.id, "chat-fixture");
+  assert.deepEqual(review.capabilities, ["storage"]);
+  assert.deepEqual(review.operations, []);
+  await post(review.review + "/commit", {
+    capabilities: ["storage"],
+    operations: [],
+  });
+  fs.renameSync(folder, folder + "-offline");
+}
+
+async function checkChat(device, expectedId) {
+  const context = await client.newContext();
+  try {
+    const ui = await context.newPage();
+    ui.setDefaultTimeout(18000);
+    const base = deviceUrl(device);
+    const [session] = await Promise.all([
+      ui.waitForResponse(base + "/api/apps/chat-fixture/session"),
+      ui.goto(base + "/app/chat-fixture"),
+    ]);
+    assert.equal(session.status(), 200);
+    const { installationId, capabilities } = await session.json();
+    assert(installationId);
+    assert.deepEqual(capabilities, ["storage"]);
+    const frame = ui.frameLocator("iframe");
+    const saved = frame.getByText("Saved to your engine", { exact: true });
+    await saved.waitFor();
+    const { version, services } = await frame
+      .locator("body")
+      .evaluate(() => window.Vela.system.info());
+    assert.equal(version, 1);
+    for (const operation of ["storage.read", "storage.write"]) {
+      assert.equal(services[operation].granted, true);
+      assert.equal(services[operation].available, true);
+    }
+    for (const operation of [
+      "topbar.publish",
+      "widgets.publish",
+      "surfaces.open",
+    ]) {
+      assert.equal(services[operation].granted, false);
+    }
+    const message = "Saved message · " + device;
+    if (expectedId === undefined) {
+      assert.equal(await frame.locator("article").count(), 0);
+      await frame.getByRole("textbox", { name: "Message" }).fill(message);
+      await frame.getByRole("button", { name: "Send" }).click();
+      await saved.waitFor();
+    } else {
+      assert.equal(installationId, expectedId);
+    }
+    const entries = frame.locator("article");
+    assert.equal(await entries.count(), 2);
+    assert((await entries.first().innerText()).endsWith(message));
+    assert(
+      (await entries.last().innerText()).endsWith("You wrote: " + message),
+    );
+    const { value, revision } = await frame
+      .locator("body")
+      .evaluate(() => window.Vela.storage.read());
+    assert.equal(revision, 1);
+    assert.deepEqual(value.messages, [
+      { role: "user", text: message },
+      { role: "echo", text: "You wrote: " + message },
+    ]);
+    return installationId;
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkFiles(device, upload) {
   const context = await client.newContext({
     viewport: { width: 1160, height: 760 },
     acceptDownloads: true,
@@ -247,7 +354,7 @@ async function checkFiles(device, upload) {
   try {
     const ui = await context.newPage();
     ui.setDefaultTimeout(18000);
-    await ui.goto("http://127.0.0.1:" + port + "/files");
+    await ui.goto(deviceUrl(device) + "/files");
     await ui.locator(".files-share").first().waitFor();
     const file = device + ".txt";
     const contents = "Saved on " + device;
@@ -363,6 +470,75 @@ async function checkStorage() {
   console.log(
     "PASS storage refresh excludes linked folders and leaves both devices asleep",
   );
+}
+
+async function sleepPair() {
+  if (portable) {
+    assert(await button("Sleep all").isHidden());
+    await click("Sleep Travel");
+    await button("Wake and open Travel").waitFor();
+    await click("Sleep Studio");
+  } else {
+    const urls = [deviceUrl("Studio"), deviceUrl("Travel")];
+    await click("Sleep all");
+    await button("Keep running").waitFor();
+    if (usePipe) {
+      assert.deepEqual(state.sleepGroup, ["Studio", "Travel"]);
+      assert.equal(state.focus, "cancel-sleep");
+    } else {
+      const dialog = page.getByRole("dialog", { name: "Sleep all devices?" });
+      await dialog.waitFor();
+      assert.deepEqual(await dialog.locator("li").allTextContents(), [
+        "Studio",
+        "Travel",
+      ]);
+      assert.equal(
+        await page.evaluate(() => document.activeElement.id),
+        "cancel-sleep",
+      );
+    }
+    await shot("sleep-all");
+    await click("Keep running");
+    assert.deepEqual([deviceUrl("Studio"), deviceUrl("Travel")], urls);
+    await checkFiles("Studio", false);
+    await checkFiles("Travel", false);
+    await click("Sleep all");
+    await click("Sleep devices");
+  }
+  await button("Wake and open Studio").waitFor();
+  await button("Wake and open Travel").waitFor();
+  assert(await button("Sleep all").isHidden());
+  await Promise.all([assertStopped("Studio"), assertStopped("Travel")]);
+  if (!portable)
+    console.log(
+      "PASS cancel keeps both devices open, Sleep all stops both and keeps the library open",
+    );
+}
+
+// Real readings from this computer. The processor needs two samples, so ask
+// again until every gauge shows a percentage.
+async function checkResources() {
+  await click("Resources");
+  let gauges;
+  for (let n = 0; n < 20; n++) {
+    gauges = usePipe
+      ? state.gauges
+      : await page.locator("#gauges text").allTextContents();
+    if (gauges.every((value) => /^\d+%$/.test(value))) break;
+    await wait(400);
+    await click("Measure again");
+  }
+  assert.equal(gauges.length, 3);
+  for (const value of gauges) assert.match(value, /^(\d\d?|100)%$/);
+  if (usePipe) assert(state.fits, JSON.stringify(state));
+  assert(await button("Restart Studio").isHidden());
+  await shot("resources");
+  await click("Get started");
+  await shot("start");
+  await click("Devices");
+  await button("Sleep Studio").waitFor();
+  await button("Sleep Travel").waitFor();
+  console.log("PASS live processor, memory and drive readings on Resources");
 }
 
 async function restartStudio() {
@@ -500,7 +676,7 @@ async function recoverMissingData() {
   );
 }
 
-async function reopenWithDamagedPeer() {
+async function reopenWithDamagedPeer(studioId) {
   const directory = directoryOf("Travel");
   const name = path.join(directory, "name");
   const original = fs.readFileSync(name);
@@ -514,6 +690,7 @@ async function reopenWithDamagedPeer() {
     await click("Wake and open Studio");
     await button("Sleep Studio").waitFor();
     await checkFiles("Studio", false);
+    await checkChat("Studio", studioId);
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
     assert.deepEqual(fs.readFileSync(name), invalid);
@@ -552,6 +729,7 @@ async function reopenWithDamagedPeer() {
     }
     await shot("empty");
     await create("Studio");
+    assert(await button("Sleep all").isHidden());
     await click("New device");
     await submitName(" studio ", true);
     const duplicate = "A device already has this name.";
@@ -559,11 +737,17 @@ async function reopenWithDamagedPeer() {
     else await page.getByText(duplicate).waitFor();
     await create("Travel");
     await shot("library");
+    await checkResources();
     client = await chromium.launch({
       channel: process.env.VELA_BROWSER_CHANNEL || "chrome",
     });
     await checkFiles("Studio", true);
     await checkFiles("Travel", true);
+    await installChat("Studio");
+    await installChat("Travel");
+    const studioId = await checkChat("Studio");
+    const travelId = await checkChat("Travel");
+    assert.notEqual(studioId, travelId);
     if (usePipe) {
       assert(
         state.width > 0 && state.width <= 410 && state.fits,
@@ -587,10 +771,7 @@ async function reopenWithDamagedPeer() {
     await click("Sleep Studio");
     await button("Wake and open Studio").waitFor();
     await recoverMissingData();
-    await click("Sleep Travel");
-    await button("Wake and open Travel").waitFor();
-    await click("Sleep Studio");
-    await button("Wake and open Studio").waitFor();
+    await sleepPair();
     await checkStorage();
     const entries = fs.readdirSync(path.join(root, "devices"));
     assert.equal(entries.length, 2);
@@ -624,6 +805,8 @@ async function reopenWithDamagedPeer() {
     await click("Wake and open Travel");
     await button("Sleep Travel").waitFor();
     await checkFiles("Travel", false);
+    await checkChat("Studio", studioId);
+    await checkChat("Travel", travelId);
     // A regular library must also survive a forced close. Portable uses
     // the user-facing shutdown command before moving the whole folder.
     if (portable) {
@@ -634,10 +817,14 @@ async function reopenWithDamagedPeer() {
     await stop();
     await Promise.all([assertStopped("Studio"), assertStopped("Travel")]);
     if (portable) await movePortable();
-    await reopenWithDamagedPeer();
+    await reopenWithDamagedPeer(studioId);
     await click("Wake and open Travel");
     await button("Sleep Travel").waitFor();
     await checkFiles("Travel", false);
+    await checkChat("Travel", travelId);
+    console.log(
+      "PASS independent SDK app installs, storage grants and messages after offline restore and launcher restart",
+    );
     await click("Sleep Travel");
     await button("Wake and open Travel").waitFor();
     if (portable) {

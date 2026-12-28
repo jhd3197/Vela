@@ -7,16 +7,16 @@ import { readSession, writeSession } from '../storage.js';
 
 // One workspace: an optional context panel, the contextual header, and the
 // main surface. `scroll={false}` hands scrolling to the page itself, which Ask
-// needs so its composer stays outside the transcript.
+// needs so its composer stays outside the transcript. A page that does that and
+// still wants its place kept passes `scroller`, a ref to what scrolls instead.
 export default function WorkspacePage({
   title,
   subtitle,
   lead,
   actions,
-  search = true,
-  compactSearch = false,
   panel,
   scroll = true,
+  scroller,
   className = '',
   children,
 }) {
@@ -26,27 +26,20 @@ export default function WorkspacePage({
   const hasApps = Boolean(apps);
 
   useEffect(() => {
-    const content = contentRef.current;
-    if (!scroll || !content) return;
+    const content = scroller ? scroller.current : contentRef.current;
+    if ((!scroll && !scroller) || !content) return;
     if (location.state?.restoreLauncher && hasApps)
       content.scrollTop = Number(readSession(`vela.scroll.${location.pathname}`, 0));
     const save = () => writeSession(`vela.scroll.${location.pathname}`, content.scrollTop);
     content.addEventListener('scroll', save);
     return () => content.removeEventListener('scroll', save);
-  }, [location.key, location.pathname, location.state?.restoreLauncher, hasApps, scroll]);
+  }, [location.key, location.pathname, location.state?.restoreLauncher, hasApps, scroll, scroller]);
 
   return (
     <>
       {panel}
       <div className={`workspace-main${className ? ` ${className}` : ''}`}>
-        <WorkspaceHeader
-          lead={lead}
-          title={title}
-          subtitle={subtitle}
-          actions={actions}
-          search={search}
-          compactSearch={compactSearch}
-        />
+        <WorkspaceHeader lead={lead} title={title} subtitle={subtitle} actions={actions} />
         <main
           className={`workspace-content${scroll ? '' : ' workspace-content-fixed'}`}
           ref={contentRef}

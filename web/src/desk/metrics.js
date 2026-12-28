@@ -92,6 +92,22 @@ export function formatBytes(bytes) {
   return `${n >= 100 || i === 0 ? Math.round(n) : Math.round(n * 10) / 10} ${SIZES[i]}`;
 }
 
+/**
+ * When the last backup was made, in the words of the desk's status line. The
+ * time of day while it is today's; after that how long ago it was matters more.
+ */
+export function backedUp(value, now = new Date()) {
+  const then = value ? new Date(value) : null;
+  if (!then || Number.isNaN(then.getTime())) return 'Not backed up yet';
+  if (then.toDateString() === now.toDateString()) {
+    const time = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return `Backed up at ${time}`;
+  }
+  const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const days = Math.round((midnight(now) - midnight(then)) / 86400000);
+  return days === 1 ? 'Backed up yesterday' : `Backed up ${days} days ago`;
+}
+
 /** "3 minutes ago" / "in 2 hours", or an empty string for an unusable stamp. */
 export function formatRelativeTime(value) {
   const then = value instanceof Date ? value : new Date(value);

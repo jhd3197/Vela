@@ -135,12 +135,35 @@ def create_app(config: Config | None = None, *, connection_transport=None,
                 known.add(f"{summary['id']}:{declared['id']}")
         return known
 
+    def _desk_cards() -> list[dict[str, str]]:
+        """What installed apps have to show on a desk nobody has arranged.
+
+        The apps on the rail come first, in the order they are there: pinning an
+        app is how somebody says which ones they use. An app that has published
+        nothing is not offered, because a card whose only line is "open me" is
+        not worth its room."""
+        rail = settings.get("rail") or {}
+        place = {app_id: index for index, app_id in enumerate(rail.get("pinned") or [])}
+        offered = [entry for entry in widgets.all()["widgets"] if entry.get("summary")]
+        offered.sort(key=lambda entry: (place.get(entry["appId"], len(place)),
+                                        str(entry["appName"]).casefold()))
+        return [
+            {
+                "type": f"{entry['appId']}:{entry['id']}",
+                "app": entry["appId"],
+                "widget": entry["id"],
+                "layout": entry["layout"],
+            }
+            for entry in offered
+        ]
+
     # Desktops own the desk. `desk.json` is read once, on the way up, and then
     # left alone: there is one writable copy of a board, not two. An open window
     # binds to the installation it opened against, which app storage knows.
     desktops = Desktops(
         config.data_dir,
         known_types=lambda: _known_widget_types(),
+        desk_cards=lambda: _desk_cards(),
         settings=settings,
         wallpaper=wallpaper,
         storage=storage,

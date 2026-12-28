@@ -2,16 +2,12 @@ import Button from './ui/Button.jsx';
 import { LockSimple, WarningCircle } from '@phosphor-icons/react';
 import { useEngine } from '../store.jsx';
 import { useDeveloperTools } from '../developer.js';
-import GlobalSearch from './GlobalSearch.jsx';
-import NotificationBell from './NotificationBell.jsx';
-import useMediaQuery from '../hooks/useMediaQuery.js';
-import { PHONE } from '../breakpoints.js';
 
 // Where Vela is served from is a developer fact, so a healthy server says
 // nothing at all. A confirmed failure — the engine resource actually errored —
 // says so in plain words and offers the retry. A missing or still-loading
 // answer is neither an outage nor a success, so it stays silent.
-function ServerBadge() {
+function useServerBadge() {
   const developer = useDeveloperTools();
   const { engine, engineError, engineRefreshing, refreshEngine } = useEngine();
 
@@ -43,27 +39,17 @@ function ServerBadge() {
   );
 }
 
-// The contextual header above every workspace. Composition is per route: a
-// leading control (panel toggle or back), an optional title block, route
-// actions, then the connection state.
+// The contextual header above a workspace. Composition is per route: a leading
+// control (panel toggle or back), an optional title block, route actions, then
+// the connection state. A page that writes its own heading and has none of
+// these gets no header, rather than a bar with nothing in it.
 //
-// Search and notifications belong to whichever chrome the layout actually has.
-// On a wide screen that is the top bar, which spans every route; here they
-// would be a second copy of the same control on the same screen, and two bells
-// polling the same feed is not a presentation detail. At phone widths there is
-// no top bar, so the header carries them, exactly as it always has. Navigation
-// is the rail beside the workspace at every width, so the header never carries
-// an opener for it.
-export default function WorkspaceHeader({
-  lead,
-  title,
-  subtitle,
-  actions,
-  search = true,
-  compactSearch = false,
-}) {
-  // No top bar here means this header is the chrome that carries them.
-  const owns = useMediaQuery(PHONE);
+// Search and notifications are the top bar's at every width, and navigation is
+// the rail's, so a header never repeats either: a second bell on the same
+// screen would be a second copy of the same feed.
+export default function WorkspaceHeader({ lead, title, subtitle, actions }) {
+  const badge = useServerBadge();
+  if (!lead && !title && !actions && !badge) return null;
   return (
     <header className="workspace-header">
       {lead}
@@ -73,12 +59,9 @@ export default function WorkspaceHeader({
           {subtitle && <span className="workspace-subtitle">{subtitle}</span>}
         </div>
       )}
-      {owns && search && !compactSearch && <GlobalSearch />}
       <div className="workspace-header-side">
         {actions}
-        {owns && search && compactSearch && <GlobalSearch compact />}
-        <ServerBadge />
-        {owns && <NotificationBell />}
+        {badge}
       </div>
     </header>
   );

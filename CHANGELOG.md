@@ -6,6 +6,155 @@ until the release workflow prepares a tested server version.
 
 ## Unreleased
 
+### Added
+
+- **An app's tabs can stand in the bar of its window.** A window then has one
+  bar, with the app's name, its tabs and the window's controls, where there used
+  to be two. Apps hand their tabs over with `Vela.tabs.publish`, which asks for
+  no permission; an app that has not been updated keeps its tabs inside the
+  window as before. See
+  [App tabs in the window bar](docs/CONTRACT.md#app-tabs-in-the-window-bar).
+
+- **A Today card for the desk** shows the date, the temperature when the weather
+  is on, what your apps have on today and what needs you. Apps take part by
+  naming a desk widget `today` or `agenda`.
+
+- **Sleep all in Vela Desktop** lets you review and stop multiple devices
+  together while keeping the library open. A separate Vela Server keeps
+  running.
+
+- **Resources in Vela Desktop** shows how much of this computer's processor,
+  memory and drive is in use, with the space each device takes. Checking
+  sizes does not wake a sleeping device.
+
+- **Pinned catalogs can include hosted websites.** A version 2 catalog index
+  lists HTTPS websites beside app releases. Marketplace cards offer a phone
+  handoff and an optional Vela dashboard connection. Version 1 catalogs still
+  load unchanged; catalog operators can add `websites` when ready.
+
+- **Connected websites can be sent to a phone from their Marketplace details.**
+  Scan the website's QR code or copy its HTTPS address, then open it in Safari or
+  an Android browser to add its own Home Screen icon. The shortcut uses the
+  website's own domain and account, separately from Vela.
+
+- **Desktop contributors** can run `python tests/managed_test.py` from
+  the desktop directory to check managed app recovery on two disposable
+  devices. See [Desktop verification](desktop/README.md#verification).
+  A packaged WebView2 test also checks the release link and recovery
+  inside both device windows without opening a debugging port.
+  It reopens both saved apps in a fresh library on the same PC with
+  different ports and browser profiles.
+
+### Changed
+
+- **The desk lays itself out from your apps** until you arrange it: the Today
+  card, a card for up to three apps that have something to show, and the rest of
+  your apps. If you never arranged your desk, it looks different after this
+  update. A desk you arranged stays exactly as it is, and **Reset desk** gives it
+  back to Vela. A line in the corner says how much room the disk has left, when
+  the last backup was made and who can reach this computer.
+
+- **Windows wear their app's colour.** The one you are using is deep, the ones
+  behind it pale, and all of the coloured edge can be dragged to resize. A
+  maximized window takes the place of the top bar, with search, the bell and the
+  time on its own bar.
+
+- **The rail is one list**: the apps you pinned, then whatever else is open, with
+  a mark at the edge of each open one. **All apps**, Settings and light or dark
+  are below it, and the Vela mark shows the desk. Pressing the icon of the window
+  you are in puts it away. On a phone the rail lies along the bottom, with the
+  mark, search and the bell at the top.
+
+- **Search stands in the middle of the top bar**, small until you use it, and your
+  desktops at its left. **All apps** opens as a panel over what you were doing;
+  apps that run without a window are on its Running tab instead of the rail.
+
+- **Your wallpaper goes all the way round.** The rail and the top bar are drawn
+  over it, out of focus, on every page. They stay plain in Alto contraste, and on
+  a computer set to more contrast or less transparency.
+
+- **Dim the wallpaper is now Darken at night.** It darkens the picture in the dark
+  theme only, as the place would look after sunset.
+
+- **Vela Desktop looks and works like a device manager.** A menu bar, a
+  section bar and a labelled toolbar replace the single page. **Get started**
+  gathers the first steps, and devices sit in a compact list. Your devices
+  and their controls work as before.
+
+- The README opens with an animation showing how to install and run apps
+  in Vela. Readers who prefer reduced motion see a still image.
+
+### Fixed
+
+- **An app keeps what you were doing in it** when its window is minimized, or
+  covered by one you maximized. It used to be closed and opened again, which lost
+  anything not saved.
+
+- **Apps that run a program of their own open every time.** The window of one,
+  such as System Info, stayed empty about every other time, and what you sent from
+  a form in it could arrive empty.
+
+- **A window stays where it is when it comes forward**, and the click that brings
+  it forward also reaches the button under it. One you had never moved used to
+  shift, and some presses on a window's icon in the rail did nothing.
+
+- **Windows answer at once.** Minimizing, bringing back, maximizing and closing
+  one no longer wait for the server. On a busy computer a late answer could undo
+  what you had done since: hide a window you had just brought back, or put
+  another one in front. A window you moved or put away right before you reload
+  the page now stays that way.
+
+- **A press counts while Vela is still loading.** Opening an app or Settings that
+  early did nothing, and pressing it twice could open two windows of it.
+
+- **The desk stays where it is** when an app in a window that hangs over the edge
+  moves to something outside it. All of the desk used to slide, and stayed like
+  that until you reloaded the page.
+
+- **A desk with nothing on it** says so on a card, with a button that adds the
+  first widget. The words used to lie on the picture, where some could not be read.
+
+- **Vela opens with your own wallpaper.** Choroní used to show for a moment first
+  if you had chosen another one.
+
+- **An old or mistyped address** opens the desk. It used to show one with no rail
+  and no top bar.
+
+- **Buttons that hold only an icon** are drawn on touch screens again. Some of
+  them were blank.
+
+- **New Desktop devices** appear only after their name and initial settings
+  are saved together. If the bundled server is missing, Desktop explains how
+  to repair the installation and reopen the same device.
+
+- **Windows background apps** start and stop without Vela opening a
+  console window. Their output still goes to the app log.
+
+- **Restoring an older backup** now puts back the verified data even when
+  saving the safety copy removes the selected backup under your retention
+  limit. Vela keeps the new safety copy even if the clock moved backwards.
+
+- **Backups & storage** keeps restore controls within reach on short phone
+  screens. It explains what to save separately, offers a retry when backup
+  details are unavailable and names any themes Vela skipped during a restore.
+
+- **Settings → Files** lets you remove an old shared folder even when
+  other drives are disconnected. Long folder names with the same prefix
+  can now be added together. Settings explains when Downloads appears
+  and which folders to back up separately.
+
+- **Scheduled update checks** no longer act on cached releases after you
+  turn checking off or a check fails. Named Desktop devices leave installation
+  to the Desktop installer even if a saved preference requests automatic updates.
+
+- **Updates in Vela Desktop** now lets you copy the release link into
+  your browser and identifies the Windows installer. If an update check
+  fails, Settings shows the error without claiming you have the latest version.
+
+- **Legacy app details identify the Home Screen shortcut as Vela.** The
+  browser's install prompt and the iPhone steps add the Vela hub icon; they no
+  longer imply that the selected app gets its own icon from that prompt.
+
 ## 0.3.1 - 2026-12-24
 
 ### Fixed

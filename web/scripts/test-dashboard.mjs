@@ -31,7 +31,7 @@ server.on('error', (error) => {
 // replacing it. System is absent entirely until Developer tools is on, and is
 // checked separately below.
 const pages = [
-  // The desk has no rail button: the desktop menu is the way back to it.
+  // The desk is not a shortcut: the Vela mark is the way back to it.
   ['/', 'Desk', 'none'],
   ['/ask', 'Ask', 'rail'],
   ['/apps', 'All apps', 'overlay'],
@@ -97,12 +97,22 @@ try {
           assert.equal(await page.getByRole('button', { name: 'Open navigation' }).count(), 0);
           const nav = page.locator('.rail');
           await nav.waitFor();
-          // The Vela mark opens All apps over the page; there is no Home or
-          // All apps button beside it. Ask and the Library are the default
-          // pins. There is no secondary menu. Settings closes the set.
-          assert.equal(await nav.locator('.rail-home').getAttribute('aria-label'), 'All apps');
-          assert.equal(await nav.locator('.rail-group').count(), 0);
-          assert.equal(await nav.locator('.rail-foot button').count(), 1);
+          // The Vela mark goes to the desk. It heads the rail, and on a phone,
+          // where the rail lies along the bottom, it starts the top bar. Ask
+          // and the Library are the default pins, All apps has a button of its
+          // own, and there is no secondary menu. Settings closes the set, with
+          // the theme beside it where there is room for one.
+          const phone = viewport.width <= 860;
+          const mark = page.locator('.rail-home');
+          assert.equal(await mark.count(), 1, 'one way back to the desk');
+          assert.equal(await mark.getAttribute('aria-label'), 'Show the desk');
+          assert.equal(await nav.locator('.rail-home').count(), phone ? 0 : 1);
+          assert.equal(
+            await nav.getByRole('button', { name: 'All apps', exact: true }).count(),
+            1,
+            'All apps is on the rail at every width',
+          );
+          assert.equal(await nav.locator('.rail-foot button').count(), phone ? 1 : 2);
           assert.equal(await nav.getByRole('button', { name: 'More', exact: true }).count(), 0);
           if (where === 'rail') {
             assert.equal(
@@ -211,7 +221,17 @@ try {
     }
   }
 
-  // The desk itself: the seeded board renders host widgets over the wallpaper,
+  // Settings, opened above, is still a window on the desk, and the desk steps
+  // back behind a window. The Vela mark puts it away and the cards are there.
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto(base + '/');
+  await page.locator('.settings-window').waitFor();
+  const card = page.getByRole('region', { name: 'Today', exact: true });
+  await card.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Show the desk', exact: true }).click();
+  await card.waitFor();
+
+  // The desk itself: the board nobody has arranged renders over the wallpaper,
   // the board narrows to the phone layout below 860px, and the absolutely
   // positioned frames never push the content sideways at any width.
   for (const size of [
@@ -225,9 +245,9 @@ try {
     const grid = page.locator('.desk-grid');
     await grid.waitFor();
     const phone = size.width <= 860;
-    const names = phone
-      ? ['Clock', 'Needs you', 'Your apps', 'Ask']
-      : ['Clock', 'Your apps', 'Running now', 'Needs you', 'Ask'];
+    // Nobody has arranged this desk and no app has published anything, so it is
+    // the day and a way to the apps on every screen.
+    const names = ['Today', 'Your apps'];
     for (const name of names) {
       await page.getByRole('region', { name, exact: true }).waitFor();
     }
@@ -245,7 +265,7 @@ try {
       return {
         grid: host.scrollWidth - host.clientWidth,
         past: Math.max(...frames),
-        wallpaper: getComputedStyle(document.querySelector('.shell'), '::before').backgroundImage,
+        wallpaper: getComputedStyle(document.querySelector('.workspace')).backgroundImage,
       };
     });
     assert.ok(box.grid <= 1, `desk grid overflow at ${size.width}: ${JSON.stringify(box)}`);
@@ -255,10 +275,12 @@ try {
     );
     assert.ok(box.wallpaper.includes('wallpapers/choroni.jpg'), `desk wallpaper: ${box.wallpaper}`);
   }
-  // Leaving the desk takes the wallpaper with it.
+  // Leaving the desk takes the wallpaper off the stage, and only off the stage:
+  // the frame around it still has the picture.
   await page.goto(base + '/library');
   await page.locator('.rail').waitFor();
   assert.equal(await page.evaluate(() => document.body.dataset.desk ?? null), null);
+  await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'choroni');
 
   // The desk's navigation survives a fresh browser, a reload, Back, a rotation
   // and a scrolled page, and it never sits on top of the content it navigates.
@@ -281,16 +303,24 @@ try {
     await page.waitForURL(`${base}/library`);
     await page.goBack();
     await page.waitForURL(`${base}/`);
+    await page.locator('.desk-grid').waitFor();
     const geometry = await page.evaluate(() => {
-      const content = document.querySelector('.workspace-content');
-      content.scrollTop = content.scrollHeight;
+      const board = document.querySelector('.desk-board');
+      board.scrollTop = board.scrollHeight;
       const rail = document.querySelector('.rail').getBoundingClientRect();
       const main = document.querySelector('.workspace-main').getBoundingClientRect();
-      return { railRight: rail.right, mainLeft: main.left, railWidth: rail.width };
+      return {
+        across: rail.width > rail.height,
+        rail: { top: rail.top, right: rail.right, width: rail.width, height: rail.height },
+        main: { left: main.left, bottom: main.bottom },
+      };
     });
-    assert.ok(geometry.railWidth > 0, `rail hidden at ${size.width}x${size.height}`);
+    assert.ok(geometry.rail.width > 0, `rail hidden at ${size.width}x${size.height}`);
+    // Every one of these is a phone, upright or on its side, so the rail is the
+    // row along the bottom and the desk ends above it.
+    assert.ok(geometry.across, `the rail is a row at ${size.width}x${size.height}`);
     assert.ok(
-      geometry.railRight <= geometry.mainLeft + 1,
+      geometry.main.bottom <= geometry.rail.top + 1,
       `the rail must not cover the desk at ${size.width}x${size.height}: ${JSON.stringify(geometry)}`,
     );
     await page.locator('.rail').waitFor();
@@ -400,7 +430,7 @@ try {
   assert.equal(await page.getByLabel('Topic', { exact: true }).inputValue(), 'local-fixture-topic');
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: six default destinations, the desk board over its wallpaper, the secondary menu, desk navigation without a hamburger across reload/back/rotation/scroll, light/dark themes, 320/390/768/1024/1366/1920 and short-landscape layouts, library filtering, supported add-app sources, the developer-tools deep link, desk volume validation and field labels' +
+    'PASS: six default destinations, the desk board over its wallpaper, the way back to the desk, desk navigation without a hamburger across reload/back/rotation/scroll, light/dark themes, 320/390/768/1024/1366/1920 and short-landscape layouts, library filtering, supported add-app sources, the developer-tools deep link, desk volume validation and field labels' +
       (originalCss ? '; computed styles match the original CSS' : ''),
   );
 } finally {

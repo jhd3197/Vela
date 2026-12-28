@@ -346,9 +346,15 @@ class DesktopStore:
         }
 
     def save_boards(
-        self, desktop_id: str, widgets: dict[str, list[dict[str, Any]]], expected_revision: int
+        self,
+        desktop_id: str,
+        widgets: dict[str, list[dict[str, Any]] | None],
+        expected_revision: int,
     ) -> dict[str, Any]:
-        """Store both boards together, or refuse if someone saved in between."""
+        """Store both boards together, or refuse if someone saved in between.
+
+        None for a board forgets its arrangement, so the desk is laid out again.
+        """
         stamp = now()
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -362,6 +368,12 @@ class DesktopStore:
                 raise DesktopConflict("The desk changed somewhere else.", current)
             revision = current + 1
             for board, entries in widgets.items():
+                if entries is None:
+                    db.execute(
+                        "DELETE FROM desktop_boards WHERE desktop_id=? AND board=?",
+                        (desktop_id, board),
+                    )
+                    continue
                 db.execute(
                     "INSERT INTO desktop_boards VALUES (?,?,?,?,?) "
                     "ON CONFLICT (desktop_id, board) DO UPDATE SET "

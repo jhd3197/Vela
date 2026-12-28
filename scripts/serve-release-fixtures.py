@@ -16,7 +16,8 @@ with tempfile.TemporaryDirectory(prefix='vela-release-browser-') as temporary:
     from vela.api import create_app
     from vela.config import Config
     import uvicorn
-    config = Config(Path(temporary) / 'data', Path(temporary) / 'empty', ROOT / 'web/dist', catalog_source=str(ROOT / 'tests/fixtures/catalog/index.json'))
+    catalog = os.environ.get('VELA_TEST_CATALOG') or str(ROOT / 'tests/fixtures/catalog/index.json')
+    config = Config(Path(temporary) / 'data', Path(temporary) / 'empty', ROOT / 'web/dist', catalog_source=catalog)
     config.ensure_dirs()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 17715
     uvicorn.run(create_app(config), host='127.0.0.1', port=port, log_level='warning')

@@ -2,31 +2,40 @@
 //
 // The app publishes a small JSON summary over the bridge; this renders it with
 // host components. No app code runs on the desk, nothing here interprets
-// markup, and the owning app is always named — a line on the user's home
-// screen should never be anonymous.
+// markup, and the owning app is always named: a line on the user's home screen
+// should never be anonymous. So the app's tile and name head the card, and
+// pressing anywhere on it opens the app.
 import AppIcon from '../../components/AppIcon.jsx';
 import Button from '../../components/ui/Button.jsx';
 import useOpenApp from '../../desktops/useOpenApp.js';
 import { isCompanionApp } from '../../api.js';
 import useCompanionAction from '../useCompanionAction.js';
+import { tileColor, toneStyle } from '../../appTint.js';
 import { useDeskData } from '../DeskDataProvider.jsx';
 import { formatRelativeTime } from '../metrics.js';
-import { Bars, Card, Sparkline } from '../../components/ds/index.js';
+import { linesThatFit } from '../grid/size.js';
+import { isStale, progressBeside } from '../summaries.js';
+import { Bars, Card, Meter, Sparkline } from '../../components/ds/index.js';
 import { DeskEmpty, DeskFailed, WidgetList, WidgetMeter, WidgetStat } from './primitives.jsx';
 
-// A summary older than this reads as "as of …" rather than as the current
-// state, even without an `expiresAt`.
-const STALE_MS = 60 * 60 * 1000;
+// What a card spends before its first line and after its last, what a line of a
+// tall card and of a short one takes, and what the bar above a list does. In
+// step with `.desk-app-card` in `_desk.scss`.
+const HEAD = 56;
+const LINE = { tall: 42, short: 28 };
+const BAR = 21;
+// Up to here a headline is a number with its unit, and is drawn large. Longer
+// than this it is words, and is drawn as a line of text.
+const WORDY = 14;
 
-function isStale(record) {
-  if (!record?.updatedAt) return false;
-  const expires = record.summary?.expiresAt ? Date.parse(record.summary.expiresAt) : null;
-  if (expires && Date.now() > expires) return true;
-  const updated = Date.parse(record.updatedAt);
-  return Number.isFinite(updated) && Date.now() - updated > STALE_MS;
-}
+/** Layouts that are a list of lines, which a card has room for some of. */
+const LISTS = ['list', 'keyvalue'];
 
-export function WidgetBody({ layout, summary, size }) {
+/**
+ * What is inside a card. `room` is how many lines there is place for; without
+ * it, on a page that scrolls, all of them are drawn.
+ */
+export function WidgetBody({ layout, summary, size, room }) {
   // Reject malformed readings here so the next poll can redraw the card.
   // Throwing would leave the entire widget in its error boundary until reload.
   if (layout === 'chart') {
@@ -78,7 +87,7 @@ export function WidgetBody({ layout, summary, size }) {
       return <DeskFailed subject="widget rows" />;
     }
     return rows.length ? (
-      <WidgetList rows={rows} />
+      <WidgetList rows={room ? rows.slice(0, room) : rows} kind={layout} />
     ) : (
       <DeskEmpty>{summary.caption || 'Nothing to show.'}</DeskEmpty>
     );
@@ -107,7 +116,7 @@ export function WidgetBody({ layout, summary, size }) {
   );
 }
 
-export default function AppWidget({ type }) {
+export default function AppWidget({ type, widget, ctx }) {
   const openApp = useOpenApp();
   const { data, refresh } = useDeskData('appWidgets');
   const { run, running } = useCompanionAction(refresh);
@@ -132,35 +141,56 @@ export default function AppWidget({ type }) {
   const companion = isCompanionApp(app);
   const press = (action) => (companion ? run(app, action.action) : open());
 
-  // The same card a widget Vela wrote itself is drawn on, with the app's own
-  // icon in the slot a core widget puts a Phosphor glyph in. The app is named
-  // in the trailing note rather than in the heading: the heading is what the
-  // widget is, which is what the reader came for, and the desk's rule that a
-  // line is never anonymous is kept either way.
+  // A tall card with a list has room to say how far along the app is as well,
+  // when the app publishes that too.
+  const rows = widget?.h || 1;
+  const list = LISTS.includes(type.layout);
+  const beside = list && rows > 1 ? progressBeside(data?.widgets, record || {}) : null;
+  const room = linesThatFit(rows, ctx, {
+    taken: HEAD + (beside ? BAR : 0),
+    line: rows > 1 ? LINE.tall : LINE.short,
+  });
+
+  const wordy = String(summary?.value ?? '').length > WORDY;
+
+  // The trailing note is what this card is of the app's, or how far along the
+  // app is where that is known, and when it was written once that is a while ago.
+  const note = [
+    beside?.said || (type.name === app.name ? '' : type.name),
+    summary && isStale(record) ? `as of ${formatRelativeTime(record.updatedAt)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <Card
       plain
-      tone={summary?.attention ? 'amber' : 'accent'}
+      className={`desk-app-card${rows > 1 ? ' is-tall' : ''}`}
+      data-layout={type.layout}
+      data-wordy={wordy ? '' : undefined}
+      style={toneStyle(tileColor(app))}
       icon={
+        // The way in, for a keyboard and for a screen reader. Its press area is
+        // stretched over the whole card, so for a pointer the card is the way in.
         <button
           type="button"
           className="desk-app-open"
           aria-label={`Open ${app.name}`}
           onClick={open}
         >
-          <AppIcon app={app} size={20} />
+          <AppIcon app={app} size={22} />
         </button>
       }
-      title={type.name}
+      title={app.name}
       meta={
-        summary?.attention ? (
-          <span className="desk-app-attention" title="Needs you">
-            <span className="vela-row-dot" data-state="bad" />
-            <span className="desk-app-name">{app.name}</span>
+        summary?.attention || note ? (
+          <span className="desk-app-note">
+            {summary?.attention ? (
+              <span className="vela-row-dot" data-tone="amber" title="Needs you" />
+            ) : null}
+            {note}
           </span>
-        ) : (
-          <span className="desk-app-name">{app.name}</span>
-        )
+        ) : null
       }
       footer={
         type.layout === 'actions' && offered.length
@@ -177,17 +207,16 @@ export default function AppWidget({ type }) {
           : null
       }
     >
+      {beside ? (
+        <Meter className="desk-app-progress" percent={beside.percent} aria-label={beside.said} />
+      ) : null}
       {summary ? (
-        <WidgetBody layout={type.layout} summary={summary} size={type.size} />
+        <WidgetBody layout={type.layout} summary={summary} size={type.size} room={room} />
       ) : (
         <DeskEmpty>
           {companion ? `Waiting for ${app.name}.` : `Open ${app.name} to update this.`}
         </DeskEmpty>
       )}
-
-      {summary && isStale(record) ? (
-        <p className="vela-stat-caption">as of {formatRelativeTime(record.updatedAt)}</p>
-      ) : null}
     </Card>
   );
 }

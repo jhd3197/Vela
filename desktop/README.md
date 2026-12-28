@@ -11,6 +11,9 @@ to open a device after the developer build is ready.
   leaves its device running while Desktop stays open.
 - **Sleep** closes that device's window and stops its server. Save any edits
   first. **Wake and open** reopens the saved device.
+- **Sleep all** lists running devices for confirmation when at least two
+  are active. **Sleep devices** stops them together, leaving the library
+  open. This does not stop a separate tray server.
 - **Restart** asks before closing and reopening one running device.
   The library waits for that server to exit before starting another copy.
   If it is still stopping, keep Desktop open and use **Check again**.
@@ -109,6 +112,38 @@ keeps its own files across sleep, wake and a Desktop restart.
 
 Run `cargo test` inside `src-tauri`. Run `python tests/runtime_test.py`
 from this desktop directory to check two real servers with disposable storage.
+
+For a managed app recovery check, build the dashboard and prepare the browser
+worker dependencies with `python scripts/setup-browser-worker.py --skip-browser`
+from the Vela root. With Chrome installed and Vela's virtual environment
+active, run `python tests/managed_test.py` from this desktop directory.
+The test installs Fixture Notes on two temporary devices, restores one
+app's database and attachment, then reopens that device on a different
+port. It checks that the other device stays signed in throughout. It uses
+two Chrome profiles and does not require an installed Vela Desktop.
+
+To repeat this check inside Windows WebView2, first build the
+[Windows preview](#portable-windows-preview) above. From the desktop
+directory, with Vela's virtual environment active, run these commands
+one at a time. Adjust the paths if you set `CARGO_TARGET_DIR` or chose
+another output directory.
+
+```powershell
+cargo build --manifest-path src-tauri/Cargo.toml --locked --release --features bundled-runtime,smoke-test
+python tests/managed_webview.py src-tauri/target/release/vela-desktop.exe target/portable
+```
+
+The test copies the driver and the preview's `VelaDevice` folder to a
+temporary directory. It briefly moves the copied server aside and verifies
+that **Try again** opens the original device once the server is back.
+It checks the release link in Settings and opens
+Fixture Notes in each device window without a debugging port. After
+**Sleep all**, the test restores both device folders into a fresh library
+on the same computer. It checks that the saved notes and attachments
+reopen with new browser profiles and ports while the original folders
+are offline. Only the temporary copy contains the test scripts. Keep
+the smoke driver out of distributions.
+
 After `cargo build --features smoke-test`, run `node tests/devices.cjs`
 and `python tests/windows_smoke.py` from this desktop directory. The library
 test uses a temporary WebView2 profile. The test executable reports the

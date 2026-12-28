@@ -2,7 +2,7 @@ import Button from '../components/ui/Button.jsx';
 import FormField from '../components/ui/FormField.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import Drawer from '../components/ui/Drawer.jsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowsClockwise,
@@ -38,6 +38,7 @@ import HealthSection from '../components/HealthSection.jsx';
 import UpdatesSection from '../components/UpdatesSection.jsx';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import { useForm } from '../hooks/useForm.js';
+import { useResource } from '../hooks/useResource.js';
 import { removeLocal } from '../storage.js';
 import PersonaliseFields from '../desk/PersonaliseFields.jsx';
 import {
@@ -460,8 +461,13 @@ function NotificationsSection({ settings, onPatched, onPendingChange }) {
 
 function BackupsSection({ onPendingChange }) {
   const { pushToast } = useApps();
-  const [backups, setBackups] = useState(null);
-  const [stats, setStats] = useState(null);
+  const listing = useResource(api.getBackups);
+  const summary = useResource(api.backupStats);
+  const backups =
+    !listing.error && Array.isArray(listing.data?.backups) ? listing.data.backups : null;
+  const stats = summary.error ? null : summary.data;
+  const listFailed = !listing.loading && !backups;
+  const statsFailed = !summary.loading && !stats?.schedule;
   const [creating, setCreating] = useState(false);
   const [verifying, setVerifying] = useState(null); // name being verified
   const [restoring, setRestoring] = useState(null); // name being restored
@@ -472,26 +478,17 @@ function BackupsSection({ onPendingChange }) {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const cancelRef = useRef(null);
 
-  const busy = creating || verifying !== null || restoring !== null || savingSchedule;
+  const pending = creating || verifying !== null || restoring !== null || savingSchedule;
+  const busy = pending || listing.refreshing || summary.refreshing;
   useEffect(() => {
-    onPendingChange('backups', busy);
+    onPendingChange('backups', pending);
     return () => onPendingChange('backups', false);
-  }, [busy, onPendingChange]);
+  }, [pending, onPendingChange]);
 
   const refresh = () => {
-    api
-      .getBackups()
-      .then((data) => setBackups(data.backups || []))
-      .catch(() => setBackups([]));
-    api
-      .backupStats()
-      .then(setStats)
-      .catch(() => setStats(null));
+    listing.refresh();
+    summary.refresh();
   };
-
-  useEffect(() => {
-    refresh();
-  }, []);
 
   const schedule = stats?.schedule;
 
@@ -554,14 +551,20 @@ function BackupsSection({ onPendingChange }) {
       .then((result) => {
         setDrawer(null);
         setConfirmName('');
-        pushToast(`Restored ${name}.`, 'success');
+        const skipped = result.skipped || [];
+        const failed = result.failedToRestart || [];
+        const needsAttention = skipped.length > 0 || failed.length > 0;
+        const message = skipped.length
+          ? `Some files were skipped in ${name}.`
+          : `Restored ${name}.`;
+        if (needsAttention) pushToast('Check the restore details in Backups.');
+        else pushToast(message, 'success');
         setNote({
-          kind: 'ok',
+          kind: needsAttention ? 'err' : 'ok',
           text:
-            `Restored ${name}. A copy of what it replaced was saved as ${result.safety}.` +
-            (result.failedToRestart?.length
-              ? ` ${result.failedToRestart.join(', ')} did not start again — open it to try.`
-              : ''),
+            `${message} Vela saved a safety copy as ${result.safety}.` +
+            (skipped.length ? ` Vela could not restore ${skipped.join(', ')}.` : '') +
+            (failed.length ? ` Try opening ${failed.join(', ')} again.` : ''),
         });
         refresh();
       })
@@ -574,7 +577,7 @@ function BackupsSection({ onPendingChange }) {
       <SettingsPage id="settings-backups">
         <SettingsGroup
           title="Backups"
-          description="A backup copies your settings, which apps are installed and what they saved. Logs and wallpapers are not included."
+          description="Save settings, desktop layouts, imported themes, app records and data stored through Vela. Back up Files, uploaded wallpapers and managed web app data separately."
           aside={
             <Button size="small" variant="primary" disabled={busy} onClick={create}>
               <Plus size={14} />
@@ -582,6 +585,7 @@ function BackupsSection({ onPendingChange }) {
             </Button>
           }
           footer={
+            !drawer &&
             note && (
               <SettingsStatus tone={note.kind === 'err' ? 'error' : 'ok'}>
                 {note.text}
@@ -592,24 +596,42 @@ function BackupsSection({ onPendingChange }) {
           {/* What is protected right now, before anything about how. */}
           <SettingRow
             title="Last backup"
-            value={stats?.lastSuccessAt ? relTime(stats.lastSuccessAt) : 'Never'}
+            value={!stats ? '—' : stats.lastSuccessAt ? relTime(stats.lastSuccessAt) : 'Never'}
           />
           <SettingRow
             title="Next backup"
             value={
-              schedule?.nextRunAt
-                ? new Date(schedule.nextRunAt).toLocaleString(undefined, {
-                    weekday: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : 'Not scheduled'
+              !schedule
+                ? '—'
+                : schedule.nextRunAt
+                  ? new Date(schedule.nextRunAt).toLocaleString(undefined, {
+                      weekday: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Not scheduled'
             }
           />
           <SettingRow
             title="Kept"
             value={stats ? `${stats.count} · ${formatBytes(stats.totalSize)}` : '—'}
           />
+          {(listFailed || statsFailed) && (
+            <SettingRow
+              title={
+                listFailed && statsFailed
+                  ? 'Could not load backups or schedule'
+                  : listFailed
+                    ? 'Could not load saved backups'
+                    : 'Could not load backup status'
+              }
+              control={
+                <Button size="small" disabled={busy} onClick={refresh}>
+                  Try again
+                </Button>
+              }
+            />
+          )}
         </SettingsGroup>
 
         {/* The schedule. Off by default: Vela does not start writing copies on
@@ -670,8 +692,9 @@ function BackupsSection({ onPendingChange }) {
             </SettingsNote>
           }
         >
-          {backups === null && <SettingRow title="Checking…" />}
-          {backups !== null && backups.length === 0 && (
+          {listing.loading && <SettingRow title="Checking…" />}
+          {listFailed && <SettingRow title="Saved backups unavailable" />}
+          {backups?.length === 0 && (
             <SettingRow title="No backups yet" description="Create the first snapshot above." />
           )}
           {backups?.map((b) => {
@@ -708,6 +731,7 @@ function BackupsSection({ onPendingChange }) {
                       size="small"
                       disabled={busy}
                       onClick={() => {
+                        setNote(null);
                         setConfirmName('');
                         setDrawer(b.name);
                       }}
@@ -731,42 +755,51 @@ function BackupsSection({ onPendingChange }) {
         initialFocusRef={cancelRef}
         aria-label="Restore a backup"
       >
-        <h2>Restore {drawer}?</h2>
-        <p className="panel-note">This puts back, as they were in that backup:</p>
-        <ul className="panel-note restore-list">
-          <li>your hub settings</li>
-          <li>everything your apps saved</li>
-          <li>which apps are installed, and their versions</li>
-        </ul>
-        <p className="panel-note">
-          Your logs, wallpapers and chats are left alone. Any app running right now is stopped first
-          and started again afterwards. Before anything is replaced, Vela checks that this backup
-          reads correctly and saves a copy of what it is about to replace — so you can come back
-          from this.
-        </p>
-        <FormField
-          label={`Type ${drawer} to confirm`}
-          hint="Restoring cannot be undone in one click, so it takes the name."
-        >
-          <input
-            value={confirmName}
-            autoComplete="off"
-            disabled={restoring !== null}
-            onChange={(event) => setConfirmName(event.target.value)}
-          />
-        </FormField>
-        <div className="actions">
-          <Button ref={cancelRef} disabled={restoring !== null} onClick={() => setDrawer(null)}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            pending={restoring !== null}
-            disabled={confirmName.trim() !== drawer}
-            onClick={restore}
-          >
-            Restore this backup
-          </Button>
+        <div className="drawer-header">
+          <h2 className="drawer-name">Restore {drawer}?</h2>
+        </div>
+        <div className="drawer-body">
+          <section className="drawer-section">
+            <SettingsNote>Vela will restore the saved versions of these items.</SettingsNote>
+            <ul className="drawer-description">
+              <li>Settings, desktop layouts and imported themes</li>
+              <li>App data stored through Vela</li>
+              <li>App installation records and manifests</li>
+            </ul>
+            <SettingsNote>
+              Files, uploaded wallpapers, app packages and managed web app databases and attachments
+              stay where they are. Vela interrupts agent tasks and tries to restart running process
+              apps. It verifies the backup and makes a safety copy before replacing data.
+            </SettingsNote>
+          </section>
+          <div className="drawer-confirmation">
+            {note?.kind === 'err' && <SettingsStatus tone="error">{note.text}</SettingsStatus>}
+            <FormField label={`Type ${drawer} to confirm`} hint="Save your work before restoring.">
+              <input
+                value={confirmName}
+                spellCheck={false}
+                autoCapitalize="none"
+                autoComplete="off"
+                disabled={restoring !== null}
+                onChange={(event) => setConfirmName(event.target.value)}
+              />
+            </FormField>
+          </div>
+        </div>
+        <div className="drawer-footer">
+          <SettingsActions>
+            <Button ref={cancelRef} disabled={restoring !== null} onClick={() => setDrawer(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              pending={restoring !== null}
+              disabled={confirmName.trim() !== drawer}
+              onClick={restore}
+            >
+              Restore this backup
+            </Button>
+          </SettingsActions>
         </div>
       </Drawer>
     </>
@@ -856,7 +889,7 @@ function DeskSection({ settings, onPatched, onPendingChange }) {
           <SettingRow
             title="Folder"
             htmlFor="desk-volume-path"
-            description="A folder on this computer."
+            description="Choose a folder on this computer outside Vela’s data folder."
             control={
               <input
                 id="desk-volume-path"
@@ -895,6 +928,8 @@ function DeskSection({ settings, onPatched, onPendingChange }) {
 // outright: browsing it would be a way to delete every app's data at once.
 function FilesSection({ settings, onPatched, onPendingChange }) {
   const shares = settings?.files?.shares || [];
+  const pathId = useId();
+  const labelId = useId();
   const [draft, setDraft] = useState({ path: '', label: '', writable: true });
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState('');
@@ -935,9 +970,13 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 40);
-    let id = base || 'share';
+    const prefix = base || 'share';
+    let id = prefix;
     let n = 2;
-    while (shares.some((entry) => entry.id === id)) id = `${base}-${n++}`;
+    while (shares.some((entry) => entry.id === id)) {
+      const suffix = `-${n++}`;
+      id = prefix.slice(0, 40 - suffix.length) + suffix;
+    }
     save([...shares, { id, path, label, writable: draft.writable }]);
   };
 
@@ -945,12 +984,12 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
     <SettingsPage id="settings-files">
       <SettingsGroup
         title="Shared folders"
-        description="The Files app can show these folders and nothing outside them. Vela's own data folder cannot be added. Deleting from Files moves things to a trash that is cleared after 30 days."
+        description="Back up folders outside Vela separately. Removing a folder here leaves its files on disk. Files deleted in the Files app stay in Trash for 30 days."
       >
         {shares.length === 0 && (
           <SettingRow
-            title="No shared folders yet"
-            description="Add a folder below to browse it."
+            title="Vela Downloads"
+            description="Files shows this folder by default. Adding a shared folder hides Downloads until you remove the last share."
           />
         )}
         {shares.map((share) => (
@@ -989,11 +1028,11 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
         >
           <SettingRow
             title="Folder"
-            htmlFor="files-share-path"
+            htmlFor={pathId}
             description="A folder on this computer."
             control={
               <input
-                id="files-share-path"
+                id={pathId}
                 value={draft.path}
                 disabled={saving}
                 placeholder="D:\Documents"
@@ -1004,11 +1043,11 @@ function FilesSection({ settings, onPatched, onPendingChange }) {
           />
           <SettingRow
             title="Display name"
-            htmlFor="files-share-label"
+            htmlFor={labelId}
             description="Optional. The folder's name is used otherwise."
             control={
               <input
-                id="files-share-label"
+                id={labelId}
                 value={draft.label}
                 disabled={saving}
                 placeholder="Documents"

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { frameOf } from './assert-frame.mjs';
 
 // The desk against a real engine: adding, moving, resizing, undoing, saving,
 // and finding the same arrangement after a reload. It runs on a disposable
@@ -121,6 +122,10 @@ try {
   // toolbar button. These helpers reach whichever is live.
   const deskOptions = {
     click: async () => {
+      // A fresh page asks which desktop this is and then starts its board again
+      // for that one. A menu opened before then would go with the first. The
+      // board is there but not to be seen while a window is up.
+      await page.locator('.desk-grid').waitFor({ state: 'attached' });
       await rightClickWallpaper(page);
       await page.getByRole('menu', { name: 'Desk options' }).waitFor();
     },
@@ -147,7 +152,14 @@ try {
 
   await page.goto(base + '/');
   await page.locator('.desk-grid').waitFor();
-  assert.deepEqual(await labels(page), ['Clock', 'Your apps', 'Running now', 'Needs you', 'Ask']);
+  // Nobody has arranged this desk and no app has said anything yet, so it is the
+  // day and a way to the apps.
+  assert.deepEqual(await labels(page), ['Today', 'Your apps']);
+  const today = page.getByRole('region', { name: 'Today', exact: true });
+  assert.match(
+    await today.getByRole('heading').innerText(),
+    new RegExp(await page.evaluate(() => new Date().toLocaleDateString([], { weekday: 'long' }))),
+  );
 
   // --- add a widget -------------------------------------------------------
   await add.click();
@@ -168,9 +180,10 @@ try {
   const system = page.getByRole('region', { name: 'System', exact: true });
   await system.focus();
   const before = (await geometry(page)).find((frame) => frame.label === 'System');
-  await page.keyboard.press('ArrowRight');
+  // It went into the free space at the right of the board, so the way to go is left.
+  await page.keyboard.press('ArrowLeft');
   const moved = (await geometry(page)).find((frame) => frame.label === 'System');
-  assert.ok(moved.left > before.left, `arrow key must move the widget: ${JSON.stringify(moved)}`);
+  assert.ok(moved.left < before.left, `arrow key must move the widget: ${JSON.stringify(moved)}`);
   await page.keyboard.press('Shift+ArrowDown');
   const grown = (await geometry(page)).find((frame) => frame.label === 'System');
   assert.ok(grown.height > moved.height, `Shift+arrow must resize: ${JSON.stringify(grown)}`);
@@ -343,15 +356,8 @@ try {
       `${name} threw on a server with nothing to show`,
     );
   }
-  // The clock is the one widget with no header: the time is its own heading.
-  assert.equal(
-    await page
-      .getByRole('region', { name: 'Clock', exact: true })
-      .locator('.vela-card-head')
-      .count(),
-    0,
-    'the clock should not label itself',
-  );
+  // The Today card has no such header: the date is its own heading.
+  assert.equal(await today.locator('.vela-card-head').count(), 0, 'the date is not labelled twice');
 
   await arrange.click();
   for (const [name] of EVERY_WIDGET) {
@@ -370,13 +376,12 @@ try {
   await page.locator('.desk-grid').waitFor();
   assert.deepEqual(
     await labels(page),
-    ['Clock', 'Needs you', 'Your apps', 'Ask'],
+    ['Today', 'Your apps'],
     'arranging the desktop board must not reflow the phone board',
   );
 
   // A long press is how a phone reaches Arrange mode.
-  const clock = page.getByRole('region', { name: 'Clock', exact: true });
-  const clockBox = await clock.boundingBox();
+  const pressBox = await today.boundingBox();
   await page.touchscreen.tap(1, 1).catch(() => {});
   await page.evaluate(
     ({ x, y }) => {
@@ -393,7 +398,7 @@ try {
         );
       event('pointerdown');
     },
-    { x: clockBox.x + 20, y: clockBox.y + 20 },
+    { x: pressBox.x + 20, y: pressBox.y + 20 },
   );
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: 4000 });
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -409,7 +414,7 @@ try {
     await arrange.click();
     await page.getByRole('button', { name: 'Done', exact: true }).waitFor();
     const overflow = await page.evaluate(() => {
-      const content = document.querySelector('.workspace-content');
+      const content = document.querySelector('.desk-board');
       const host = document.querySelector('.desk-grid');
       return {
         body: document.documentElement.scrollWidth - innerWidth,
@@ -495,14 +500,17 @@ try {
   // arrangement it expects.
   await page.goto(base + '/');
   await page.locator('.desk-grid').waitFor();
-  const appTile = '.desk-tiles .tile-card:has-text("Widget Fixture")';
+  const appTile = '.desk-tiles .desk-tile[aria-label="Open Widget Fixture"]';
   await page.locator(appTile).first().waitFor();
   await page.dragAndDrop(appTile, '.desk-grid', { targetPosition: { x: 40, y: 40 } });
-  await page.getByRole('region', { name: 'Sync', exact: true }).waitFor();
+  // An app's card says whose it is as well as what it is: two apps can both have
+  // a widget called Sync.
+  const widget = page.getByRole('region', { name: 'Widget Fixture: Sync', exact: true });
+  await widget.waitFor();
   assert.ok(await done.count(), 'dropping an app onto the board opens Arrange mode');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await arrange.waitFor();
-  await page.getByRole('region', { name: 'Sync', exact: true }).waitFor({ state: 'detached' });
+  await widget.waitFor({ state: 'detached' });
 
   // The desk offers one type per declared widget, grouped under the app.
   await page.goto(base + '/');
@@ -512,7 +520,6 @@ try {
   await library.getByRole('heading', { name: 'Widget Fixture', exact: true }).waitFor();
   await library.getByRole('button', { name: /^Sync/ }).click();
   await library.waitFor({ state: 'detached' });
-  const widget = page.getByRole('region', { name: 'Sync', exact: true });
   await widget.waitFor();
   // Rendered by the host, from the published summary, always naming the app.
   const text = await widget.innerText();
@@ -530,7 +537,7 @@ try {
   await library.waitFor();
   await library.getByRole('button', { name: /^This week/ }).click();
   await library.waitFor({ state: 'detached' });
-  const chart = page.getByRole('region', { name: 'This week', exact: true });
+  const chart = page.getByRole('region', { name: 'Widget Fixture: This week', exact: true });
   await chart.waitFor();
   const bars = chart.locator('.vela-bar');
   assert.equal(await bars.count(), 7, 'a chart draws one bar per published point');
@@ -548,7 +555,7 @@ try {
   await library.waitFor();
   await library.getByRole('button', { name: /^Ledger/ }).click();
   await library.waitFor({ state: 'detached' });
-  const ledger = page.getByRole('region', { name: 'Ledger', exact: true });
+  const ledger = page.getByRole('region', { name: 'Widget Fixture: Ledger', exact: true });
   await ledger.waitFor();
   assert.equal(await ledger.locator('.vela-kv-row').count(), 2);
   await ledger.getByText('Groceries').waitFor();
@@ -560,17 +567,29 @@ try {
   }
   assert.match(text, /73/);
   assert.match(text, /queued since 02:14/);
+
+  // What needs you is on the Today card and in the bell. It has a card of its
+  // own for anybody who wants the whole list on the desk.
+  await add.click();
+  await library.waitFor();
+  await library.getByRole('button', { name: /^Needs you/ }).click();
+  await library.waitFor({ state: 'detached' });
   await done.click();
   await arrange.waitFor();
 
-  // The rail raises its dot for the app that asked for attention. A rail app
-  // entry is a button that opens a window, not a link to the full-screen page,
-  // so it is found by the tip that names it.
-  const railDot = () =>
-    page
-      .locator('.rail .rail-item')
-      .filter({ has: page.locator('.rail-tip', { hasText: 'Widget Fixture' }) })
-      .locator('.rail-dot');
+  // The rail raises its dot for the app that asked for attention, once that app
+  // is on the rail. A rail app entry is a button that opens a window, not a link
+  // to the full-screen page, so it is found by the tip that names it.
+  const railItem = page
+    .locator('.rail .rail-item')
+    .filter({ has: page.locator('.rail-tip-name:text-is("Widget Fixture")') });
+  const railDot = () => railItem.locator('.rail-dot');
+  await page.locator('.rail').getByRole('button', { name: 'All apps' }).click();
+  await page.locator('.launch-tile', { hasText: 'Widget Fixture' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin to rail' }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('.apps-overlay').waitFor({ state: 'detached' });
+  await railItem.waitFor();
   await page.reload();
   await page.locator('.desk-grid').waitFor();
   await railDot().waitFor({ timeout: 5000 });
@@ -604,9 +623,17 @@ try {
   );
   const flaggedRow = needsYou.locator('.vela-row', { hasText: 'Widget Fixture' });
   await flaggedRow.waitFor();
+  // The Today card says the first of it, and the bell counts it.
+  await today.locator('.desk-needs').waitFor();
+  const bell = page.locator('.topbar').getByRole('button', { name: /^Notifications/ });
+  const counted = async () =>
+    Number((await bell.getAttribute('aria-label')).match(/\d+/)?.[0] || 0);
+  const asking = await counted();
+  assert.ok(asking >= 1, 'the bell counts what needs somebody');
   await flaggedRow.getByRole('button', { name: 'Later', exact: true }).click();
   await flaggedRow.waitFor({ state: 'detached' });
   await railDot().waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await counted(), asking - 1, 'and the bell agrees at once');
 
   const afterLater = await page.evaluate(async () => {
     const session = await fetch('/api/session', { headers: { 'X-Vela-Bootstrap': '1' } });
@@ -662,11 +689,11 @@ try {
   assert.deepEqual(removed.widgets, []);
   await page.reload();
   await page.locator('.desk-grid').waitFor();
-  assert.ok(!(await labels(page)).includes('Sync'), await labels(page));
+  assert.ok(!(await labels(page)).some((label) => label.startsWith('Widget Fixture')));
 
   // --- the phone board and Personalise ------------------------------------
-  // The phone board is its own seeded board: the time, what needs you, the app
-  // grid and Ask.
+  // The phone board is its own board. Nobody has arranged that one, so it is
+  // still laid out from what there is, which is nothing from any app again.
   for (const size of [
     { width: 320, height: 720, phone: true },
     { width: 390, height: 844, phone: true },
@@ -681,21 +708,18 @@ try {
     const names = await labels(page);
     assert.deepEqual(
       names,
-      size.phone
-        ? ['Clock', 'Needs you', 'Your apps', 'Ask']
-        : ['Clock', 'Your apps', 'Running now', 'Needs you', 'Ask'],
+      size.phone ? ['Today', 'Your apps'] : ['Today', 'Your apps', 'Needs you'],
       `the board at ${size.width}x${size.height}`,
     );
     // Removing the app clears its alert. The earlier health sweep still applies
     // on the phone, even when this machine reported a failing check.
     if (size.phone) {
-      await needsYou
-        .getByText(failing ? 'Health check' : 'Everything’s running.', { exact: true })
-        .waitFor();
+      assert.equal(await today.locator('.desk-needs').count(), failing ? 1 : 0);
+    } else {
       assert.equal(await needsYou.locator('.vela-row').count(), failing ? 1 : 0);
     }
     const overflow = await page.evaluate(() => {
-      const content = document.querySelector('.workspace-content');
+      const content = document.querySelector('.desk-board');
       return {
         body: document.documentElement.scrollWidth - innerWidth,
         content: content.scrollWidth - content.clientWidth,
@@ -709,17 +733,17 @@ try {
 
   // --- the status strip ---------------------------------------------------
 
-  // One line along the bottom of the board, drawn from what the server can
-  // actually report. It says how this server can be reached, which on a test
-  // fixture bound to loopback is "Local", and it never shows a placeholder for
-  // something it does not have.
+  // One line in the corner of the desk, drawn from what the server can actually
+  // report. It says who can reach this server, which on a test fixture bound to
+  // loopback is this computer, and it never shows a placeholder for something it
+  // does not have.
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(base + '/');
   await page.locator('.desk-grid').waitFor();
-  const strip = page.getByRole('status', { name: 'This server' });
+  const strip = page.getByRole('group', { name: 'This server' });
   await strip.waitFor();
+  await strip.getByText('This computer only').waitFor();
   const stripText = await strip.innerText();
-  assert.match(stripText, /Local|LAN only|HTTPS/, `connection mode in: ${stripText}`);
   assert.doesNotMatch(stripText, /undefined|NaN|—/, `the strip invents nothing: ${stripText}`);
 
   // It is the board's own line, so arranging puts it away rather than leaving
@@ -744,17 +768,19 @@ try {
   };
   const settingsWindow = page.locator('.window-frame', { has: page.locator('.settings-window') });
   const sheet = page.locator('#settings-appearance');
+  // It goes at the press, and the server is told as it goes. The page is loaded
+  // again right after, sooner than anybody could, so this waits for the answer.
   const closeSheet = async () => {
+    const told = page.waitForResponse((response) => response.request().method() === 'DELETE');
     await settingsWindow.getByRole('button', { name: 'Close Settings', exact: true }).click();
     await settingsWindow.waitFor({ state: 'detached' });
+    await told;
   };
   await personalise.click();
   await sheet.waitFor();
   assert.equal(await settingsWindow.count(), 1, 'Personalise opens the Settings window');
   const wallpaperOf = () =>
-    page.evaluate(
-      () => getComputedStyle(document.querySelector('.shell'), '::before').backgroundImage,
-    );
+    page.evaluate(() => getComputedStyle(document.querySelector('.workspace')).backgroundImage);
   assert.match(await wallpaperOf(), /wallpapers\/choroni\.jpg/);
 
   // --- Theme: a real repaint, held across a reload, with no flash ----------
@@ -815,7 +841,8 @@ try {
     pickedGround,
     'the chosen theme must paint before the dashboard mounts',
   );
-  await page.locator('.desk-grid').waitFor();
+  // The Settings window is still open, and the desk steps back behind it.
+  await settingsWindow.waitFor();
   assert.equal(await ground(), pickedGround, 'the theme survived the reload');
 
   // An app window asking for a dark title bar under a light base gets *this*
@@ -952,7 +979,7 @@ try {
 
   // Removing the theme in use falls back to the stock look without a reload.
   await page.reload();
-  await page.locator('.desk-grid').waitFor();
+  await settingsWindow.waitFor();
   await personalise.click();
   await sheet.waitFor();
   assert.equal(await ground(), importedGround, 'the imported theme survived the reload');
@@ -992,6 +1019,8 @@ try {
   await page.waitForFunction(() => document.body.dataset.deskWallpaper === 'paramo');
   assert.match(await wallpaperOf(), /wallpapers\/paramo\.jpg/);
   assert.equal(await page.evaluate(() => document.body.dataset.deskTone), 'dark');
+  // The frame around it is the same picture, from the small copy of it.
+  assert.match((await frameOf(page)).picture, /wallpapers\/thumbs\/paramo\.jpg/);
 
   // Daily is a standing choice, not a picture: it stays selected while the id
   // underneath it follows the date.
@@ -1027,10 +1056,10 @@ try {
     };
   }, '2026-04-08T10:00:00');
   await dated.goto(base + '/');
-  await dated.locator('.desk-grid').waitFor();
-  // The board draws before the stored preferences arrive, so the flags start at
-  // the default and settle a moment later. Waiting for the stored choice is what
-  // makes the picture underneath it worth asserting.
+  await dated.locator('.desk-grid').waitFor({ state: 'attached' });
+  // The board draws before the stored preferences arrive, and the picture comes
+  // with them. Waiting for the stored choice is what makes the picture underneath
+  // it worth asserting.
   await dated.waitForFunction(() => document.body.dataset.deskChoice === 'daily');
   assert.equal(
     await dated.evaluate(() => document.body.dataset.deskWallpaper),
@@ -1061,11 +1090,11 @@ try {
   assert.equal(
     await page.evaluate(() => document.body.dataset.deskDim),
     'on',
-    'dimming is on until it is turned off',
+    'darkening at night is on until it is turned off',
   );
-  await sheet.getByLabel('Dim the wallpaper').uncheck();
+  await sheet.getByLabel('Darken at night').uncheck();
   await page.waitForFunction(() => document.body.dataset.deskDim === 'off');
-  await sheet.getByLabel('Dim the wallpaper').check();
+  await sheet.getByLabel('Darken at night').check();
 
   // Ask is a widget like any other, added and removed from the board, so
   // Appearance offers no switch for it.

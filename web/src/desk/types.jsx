@@ -1,11 +1,10 @@
 // The widget types Vela itself provides.
 //
-// A type ships only when its data source exists. Money, Meals, Photos,
-// Paperless and weather appear in the mockups; none of them has a source on
-// the host, so none of them is here. App-owned widgets arrive
+// A type ships only when its data source exists. App-owned widgets arrive
 // through the manifest instead — see `registry.js`.
 import {
   Archive,
+  CalendarBlank,
   ChatTeardropDots,
   Clock,
   HardDrives,
@@ -20,6 +19,7 @@ import AskWidget from './widgets/AskWidget.jsx';
 import HealthWidget from './widgets/HealthWidget.jsx';
 import NeedsYouWidget from './widgets/NeedsYouWidget.jsx';
 import RunningWidget from './widgets/RunningWidget.jsx';
+import TodayWidget from './widgets/TodayWidget.jsx';
 import {
   BackupsWidget,
   FlowsWidget,
@@ -38,9 +38,13 @@ import WidgetCard from './widgets/WidgetCard.jsx';
  * `WidgetFrame` draws nothing at all, so this is what tells you which card is
  * which -- and it scrolls and wraps with the body, as the mockup's does.
  *
- * `bare` is for a widget that is its own heading. The clock is the only one:
- * the time is the content, and a row reading "Clock" above it would be saying
- * what the reader can already see.
+ * `bare` is for a widget that is its own heading. The time and the date are
+ * content, and a row reading "Clock" above one would be saying what the reader
+ * can already see.
+ *
+ * `flush` is for a widget whose rows run to the edges of its card. `hug` says
+ * the same of one that is a single row of something, and that it is only as tall
+ * as what is in it, so the picture shows below.
  */
 function withCard({ tone = 'accent', bare = false, render: Render }) {
   if (bare) return Render;
@@ -58,6 +62,20 @@ function withCard({ tone = 'accent', bare = false, render: Render }) {
 }
 
 const CORE_WIDGETS = [
+  {
+    id: 'today',
+    name: 'Today',
+    icon: CalendarBlank,
+    cat: 'Vela',
+    desc: 'The date, what your apps have on today, and what needs you',
+    w: 2,
+    h: 2,
+    min: [2, 1],
+    defaultCfg: {},
+    bare: true,
+    flush: true,
+    render: TodayWidget,
+  },
   {
     id: 'clock',
     name: 'Clock',
@@ -83,7 +101,9 @@ const CORE_WIDGETS = [
     h: 2,
     min: [2, 1],
     defaultCfg: {},
-    tone: 'accent',
+    // It draws its own heading, because a single row of apps has none.
+    bare: true,
+    hug: (widget) => widget.h === 1,
     render: AppsWidget,
   },
   {

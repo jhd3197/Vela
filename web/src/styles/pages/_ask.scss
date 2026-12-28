@@ -633,16 +633,10 @@
   .tool-label {
     display: none;
   }
-  .ask-main .workspace-header .searchbox-compact {
-    display: none;
-  }
   .ask-main .workspace-header {
     border-bottom-color: transparent;
     background: transparent;
     backdrop-filter: none;
-  }
-  .ask-workspace {
-    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
   /* One rounded field: mention, text and send on a single line that grows
      with the draft. */

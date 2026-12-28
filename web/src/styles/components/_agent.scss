@@ -330,12 +330,12 @@
 
 /* A desktop that is not in front of you, saying something is happening there.
    Colour alone never carries it: the accessible name says it too. */
-.rail-desktop-badge {
+.desktop-switcher-badge {
   border-radius: 999px;
   height: 8px;
   position: absolute;
-  right: 8px;
-  top: 8px;
+  right: 2px;
+  top: 3px;
   width: 8px;
 
   &[data-kind='working'] {

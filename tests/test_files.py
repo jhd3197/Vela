@@ -11,7 +11,6 @@ after thirty days, uploads stop at the cap, and a read-only share refuses every
 change. Everything uses disposable directories.
 """
 import json
-import os
 import shutil
 import tempfile
 import time
@@ -528,6 +527,38 @@ class FilesApiTests(unittest.TestCase):
         events = [call.args[1].split()[0] for call in audited.call_args_list]
         self.assertEqual(events, ["mkdir", "upload", "rename", "delete"])
         self.assertTrue(all(call.args[0] == "files" for call in audited.call_args_list))
+
+    def test_remove_one_of_two_offline_shares_after_a_device_move(self):
+        def save(shares):
+            return self.client.patch(
+                "/api/settings", headers=self.hub, json={"files": {"shares": shares}}
+            )
+
+        def current():
+            return self.client.get("/api/settings", headers=self.hub).json()["files"]["shares"]
+
+        photos = self.root / "photos"
+        photos.mkdir()
+        share = {"id": "photos", "path": str(photos), "writable": False}
+        self.assertEqual(save([*current(), share]).status_code, 200)
+        docs, pictures = current()
+        self.share.rename(self.root / "old-docs")
+        photos.rename(self.root / "old-photos")
+
+        # Retaining a disconnected folder cannot change its path or permissions.
+        for changed in ({"writable": True}, {"path": docs["path"]}):
+            self.assertEqual(save([{**pictures, **changed}]).status_code, 422)
+        self.assertEqual(current(), [docs, pictures])
+
+        removed = save([pictures])
+        self.assertEqual(removed.status_code, 200, removed.text)
+        self.assertEqual(current(), [pictures])
+        shares = self.client.get("/api/files", headers=self.hub).json()["shares"]
+        self.assertEqual(shares, [{**pictures, "reachable": False}])
+        self.assertEqual(save([]).status_code, 200)
+        default = self.client.get("/api/files", headers=self.hub).json()["shares"]
+        self.assertEqual([share["id"] for share in default], ["downloads"])
+        self.assertTrue((self.root / "old-docs/notes/todo.txt").is_file())
 
     def test_a_bad_share_configuration_is_refused(self):
         refused = self.client.patch(

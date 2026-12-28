@@ -155,6 +155,17 @@ try {
       .locator('.group-row')
       .filter({ hasText: `Reading ${viewport.width}` })
       .click();
+    const phoneHandoff = page.getByRole('dialog').locator('.website-phone-handoff');
+    await phoneHandoff.getByText(`Get Reading ${viewport.width} on your phone`).waitFor();
+    assert.equal(await phoneHandoff.getByLabel('Website address').inputValue(), service + '/');
+    assert.equal(
+      await phoneHandoff.locator('svg title').textContent(),
+      `Scan to open Reading ${viewport.width} on your phone`,
+    );
+    assert.equal(
+      await phoneHandoff.getByRole('link', { name: 'Open website' }).getAttribute('href'),
+      service + '/',
+    );
     await page.getByRole('dialog').getByRole('button', { name: 'Open', exact: true }).click();
     const appUrl = page.url();
     const frame = page.frameLocator('iframe').frameLocator('iframe');

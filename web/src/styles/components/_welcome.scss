@@ -101,6 +101,30 @@
   overflow: hidden;
   line-height: 0;
 }
+
+.website-phone-handoff > p {
+  color: var(--text-dim);
+  line-height: 1.55;
+}
+
+.website-phone-qr {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.website-phone-qr svg {
+  flex: none;
+  background: white;
+  border-radius: 8px;
+}
+
+.website-phone-handoff .phone-link-label {
+  margin-top: var(--space-5);
+}
 .welcome-handoff h3,
 .welcome-network h3,
 .phone-instructions h3 {

@@ -39,9 +39,7 @@ export default function AskWidget() {
             <span className="desk-ask-title">{latest.title || 'Untitled conversation'}</span>
             {latest.preview ? <span className="desk-ask-line">{latest.preview}</span> : null}
           </button>
-        ) : (
-          <DeskEmpty>Ask anything…</DeskEmpty>
-        )}
+        ) : null}
       </div>
       <form className="desk-ask-form" onSubmit={submit}>
         <input

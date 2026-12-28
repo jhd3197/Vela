@@ -1,10 +1,11 @@
 // tokens: spacing
-/* ---------- The global top bar ---------- */
+/* ---------- The top bar ---------- */
 
-// A translucent strip across the top of the workspace, beside the rail, which
-// runs the full height of the window. Its height is a token because the shell's rows and the
-// window work area are measured against it: a bar that grew without the rest
-// knowing would push the desk's windows off the bottom of the screen.
+// The top of the frame, in the same material as the rail beside it, so it draws
+// no ground and no line of its own. That material is a picture (see `.shell`),
+// so what is written on it is written in `--text`: a dimmer ink would be lost
+// over some of them. Its height is a token because a window's bar is exactly as
+// tall: when one fills the stage it takes this one's place.
 //
 // Nothing here writes a stacking number. The bar and its menus take their
 // places from the scale in `styles/_layers.scss`, which exists because the
@@ -18,23 +19,23 @@
   min-height: 0;
   position: relative;
   overflow: hidden;
+  background: var(--bg);
 }
 
+/* Search is in the middle of the stage whatever stands beside it, so the two
+   sides are equal until one of them runs out of room. */
 .topbar {
-  --topbar-h: 36px;
   position: relative;
   z-index: var(--layer-topbar);
   flex: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: var(--space-4);
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) var(--space-5) 0 var(--space-5);
-  background: var(--bg-header);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--border);
+  padding: env(safe-area-inset-top) var(--space-5) 0 0;
   font-size: var(--text-xs);
-  color: var(--text-dim);
+  color: var(--text);
 }
 
 .topbar-lead {
@@ -46,9 +47,7 @@
 
 .topbar-name {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: -0.01em;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -66,29 +65,24 @@
   background: none;
   font-family: inherit;
   font-size: 12.5px;
-  color: var(--text-dim);
-  padding: var(--space-1) var(--space-3);
-  border-radius: 6px;
+  color: inherit;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    color 140ms ease,
-    background 140ms ease;
+  transition: background 140ms ease;
 }
 
 .topbar-menu:hover,
 .topbar-menu.is-open {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-/* The right rail. `margin-left: auto` rather than a spacer element: the bar
-   deliberately centres nothing, so there is no middle zone to hold open. */
-.topbar-rail {
-  margin-left: auto;
+.topbar-side {
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 2px;
   min-width: 0;
 }
 
@@ -96,11 +90,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  margin-right: var(--space-2);
 }
 
 /* One item an app published. It is a button because the one thing it does is
    raise that app's window; it is never a link, and it never carries an app's
-   own colour — `tone` names a role and the tokens answer it. */
+   own colour — `tone` names a role and the tokens answer it. The mark wears the
+   role's colour and the words never do, and because those colours are tuned for
+   a card, an item that has a tone brings a card with it. */
 .topbar-status {
   display: inline-flex;
   align-items: center;
@@ -109,30 +106,49 @@
   background: none;
   font-family: inherit;
   font-size: 12px;
-  color: var(--text-dim);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 6px;
+  color: inherit;
+  padding: var(--space-2) var(--space-2);
+  border-radius: 7px;
   cursor: pointer;
   max-width: 132px;
-  transition:
-    color 140ms ease,
-    background 140ms ease;
+  transition: background 140ms ease;
 }
 
 .topbar-status:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.topbar-status.is-positive {
+.topbar-status.is-positive,
+.topbar-status.is-caution,
+.topbar-status.is-critical {
+  background: var(--bg-card);
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 8%, var(--bg-card));
+  }
+}
+
+.topbar-status-mark {
+  flex: none;
+}
+
+/* An item that shows no icon still has a tone to tell. */
+span.topbar-status-mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.is-positive > .topbar-status-mark {
   color: var(--green);
 }
 
-.topbar-status.is-caution {
+.is-caution > .topbar-status-mark {
   color: var(--amber);
 }
 
-.topbar-status.is-critical {
+.is-critical > .topbar-status-mark {
   color: var(--red);
 }
 
@@ -142,18 +158,66 @@
   white-space: nowrap;
 }
 
-.topbar-clock {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
-  white-space: nowrap;
-  padding-left: var(--space-1);
+.topbar .icon-btn {
+  color: inherit;
 }
 
-/* The bar keeps search behind an icon so the field does not hold a column
-   open in a strip 36 pixels tall. Opened, it floats in the middle of the
-   workspace just under the bar, where the desk's own field sits, and over the
-   content rather than pushing it down. The bar is the anchor, not the icon. */
+.topbar .icon-btn:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.topbar-clock {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: var(--space-3);
+}
+
+/* The field itself: small, and in the frame's own material, until it is used.
+   Then it opens out, because its results are as wide as it is. It stays open
+   while they are showing, or it would close under the one being pressed. */
+.topbar > .searchbox {
+  width: 208px;
+  height: 28px;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border-color: transparent;
+  border-radius: 14px;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
+  transition:
+    width var(--motion-base) ease,
+    background var(--motion-base) ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+  }
+
+  &:focus-within,
+  &:has(> .search-pop) {
+    width: 400px;
+    border-color: var(--accent-line);
+    background: var(--bg-card);
+  }
+
+  input {
+    font-size: 12.5px;
+  }
+
+  input::placeholder {
+    color: var(--text-dim);
+  }
+
+  .searchbox-kbd {
+    border: none;
+    color: var(--text-dim);
+    font-family: inherit;
+  }
+}
+
+/* Folded behind its icon, the field opens in the middle of the stage under the
+   bar, over the content rather than pushing it down. The bar is the anchor, not
+   the icon. */
 .topbar .searchbox-compact {
   position: static;
 }
@@ -165,6 +229,7 @@
   width: min(560px, calc(100% - var(--space-8)));
   transform: translateX(-50%);
   animation: topbar-search-in var(--motion-base) ease-out;
+  color: var(--text);
 
   .searchbox {
     height: 46px;
@@ -181,5 +246,113 @@
   from {
     opacity: 0;
     transform: translate(-50%, -6px);
+  }
+}
+
+/* A window fills the stage and its bar stands here instead. What is left of
+   this one is its right-hand side, laid beside that window's three controls.
+   The rest lets the pointer through to the bar underneath, which is what gets
+   dragged, double-clicked and right-clicked. */
+.topbar.is-over-window {
+  display: flex;
+  justify-content: flex-end;
+  /* Three controls of 32px, the gaps between them and the bar's own edge. */
+  padding-right: 108px;
+
+  /* An app's own page has two. */
+  body[data-stage='page'] & {
+    padding-right: 74px;
+  }
+
+  color: var(--on-wall);
+  pointer-events: none;
+
+  .topbar-side,
+  .searchbox-compact {
+    pointer-events: auto;
+  }
+
+  /* On an app's colour an item keeps its icon and its words, in the ink that
+     reads there. */
+  .topbar-status {
+    color: inherit;
+    background: none;
+  }
+
+  .topbar-status-mark {
+    color: inherit;
+  }
+
+  .btn-icon {
+    border-color: transparent;
+    background: none;
+    color: inherit;
+  }
+
+  /* Its ring is the frame's colour, and here the ground is the app's. */
+  .notif-badge {
+    box-shadow: none;
+  }
+
+  .btn-icon:hover,
+  .icon-btn:hover,
+  .topbar-status:hover,
+  .topbar-menu:hover,
+  .topbar-menu.is-open {
+    background: rgba(var(--on-wall-rgb), 0.16);
+  }
+}
+
+/* ---------- The desktop switcher ---------- */
+
+.desktop-switcher {
+  position: relative;
+  flex: none;
+}
+
+.desktop-switcher-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 200px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.desktop-switcher-button:hover,
+.desktop-switcher-button.is-open {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+
+.desktop-switcher-button > svg {
+  flex: none;
+}
+
+.desktop-switcher-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- On a phone ---------- */
+
+.topbar-phone {
+  display: flex;
+  gap: var(--space-2);
+  padding-inline: var(--space-1) var(--space-3);
+
+  > .searchbox {
+    height: 36px;
+    border-radius: 18px;
+    max-width: none;
   }
 }

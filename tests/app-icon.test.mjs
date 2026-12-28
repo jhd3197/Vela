@@ -7,10 +7,13 @@ import {
   CATEGORY_MARKS,
 } from "../web/src/appArtworkKey.js";
 import {
+  contrast,
   parseColor,
-  toOklch,
-  tileTones,
   tileColor,
+  tileTones,
+  toneStyle,
+  toOklch,
+  windowTones,
 } from "../web/src/appTint.js";
 
 test("an app with its own artwork keeps it, whatever its category says", () => {
@@ -125,56 +128,79 @@ test("colours are read from hex and rgb, and refused otherwise", () => {
   }
 });
 
-test("tile tones normalise lightness so every app carries the same weight", () => {
-  // These are the colours the first-party apps actually declare. They differ
-  // in lightness by a lot, which is what used to make some tiles wash out.
-  const declared = [
-    "#7c4dee",
-    "#9184d9",
-    "#2bb6d8",
-    "#21a377",
-    "#75798c",
-    "#8b5cf6",
-    "#a59c8b",
-  ];
-  const marks = declared.map(
-    (color) => toOklch(parseColor(tileTones(color).mark)).L,
-  );
-  const washes = declared.map(
-    (color) => toOklch(parseColor(tileTones(color).wash)).L,
-  );
-  const spread = (values) => Math.max(...values) - Math.min(...values);
+// The colours the first-party apps declare, plus the two a rule has to exist
+// for: Travel's yellow, which white cannot be read on, and a grey.
+const DECLARED = [
+  "#7c4dee",
+  "#9184d9",
+  "#2bb6d8",
+  "#21a377",
+  "#f2b705",
+  "#75798c",
+  "#8b5cf6",
+  "#a59c8b",
+  "#1f2a5c",
+];
 
-  assert.ok(
-    spread(declared.map((c) => toOklch(parseColor(c)).L)) > 0.1,
-    "inputs vary in lightness",
-  );
-  assert.ok(
-    spread(marks) < 0.03,
-    `marks should land together, spread was ${spread(marks)}`,
-  );
-  assert.ok(
-    spread(washes) < 0.03,
-    `washes should land together, spread was ${spread(washes)}`,
-  );
-  // The mark must stay darker than its ground in light mode, and lighter in dark mode.
-  for (const color of declared) {
-    const tones = tileTones(color);
-    assert.ok(
-      toOklch(parseColor(tones.mark)).L < toOklch(parseColor(tones.wash)).L,
-    );
-    assert.ok(
-      toOklch(parseColor(tones.markDark)).L >
-        toOklch(parseColor(tones.washDark)).L,
-    );
+test("a tile is the app's own colour, with a mark that can be seen on it", () => {
+  // Dark enough for white already: the colour is used exactly as declared.
+  assert.deepEqual(tileTones("#7c4dee"), { tile: "#7c4dee", ink: "#ffffff" });
+  assert.deepEqual(tileTones("#1f2a5c"), { tile: "#1f2a5c", ink: "#ffffff" });
+
+  // A yellow keeps its colour and takes a dark mark. Darkened until white could
+  // be read on it, it would be a brown nobody chose.
+  const travel = tileTones("#f2b705");
+  assert.equal(travel.tile, "#f2b705");
+  assert.notEqual(travel.ink, "#ffffff");
+
+  // A middling one is deepened, and only as far as it takes: same hue, and
+  // still recognisably the colour that was declared.
+  const health = tileTones("#2bb6d8");
+  assert.equal(health.ink, "#ffffff");
+  const [before, after] = [toOklch(parseColor("#2bb6d8")), toOklch(parseColor(health.tile))];
+  assert.ok(after.L < before.L && before.L - after.L < 0.12, "deepened a little");
+  assert.ok(Math.abs(after.h - before.h) < 0.06, "the hue is what identifies the app");
+
+  // A mark is found by its shape, so it is held to 3:1 as graphics are.
+  for (const color of DECLARED) {
+    const { tile, ink } = tileTones(color);
+    assert.ok(contrast(tile, ink) >= 3, `${color}: ${contrast(tile, ink).toFixed(2)}:1`);
   }
 });
 
+test("window tones normalise lightness so every bar carries the same text", () => {
+  // Apps choose colours that differ in lightness as much as in hue, and one
+  // white title has to be readable in all of them.
+  const spread = (name) => {
+    const all = DECLARED.map((color) => toOklch(parseColor(windowTones(color)[name])).L);
+    return Math.max(...all) - Math.min(...all);
+  };
+  for (const name of ["frame", "bar", "mark", "frameDark", "barDark", "markDark"]) {
+    assert.ok(spread(name) < 0.03, `${name} should land together, spread was ${spread(name)}`);
+  }
+  for (const color of DECLARED) {
+    const tones = windowTones(color);
+    // In front the title is white on the deep frame, in both themes. Behind it
+    // is written in the app's own colour on a quieter bar. All of it is text.
+    const pairs = [
+      [tones.frame, "#ffffff"],
+      [tones.frameDark, "#ffffff"],
+      [tones.bar, tones.mark],
+      [tones.barDark, tones.markDark],
+    ];
+    for (const [ground, ink] of pairs) {
+      const ratio = contrast(ground, ink);
+      assert.ok(ratio >= 4.5, `${color}: ${ink} on ${ground} is ${ratio.toFixed(2)}:1`);
+    }
+  }
+  assert.equal(windowTones("nonsense"), null);
+});
+
 test("tones stay inside sRGB instead of clipping to neon", () => {
-  // Pale cyan and green at the wash lightness do not exist in sRGB. Chroma has
-  // to come down; clipping the channels instead is what made them glow.
+  // Pale cyan and green at a quiet bar's lightness do not exist in sRGB. Chroma
+  // has to come down; clipping the channels instead is what made them glow.
   for (const color of ["#2bb6d8", "#21a377", "#00ff00", "#ff0000"]) {
-    for (const tone of Object.values(tileTones(color))) {
+    for (const tone of [...Object.values(tileTones(color)), ...Object.values(windowTones(color))]) {
       const rgb = parseColor(tone);
       assert.ok(rgb, `${tone} should parse`);
       assert.ok(
@@ -184,45 +210,35 @@ test("tones stay inside sRGB instead of clipping to neon", () => {
     }
   }
   // A grey app stays grey: chroma is capped, never invented.
-  const grey = tileTones("#75798c");
   assert.ok(
-    toOklch(parseColor(grey.mark)).C < 0.04,
+    toOklch(parseColor(windowTones("#75798c").frame)).C < 0.04,
     "a grey app must not become colourful",
   );
 });
 
-// The brand palette, checked as numbers rather than trusted as hex. An app that
-// declares no colour of its own is drawn in Vela's violet, so that default has
-// to clear the same contrast bar every other tile does — in both themes.
+test("a window's tones reach the stylesheet as custom properties", () => {
+  const style = toneStyle("#7c4dee");
+  assert.deepEqual(Object.keys(style).sort(), [
+    "--tone-bar",
+    "--tone-bar-dark",
+    "--tone-frame",
+    "--tone-frame-dark",
+    "--tone-mark",
+    "--tone-mark-dark",
+  ]);
+  assert.equal(style["--tone-frame"], windowTones("#7c4dee").frame);
+  assert.equal(toneStyle(null), undefined);
+});
+
+// The brand palette, checked as numbers rather than trusted as hex. Vela's
+// violet is what its own tools and a new project start from, so it has to clear
+// the same contrast bar every other tile does.
 const DEFAULT_APP_COLOR = "#7b4dff";
 
-function relativeLuminance(color) {
-  const channel = (value) =>
-    value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  const [r, g, b] = parseColor(color).map(channel);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a, b) {
-  const [high, low] = [relativeLuminance(a), relativeLuminance(b)].sort(
-    (x, y) => y - x,
-  );
-  return (high + 0.05) / (low + 0.05);
-}
-
-test("the default app tint stays readable on its own tile in both themes", () => {
-  const tones = tileTones(DEFAULT_APP_COLOR);
-  assert.ok(tones, "the default colour must produce tones");
-  // 4.5:1 is the bar for text; a tile's mark is held to it because the mark is
-  // often a letter rather than a glyph.
-  assert.ok(
-    contrast(tones.mark, tones.wash) >= 4.5,
-    `light tile contrast was ${contrast(tones.mark, tones.wash).toFixed(2)}:1`,
-  );
-  assert.ok(
-    contrast(tones.markDark, tones.washDark) >= 4.5,
-    `dark tile contrast was ${contrast(tones.markDark, tones.washDark).toFixed(2)}:1`,
-  );
+test("the default app tint stays readable on its own tile", () => {
+  const { tile, ink } = tileTones(DEFAULT_APP_COLOR);
+  // 4.5:1 is the bar for text, and a connected service's mark is a letter.
+  assert.ok(contrast(tile, ink) >= 4.5, `contrast was ${contrast(tile, ink).toFixed(2)}:1`);
 });
 
 test("the accent Vela writes text in clears 4.5:1 on the surface behind it", () => {

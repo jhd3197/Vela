@@ -94,6 +94,11 @@ export function useWidgetTypes(apps, appRender) {
           h,
           min: [1, 1],
           defaultCfg: {},
+          // Two apps can both have a widget called Today, and so can Vela.
+          title: () =>
+            !declared.name || declared.name === app.name
+              ? app.name
+              : `${app.name}: ${declared.name}`,
           app,
           widgetId: declared.id,
           layout: declared.layout,

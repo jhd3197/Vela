@@ -15,37 +15,33 @@ export const MAX_WIDGETS_PER_BOARD = 40;
 const widget = (i, type, x, y, w, h, cfg = {}) => ({ i, type, x, y, w, h, cfg });
 
 /**
- * What a desk looks like before anyone arranges it: the apps the user has,
- * the time, what is running, and a way in to Ask. Every seeded widget draws
- * data Vela already has.
+ * What a desk looks like before anyone arranges it, when there is no asking:
+ * what today holds, and the apps. The server lays the real one out, because it
+ * knows which apps have something to show; this is what `default_boards()` in
+ * `vela/desk.py` answers when none of them does.
  */
 export function defaultBoards() {
   return {
     version: BOARD_VERSION,
     desktop: {
       cols: DESKTOP_COLS,
-      // A board that fills the width with no gaps: the time and what is running
-      // down the left, the app grid and Ask filling the rest, and the things
-      // that need you filling the bottom-left. Only widgets that always have
-      // something real to show are seeded — volumes and the like are opt-in.
-      widgets: [
-        widget('w1', 'clock', 0, 0, 2, 1),
-        widget('w2', 'apps', 2, 0, 4, 2),
-        widget('w3', 'running', 0, 1, 2, 1),
-        widget('w4', 'needs-you', 0, 2, 2, 2),
-        widget('w5', 'ask', 2, 2, 4, 2),
-      ],
+      widgets: [widget('w1', 'today', 0, 0, 2, 1), widget('w2', 'apps', 2, 0, 2, 1)],
+      arranged: false,
     },
     phone: {
       cols: PHONE_COLS,
-      widgets: [
-        widget('w1', 'clock', 0, 0, 2, 1),
-        widget('w2', 'needs-you', 0, 1, 2, 1),
-        widget('w3', 'apps', 0, 2, 2, 3),
-        widget('w4', 'ask', 0, 5, 2, 1),
-      ],
+      widgets: [widget('w1', 'today', 0, 0, 2, 1), widget('w2', 'apps', 0, 1, 2, 2)],
+      arranged: false,
     },
   };
+}
+
+/**
+ * Has somebody arranged this board? One that nobody has is laid out by the
+ * server from the installed apps, and goes on being until its first save.
+ */
+export function isArranged(boards, key) {
+  return boards?.[key]?.arranged !== false;
 }
 
 /** The column count a board claims, falling back to the one its key implies. */
@@ -60,13 +56,37 @@ export function widgetsOf(boards, key) {
   return Array.isArray(list) ? list : [];
 }
 
-/** Replace one board's widgets, leaving the other board untouched. */
+/**
+ * Replace one board's widgets, leaving the other board untouched. This is what
+ * arranging a board is, so from here on it is somebody's own.
+ */
 export function withWidgets(boards, key, widgets) {
   return {
     ...boards,
     version: BOARD_VERSION,
-    [key]: { ...(boards?.[key] || {}), cols: colsOf(boards, key), widgets },
+    [key]: { ...(boards?.[key] || {}), cols: colsOf(boards, key), widgets, arranged: true },
   };
+}
+
+/** Give one board back to be laid out from the installed apps. */
+export function withoutArrangement(boards, key) {
+  return { ...boards, [key]: { ...(boards?.[key] || {}), arranged: false } };
+}
+
+/**
+ * Both boards as a save sends them. A board nobody arranged goes without its
+ * widgets: a save carries both, and arranging one is not a decision about the
+ * other.
+ */
+export function boardsToSave(boards) {
+  const out = { version: BOARD_VERSION };
+  for (const key of BOARD_KEYS) {
+    out[key] = {
+      cols: colsOf(boards, key),
+      widgets: isArranged(boards, key) ? widgetsOf(boards, key) : null,
+    };
+  }
+  return out;
 }
 
 const isGeometry = (value) => Number.isInteger(value) && value >= 0;
@@ -123,7 +143,11 @@ export function repairBoards(boards, knownTypes) {
   const out = { version: BOARD_VERSION };
   for (const key of BOARD_KEYS) {
     const cols = colsOf(boards, key);
-    out[key] = { cols, widgets: repairBoard(widgetsOf(boards, key), cols, knownTypes) };
+    out[key] = {
+      cols,
+      widgets: repairBoard(widgetsOf(boards, key), cols, knownTypes),
+      arranged: isArranged(boards, key),
+    };
   }
   return out;
 }

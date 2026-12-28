@@ -16,7 +16,7 @@ export const MIN_WIDTH = 240;
 export const MIN_HEIGHT = 160;
 
 /** A title bar dragged off the top is a window nobody can get back. */
-export const TITLE_BAR = 38;
+export const TITLE_BAR = 44;
 
 /** How far a window must remain inside the work area horizontally. */
 const KEEP_VISIBLE = 64;
@@ -105,8 +105,8 @@ export function clampBounds(bounds, area) {
 /**
  * Where a window with no saved place should open.
  *
- * `index` is how many windows are already open, so the second one does not land
- * exactly on the first. It wraps rather than marching off the screen.
+ * `index` is how many windows were opened before it, so the second one does not
+ * land exactly on the first. It wraps rather than marching off the screen.
  *
  * `size` is the app's declared `view.window.defaultSize`, when it has one. It
  * replaces the fraction of the work area a window would otherwise take, which
@@ -135,6 +135,15 @@ export function defaultBounds(area, index = 0, size = null) {
     area,
   );
 }
+
+/**
+ * How far along that cascade a window is.
+ *
+ * It goes by the order the windows were opened in, which is the one thing about
+ * a window that never changes. Going by how far up the stack it is would move a
+ * window as it came forward, out from under the pointer that was pressing it.
+ */
+const cascadeOf = (view) => view.position || 0;
 
 /** A maximized window fills the work area exactly. */
 export function maximizedBounds(area) {
@@ -166,27 +175,47 @@ export function splitBounds(area, ratio, side, gutter = 8) {
   };
 }
 
+/** Does the arrangement place this window, rather than the window itself? */
+export function isPlaced(viewId, layout) {
+  if (layout.arrangement === 'maximized') return layout.maximizedView === viewId;
+  if (layout.arrangement === 'split') {
+    return layout.primaryView === viewId || layout.secondaryView === viewId;
+  }
+  return false;
+}
+
+/**
+ * Is a window the arrangement does not place on screen all the same?
+ *
+ * A maximized window covers the desk and so do two side by side, so a window
+ * under them is not drawn. One that came forward since is over them, at its own
+ * size: opening an app, or pressing its icon, while another one fills the
+ * screen has to show it. With everything that covered the desk put away, the
+ * rest are back where they were.
+ */
+export function isUncovered(view, views, layout) {
+  const cover = views
+    .filter((entry) => isPlaced(entry.id, layout) && !entry.window?.minimized)
+    .map((entry) => entry.window?.stack || 0);
+  return !cover.length || (view.window?.stack || 0) > Math.min(...cover);
+}
+
 /**
  * Where a window should be drawn right now, given the layout it is in.
  *
  * The one place that answers "what does this window look like", so the frame
  * component does not have to know about arrangements and the arrangement does
  * not have to know about pixels. A minimized window returns null: it is not
- * drawn at all, which is different from being drawn somewhere off-screen.
+ * drawn at all, which is different from being drawn somewhere off-screen. So
+ * does one that something else covers; `uncovered` is `isUncovered`'s answer.
  */
-export function placeView(view, { layout, area, index = 0, gutter = 8, size = null }) {
+export function placeView(view, { layout, area, gutter = 8, size = null, uncovered = false }) {
   if (view.window?.minimized) return null;
-  if (layout.arrangement === 'maximized') {
-    return layout.maximizedView === view.id ? maximizedBounds(area) : null;
-  }
-  if (layout.arrangement === 'split') {
-    const member =
-      layout.primaryView === view.id
-        ? 'primary'
-        : layout.secondaryView === view.id
-          ? 'secondary'
-          : null;
-    if (!member) return null;
+  const placed = isPlaced(view.id, layout);
+  if (layout.arrangement !== 'floating' && !placed && !uncovered) return null;
+  if (layout.arrangement === 'maximized' && placed) return maximizedBounds(area);
+  if (layout.arrangement === 'split' && placed) {
+    const member = layout.primaryView === view.id ? 'primary' : 'secondary';
     if (area.width < SPLIT_MIN_WIDTH) {
       // One at a time on a narrow screen, and the stored split is untouched.
       // The one in front is whichever is selected, falling back to the pane
@@ -205,7 +234,28 @@ export function placeView(view, { layout, area, index = 0, gutter = 8, size = nu
   // declared size seeds a window, it does not re-seed it every time the desk
   // is drawn. Somebody who moved or resized it meant to.
   const saved = clampBounds(view.window?.bounds, area);
-  return saved || defaultBounds(area, index, size);
+  return saved || defaultBounds(area, cascadeOf(view), size);
+}
+
+/**
+ * The one window a phone shows, or null when it shows the desk.
+ *
+ * A phone shows one thing at a time and an app is a page of its own there, so
+ * this is only ever one of Vela's own windows, and only one that this screen
+ * went to. Where a computer left its windows says nothing about what somebody
+ * holding a phone wants to see. A desktop given to the agent is the exception:
+ * the agent's window is what that desktop is for, so it is there from the start.
+ *
+ * `went` is a window's id, null for the desk, or undefined before either.
+ */
+export function phoneView(views, went, kind = 'personal') {
+  const own = (views || []).filter(
+    (view) => view.kind !== 'app' && !(view.kind === 'host' && view.surface === 'settings'),
+  );
+  if (went === undefined && kind === 'agent') {
+    return own.find((view) => view.kind === 'agent') || null;
+  }
+  return own.find((view) => view.id === went) || null;
 }
 
 /**
@@ -227,9 +277,9 @@ export function minimizePatch(view, area) {
  * placement otherwise — which is what happens when the saved place came from a
  * screen that is no longer attached.
  */
-export function restorePatch(view, area, index = 0, size = null) {
+export function restorePatch(view, area, size = null) {
   const remembered = view.window?.restoreBounds || view.window?.bounds;
-  const bounds = clampBounds(remembered, area) || defaultBounds(area, index, size);
+  const bounds = clampBounds(remembered, area) || defaultBounds(area, cascadeOf(view), size);
   return { minimized: false, bounds, raise: true };
 }
 
@@ -252,6 +302,26 @@ export function maximizePatch(layout, viewId, { maximizable = true } = {}) {
   if (isMaximized) return { arrangement: 'floating', maximizedView: null };
   if (!maximizable) return null;
   return { arrangement: 'maximized', maximizedView: viewId };
+}
+
+/**
+ * The arrangement once a window is closed, worked out the way the server does.
+ *
+ * A pane is left empty rather than collapsing the split, a maximized window
+ * gives the desk back, and attention goes to `next`: the window that is highest
+ * among the ones left, or null.
+ */
+export function withoutView(layout, viewId, next = null) {
+  const unless = (id, otherwise = null) => (id === viewId ? otherwise : id);
+  const filled = layout.arrangement === 'maximized' && layout.maximizedView === viewId;
+  return {
+    ...layout,
+    arrangement: filled ? 'floating' : layout.arrangement,
+    maximizedView: unless(layout.maximizedView),
+    primaryView: unless(layout.primaryView),
+    secondaryView: unless(layout.secondaryView),
+    selectedView: unless(layout.selectedView, next),
+  };
 }
 
 /**
@@ -290,6 +360,27 @@ export function dividerRatio(x, area, min = 0.2, max = 0.8) {
   return Math.min(max, Math.max(min, Math.round(raw * 1000) / 1000));
 }
 
+/** The highest place any of these windows has, or 0 when there are none. */
+export function topOf(views) {
+  return Math.max(0, ...views.map((view) => view.window?.stack || 0));
+}
+
+/**
+ * The windows after something was done to one of them.
+ *
+ * One that comes forward is counted here the way the server counts it, which is
+ * from the highest there is and also when that is its own. A window pressed while
+ * it is already in front looks the same before and after, but its answer brings a
+ * higher number, and without one of its own by then the next window to come
+ * forward would share a place with it.
+ */
+export function withChange(views, viewId, { raise, ...change }) {
+  const stack = raise ? { stack: topOf(views) + 1 } : null;
+  return views.map((view) =>
+    view.id === viewId ? { ...view, window: { ...view.window, ...change, ...stack } } : view,
+  );
+}
+
 /** Views in the order they should be painted: back to front. */
 export function stackOrder(views) {
   return views.slice().sort((a, b) => (a.window?.stack || 0) - (b.window?.stack || 0));
@@ -306,9 +397,6 @@ export function stackOrder(views) {
  * had been typed into it, and took down anything it had published. So the
  * order here is by id — arbitrary, and above all stable — and `depth` is what
  * carries the arrangement.
- *
- * `depth` is also how far along the cascade a window with no saved place sits,
- * which is why it is one number rather than two.
  */
 export function stackLayers(views) {
   const depths = new Map(stackOrder(views).map((view, index) => [view.id, index]));

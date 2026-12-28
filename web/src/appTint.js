@@ -1,17 +1,33 @@
-// Tile colours derived from an app's declared colour.
+// Tile and window colours derived from an app's declared colour.
 //
-// Apps choose their own colour, and those choices differ in lightness as much
-// as in hue: a pale violet and a deep violet used to produce tiles with very
-// different contrast even though both apps are "purple". Normalising lightness
-// in OKLab gives every tile the same weight while leaving hue — the part that
-// identifies the app — untouched. Chroma is only capped, never raised, so a
-// deliberately grey app stays grey instead of being invented into a colour.
+// The tile is the app's own colour, solid, with a white mark on it, which is
+// what the icons apps ship already look like. Its window is framed in the same
+// hue. There lightness is normalised in OKLab, because apps choose colours that
+// differ in lightness as much as in hue and every bar has to carry the same
+// white text; hue, the part that identifies the app, is untouched. Chroma is
+// only capped, never raised, so a deliberately grey app stays grey instead of
+// being invented into a colour.
 
-const LIGHT = { mark: 0.46, wash: 0.955, line: 0.86 };
-const DARK = { mark: 0.82, wash: 0.315, line: 0.42 };
-const MAX_CHROMA = 0.17;
-const WASH_CHROMA = 0.42; // share of the hue's chroma kept in the ground
-const LINE_CHROMA = 0.62;
+const WHITE = '#ffffff';
+// What a mark is drawn in on a tile too pale for white, such as a yellow one.
+const DARK_INK = '#241c00';
+// A mark is found by its shape as well as its value, so it needs 3:1.
+const MARK_CONTRAST = 3.05;
+
+// The window in front, the bar of one behind it, and what is written on that
+// bar. `share` is how much of the hue's own chroma is kept.
+const FRAME = {
+  light: { L: 0.43, max: 0.15, share: 1 },
+  dark: { L: 0.37, max: 0.11, share: 1 },
+};
+const BAR = {
+  light: { L: 0.905, max: 0.17, share: 0.4 },
+  dark: { L: 0.345, max: 0.17, share: 0.5 },
+};
+const MARK = {
+  light: { L: 0.45, max: 0.17, share: 1 },
+  dark: { L: 0.84, max: 0.17, share: 1 },
+};
 
 function srgbToLinear(value) {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -129,21 +145,69 @@ export function tileColor(app) {
   return app?.color || fallbackHue(app?.id);
 }
 
-// The three values a tile needs: the mark, the ground it sits on and the
-// hairline that separates the tile from the page. Returned for both themes so
-// the stylesheet can switch without recomputing.
+function luminance(rgb) {
+  const [r, g, b] = rgb.map(srgbToLinear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast between two colours, or 0 when either cannot be read. */
+export function contrast(a, b) {
+  const one = parseColor(a);
+  const two = parseColor(b);
+  if (!one || !two) return 0;
+  const [light, dark] = [luminance(one), luminance(two)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/**
+ * An app's tile: its ground, and the ink its mark is drawn in.
+ *
+ * The declared colour is used as it is wherever white reads on it. A pale one
+ * (yellow) takes dark ink; a middling one is deepened just far enough to carry
+ * white, so a tile never has a mark nobody can see.
+ */
 export function tileTones(color) {
   const rgb = parseColor(color);
   if (!rgb) return null;
+  const lch = toOklch(rgb);
+  let tile = fromOklch(lch);
+  if (contrast(tile, WHITE) >= MARK_CONTRAST) return { tile, ink: WHITE };
+  if (lch.L > 0.75) return { tile, ink: DARK_INK };
+  while (contrast(tile, WHITE) < MARK_CONTRAST) {
+    lch.L -= 0.01;
+    tile = fromOklch(lch);
+  }
+  return { tile, ink: WHITE };
+}
+
+/**
+ * An app's window: the deep frame of the one in front, the pale bar of the ones
+ * behind it, and the ink for that bar. Returned for both themes so the
+ * stylesheet can switch without recomputing.
+ */
+export function windowTones(color) {
+  const rgb = parseColor(color);
+  if (!rgb) return null;
   const { C, h } = toOklch(rgb);
-  const chroma = Math.min(C, MAX_CHROMA);
-  const tone = (L, scale) => fromOklch({ L, C: chroma * scale, h });
+  const tone = ({ L, max, share }) => fromOklch({ L, C: Math.min(C, max) * share, h });
   return {
-    mark: tone(LIGHT.mark, 1),
-    wash: tone(LIGHT.wash, WASH_CHROMA),
-    line: tone(LIGHT.line, LINE_CHROMA),
-    markDark: tone(DARK.mark, 1),
-    washDark: tone(DARK.wash, WASH_CHROMA),
-    lineDark: tone(DARK.line, LINE_CHROMA),
+    frame: tone(FRAME.light),
+    bar: tone(BAR.light),
+    mark: tone(MARK.light),
+    frameDark: tone(FRAME.dark),
+    barDark: tone(BAR.dark),
+    markDark: tone(MARK.dark),
   };
+}
+
+/** The same tones as custom properties, for the element that is the window. */
+export function toneStyle(color) {
+  const tones = windowTones(color);
+  if (!tones) return undefined;
+  return Object.fromEntries(
+    Object.entries(tones).map(([name, value]) => [
+      `--tone-${name.replace('Dark', '-dark')}`,
+      value,
+    ]),
+  );
 }

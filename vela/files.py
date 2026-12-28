@@ -117,16 +117,22 @@ def validate_name(name: str) -> str:
     return name
 
 
-def validate_shares(value: Any, data_dir: Path) -> list[dict[str, Any]]:
+def validate_shares(value: Any, data_dir: Path, *, previous: Any = None) -> list[dict[str, Any]]:
     """Check a `settings.files.shares` patch.
 
-    A share has to be a folder that exists right now: offering to browse
-    somewhere Vela cannot read is worse than refusing to store it.
+    New and edited shares must exist now. Removing an entry must also work
+    after moving a device, when several old paths may be offline together.
     """
     if not isinstance(value, list):
         raise ValueError("shares must be a list")
     if len(value) > 20:
         raise ValueError("at most 20 shares")
+    if isinstance(previous, list) and len(value) < len(previous):
+        # Only a strict, unchanged subset can be saved without accessing
+        # the drives. Use the stored records, preserving order and grants.
+        kept = [row for row in previous if isinstance(row, dict) and row in value]
+        if kept == value:
+            return kept
     out: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()

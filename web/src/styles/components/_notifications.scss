@@ -9,20 +9,17 @@
   position: relative;
 }
 
+/* A dot: that there is something new is what is worth seeing from here. How much
+   of it there is is in the panel, and in the button's name. */
 .notif-badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 var(--space-1);
-  border-radius: 8px;
-  background: var(--red);
-  color: var(--on-accent);
-  font-size: 9.5px;
-  font-weight: 600;
-  line-height: 15px;
-  text-align: center;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--bg);
   pointer-events: none;
 }
 
@@ -31,8 +28,10 @@
   top: calc(100% + 8px);
   right: 0;
   width: min(320px, 86vw);
+  overflow: hidden;
+  color: var(--text);
   background: var(--bg-pop);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
@@ -40,35 +39,56 @@
   animation: fade-in 140ms ease;
 }
 
-.notif-head {
-  padding: var(--space-4) var(--space-5) var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
-
-.notif-head h2 {
+.notif-section {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  padding: var(--space-5) var(--space-5) var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 
 /* What is waiting on a person, above what has already happened. */
 .notif-attention {
-  padding: var(--space-3) var(--space-4);
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
-.notif-section {
-  margin: 0 var(--space-1) var(--space-2);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-faint);
+.notif-attention .vela-rows {
+  padding: var(--space-3) var(--space-5);
 }
 
-.notif-attention .vela-rows {
-  max-height: 180px;
-  overflow-y: auto;
+.notif-apps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What the app said has the whole line, and the two things to do about it sit
+   under it at the end, where they are the same distance from every sentence. */
+.notif-app {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+}
+
+.notif-app .notif-item-title {
+  font-size: var(--text-md);
+  white-space: normal;
+}
+
+.notif-app .notif-item-sub {
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.notif-app-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .notif-list {
@@ -142,7 +162,10 @@
   text-align: center;
   text-decoration: none;
   color: var(--accent-strong);
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+.notif-attention + .notif-foot {
+  border-top: 0;
 }
 
 .notif-foot:hover {
@@ -151,7 +174,7 @@
 
 @media (pointer: coarse) {
   .notif-badge {
-    top: 4px;
-    right: 4px;
+    top: 10px;
+    right: 10px;
   }
 }

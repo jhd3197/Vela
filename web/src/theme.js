@@ -27,13 +27,24 @@ function paintBrowserChrome() {
   if (ground) meta.setAttribute('content', ground);
 }
 
+/**
+ * Say on the page which theme is painting it. Everything a theme decides
+ * reaches the stylesheet as a token; this is for the one thing Alto contraste
+ * promises that no token says, a frame with no picture in it.
+ */
+function nameTheme(slug) {
+  document.documentElement.dataset.themeId = slug;
+}
+
 /** Switch base, keeping whichever theme is painting it. */
 export function applyBase(base) {
   const cached = cachedTheme();
   if (cached && cached.slug !== STOCK && cached.tokens?.[base]) {
     applyTheme({ base, tokens: cached.tokens[base], other: cached.tokens[other(base)] });
+    nameTheme(cached.slug);
   } else {
     clearTheme(base);
+    nameTheme(STOCK);
   }
   paintBrowserChrome();
 }
@@ -58,6 +69,7 @@ export function setThemeDocument(theme, base = getTheme()) {
     writeLocal(THEME_KEY, STOCK);
     cacheTheme(null);
     clearTheme(base);
+    nameTheme(STOCK);
     paintBrowserChrome();
     return;
   }
@@ -69,6 +81,7 @@ export function setThemeDocument(theme, base = getTheme()) {
     tokens: theme.tokens?.[chosen],
     other: theme.tokens?.[other(chosen)],
   });
+  nameTheme(theme.slug);
   paintBrowserChrome();
 }
 

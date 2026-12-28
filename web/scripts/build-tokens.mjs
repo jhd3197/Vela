@@ -89,12 +89,10 @@ function block(tokens, base) {
 
   lines.push(
     '\n  /* The same three colours as bare channels, for `rgba(var(--scrim-rgb), 0.5)`.\n' +
-      '     A veil over a photograph has to composite and interpolate exactly as it\n' +
+      '     Shade over a photograph has to composite and interpolate exactly as it\n' +
       '     always did; `color-mix()` reaches the colour but not the gradient. */',
   );
   CHANNEL_TOKENS.forEach((name) => write(`${name}-rgb`));
-  write('--veil');
-  write('--veil-plain');
 
   lines.push('\n  /* Legacy names the stylesheet still reads, kept as aliases. */');
   Object.keys(ALIASES).forEach(write);
@@ -134,7 +132,7 @@ export function sheet() {
    may ask for a dark title bar under a light base, and that override is what
    scopes it. */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root,
 [data-theme='light'] {${block(theme.tokens.light, 'light').join('\n')}

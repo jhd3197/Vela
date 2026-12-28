@@ -9,6 +9,7 @@ import AppIcon from './AppIcon.jsx';
 import { useSettingsPopup } from './SettingsProvider.jsx';
 import useOpenApp from '../desktops/useOpenApp.js';
 import { readJson, readSession, writeSession } from '../storage.js';
+import { comboLabel } from '../shell/keys.js';
 
 // Settings destinations the palette can reach. Developer entries stay out of
 // the results while the preference is off; searching for them then points at
@@ -113,18 +114,18 @@ function searchAppData(q, limit = 5) {
   return hits;
 }
 
-// Global search: ⌘K palette over apps, settings sections, and mini-app data,
-// all client-side. It lives in the workspace header, not in a separate bar.
+// Global search: Ctrl+K palette over apps, settings sections, and mini-app data,
+// all client-side. It is the field in the middle of the top bar, and `compact`
+// folds it behind an icon where that bar has no room for a field.
 //
-// `variant="hero"` is the centred, larger field the Desk and Launchpad put at
-// the top of the screen. A caller can also drive the query itself (`value` +
-// `onQueryChange`) and take Enter (`onEnter`) so the Launchpad filters its grid
-// live while the same field still opens the ⌘K palette; passing
+// `variant="hero"` is the larger field All apps puts over its grid. A caller can
+// also drive the query itself (`value` + `onQueryChange`) and take Enter
+// (`onEnter`), which is how All apps filters its grid live; passing
 // `showResults={false}` then hands the result surface to that page.
 export default function GlobalSearch({
   compact = false,
-  // The top bar opens its compact field in the middle of the screen, under
-  // the bar, instead of dropping it from the icon at the right.
+  // The top bar opens its folded field in the middle of the screen, under the
+  // bar, instead of dropping it from the icon at the right.
   centered = false,
   variant = 'default',
   value,
@@ -134,7 +135,7 @@ export default function GlobalSearch({
   autoFocus = false,
   // The Launchpad filters a grid it is already showing rather than searching
   // everything, so it says how many apps are in front of you instead.
-  placeholder = 'Search apps, notes, settings, or ask…',
+  placeholder = 'Search or ask',
 }) {
   const { apps } = useApps();
   const navigate = useNavigate();
@@ -153,8 +154,8 @@ export default function GlobalSearch({
     if (!controlled) writeSession(QUERY_KEY, internalQuery);
   }, [controlled, internalQuery]);
   const [open, setOpen] = useState(false);
-  // A compact header (Ask, app workspaces) keeps the same palette behind an
-  // icon, so the shortcut and its results never disappear from a screen.
+  // Folded behind an icon the palette is still the same one, so the shortcut and
+  // its results never disappear from a screen.
   const [expanded, setExpanded] = useState(false);
   const inputRef = useRef(null);
   const boxRef = useRef(null);
@@ -273,7 +274,7 @@ export default function GlobalSearch({
         }}
         aria-label="Search"
       />
-      <kbd className="searchbox-kbd">⌘K</kbd>
+      <kbd className="searchbox-kbd">{comboLabel('search')}</kbd>
       {showResults && open && query.trim() && (
         <div className="search-pop" role="listbox">
           {results.apps.map((app) => (

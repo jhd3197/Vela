@@ -41,6 +41,14 @@ window.addEventListener("DOMContentLoaded", async () => {
         restart: find("#restart").open
           ? find("#restart-title").innerText
           : null,
+        sleepGroup: find("#sleep-group").open
+          ? [...document.querySelectorAll("#sleep-names li")].map(
+              (item) => item.textContent,
+            )
+          : null,
+        gauges: [...document.querySelectorAll("#gauges text")].map(
+          (item) => item.textContent,
+        ),
         focus: document.activeElement.id,
         error: find("#message").hidden ? "" : find("#message").innerText,
         problem: find("#problem")?.textContent,

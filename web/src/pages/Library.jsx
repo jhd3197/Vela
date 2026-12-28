@@ -11,6 +11,7 @@ import AppRow from '../components/AppRow.jsx';
 import AppDetailDrawer from '../components/AppDetailDrawer.jsx';
 import AddAppDialog from '../components/AddAppDialog.jsx';
 import ConnectedAppForm from '../components/ConnectedAppForm.jsx';
+import WebsiteListingDrawer from '../components/WebsiteListingDrawer.jsx';
 import Button from '../components/ui/Button.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import LoadingState from '../components/ui/LoadingState.jsx';
@@ -29,6 +30,7 @@ export function hasUpdate(app) {
 }
 
 function cardMeta(app) {
+  if (app.kind === 'catalog-website') return 'Hosted website';
   if (app.kind === 'connected-web') return 'Connected web app';
   return [app.category, app.version && `v${app.version}`].filter(Boolean).join(' · ');
 }
@@ -64,6 +66,10 @@ function AppCard({ app, busy, onAction, onDetails, featured }) {
       <div className="app-card-foot">
         {!app.supported ? (
           <span className="badge badge-unsupported">Unsupported</span>
+        ) : app.kind === 'catalog-website' ? (
+          <Button size="small" variant="primary" onClick={() => onDetails(app)}>
+            Get on phone
+          </Button>
         ) : (
           <Button
             size="small"
@@ -104,7 +110,18 @@ export default function Library() {
   const loading = apps === null;
   const list = useMemo(() => apps || [], [apps]);
 
-  const available = useMemo(() => list.filter((app) => !app.installed), [list]);
+  const available = useMemo(
+    () => [
+      ...list.filter((app) => !app.installed),
+      ...(catalog?.websites || []).map((website) => ({
+        ...website,
+        id: `catalog-website--${website.id}`,
+        kind: 'catalog-website',
+        supported: true,
+      })),
+    ],
+    [list, catalog],
+  );
   const installed = useMemo(() => list.filter((app) => app.installed), [list]);
   const updates = useMemo(() => list.filter(hasUpdate), [list]);
 
@@ -242,7 +259,9 @@ export default function Library() {
             <div className="library-status">
               <span role="status">
                 {`${discover.length} to explore`}
-                {catalog ? ` · ${catalog.releases?.length ?? 0} pinned releases` : ''}
+                {catalog
+                  ? ` · ${catalog.releases?.length ?? 0} pinned releases · ${catalog.websites?.length ?? 0} websites`
+                  : ''}
                 {catalog?.cached ? ' · cached catalog' : ''}
               </span>
               <Button size="small" pending={pending} onClick={refresh}>
@@ -394,12 +413,16 @@ export default function Library() {
         <AddAppDialog onClose={() => setAdding(false)} onConnect={() => setConnecting(true)} />
       )}
       {connecting && <ConnectedAppForm onClose={() => setConnecting(false)} />}
-      <AppDetailDrawer
-        app={selectedLive}
-        busy={selectedLive ? busyIds.has(selectedLive.id) : false}
-        onAction={runAction}
-        onClose={() => setSelected(null)}
-      />
+      {selectedLive?.kind === 'catalog-website' ? (
+        <WebsiteListingDrawer website={selectedLive} onClose={() => setSelected(null)} />
+      ) : (
+        <AppDetailDrawer
+          app={selectedLive}
+          busy={selectedLive ? busyIds.has(selectedLive.id) : false}
+          onAction={runAction}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </WorkspacePage>
   );
 }

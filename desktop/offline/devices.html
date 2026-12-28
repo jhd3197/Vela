@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vela · Devices</title>
   <link rel="stylesheet" href="devices.css">
+  <link rel="stylesheet" href="manager.css">
   <script defer src="devices.js"></script>
 </head>
 <body>
@@ -28,49 +29,115 @@
         <rect x="2" y="2" width="256" height="161" rx="14" fill="#101521" stroke="#8798b6" stroke-width="3"/>
         <use href="#land" x="10" y="10" width="240" height="144"/>
       </symbol>
+      <!-- Phosphor Icons, MIT License, Copyright (c) 2020 Phosphor Icons. The dashboard uses the same set. -->
+      <symbol id="i-new" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity=".28"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48-88a8,8,0,0,1-8,8H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32A8,8,0,0,1,176,128Z"/></symbol>
+      <symbol id="i-server" viewBox="0 0 256 256"><path d="M216,152v48a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8H208A8,8,0,0,1,216,152ZM208,48H48a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V56A8,8,0,0,0,208,48Z" opacity=".28"/><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm0,64H48V152H208v48Zm0-160H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,64H48V56H208v48ZM192,80a12,12,0,1,1-12-12A12,12,0,0,1,192,80Zm0,96a12,12,0,1,1-12-12A12,12,0,0,1,192,176Z"/></symbol>
+      <symbol id="i-sleep" viewBox="0 0 256 256"><path d="M227.89,147.89A96,96,0,1,1,108.11,28.11,96.09,96.09,0,0,0,227.89,147.89Z" opacity=".28"/><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></symbol>
+      <symbol id="i-start" viewBox="0 0 256 256"><path d="M216,120v96H152V152H104v64H40V120a8,8,0,0,1,2.34-5.66l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,216,120Z" opacity=".28"/><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></symbol>
+      <symbol id="i-devices" viewBox="0 0 256 256"><path d="M224,64v88H32V64A16,16,0,0,1,48,48H208A16,16,0,0,1,224,64Z" opacity=".28"/><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40ZM48,56H208a8,8,0,0,1,8,8v80H40V64A8,8,0,0,1,48,56ZM208,184H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z"/></symbol>
+      <symbol id="i-resources" viewBox="0 0 256 256"><path d="M232,152v24a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V153.13C24,95.65,70.15,48.2,127.63,48A104,104,0,0,1,232,152Z" opacity=".28"/><path d="M207.06,72.67A111.24,111.24,0,0,0,128,40h-.4C66.07,40.21,16,91,16,153.13V176a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V152A111.25,111.25,0,0,0,207.06,72.67ZM224,176H119.71l54.76-75.3a8,8,0,0,0-12.94-9.42L99.92,176H32V153.13c0-3.08.15-6.12.43-9.13H56a8,8,0,0,0,0-16H35.27c10.32-38.86,44-68.24,84.73-71.66V80a8,8,0,0,0,16,0V56.33A96.14,96.14,0,0,1,221,128H200a8,8,0,0,0,0,16h23.67c.21,2.65.33,5.31.33,8Z"/></symbol>
+      <symbol id="i-power" viewBox="0 0 256 256"><path d="M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z" opacity=".28"/><path d="M120,128V48a8,8,0,0,1,16,0v80a8,8,0,0,1-16,0Zm60.37-78.7a8,8,0,0,0-8.74,13.4C194.74,77.77,208,101.57,208,128a80,80,0,0,1-160,0c0-26.43,13.26-50.23,36.37-65.3a8,8,0,0,0-8.74-13.4C47.9,67.38,32,96.06,32,128a96,96,0,0,0,192,0C224,96.06,208.1,67.38,180.37,49.3Z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 256 256"><path d="M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z" opacity=".28"/><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></symbol>
+      <symbol id="i-storage" viewBox="0 0 256 256"><path d="M232,80v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H224A8,8,0,0,1,232,80Z" opacity=".28"/><path d="M224,64H32A16,16,0,0,0,16,80v96a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V80A16,16,0,0,0,224,64Zm0,112H32V80H224v96Zm-24-48a12,12,0,1,1-12-12A12,12,0,0,1,200,128Z"/></symbol>
     </defs>
   </svg>
-  <header><div>
-    <div class="brand"><img src="vela-mark.svg" alt="" width="36" height="36">Vela</div>
-    <button id="finish" class="quiet" hidden>
-      <svg viewBox="0 0 24 24"><path d="M3 14 12 4l9 10H3ZM3 19h18"/></svg>
-      Stop all &amp; close
-    </button>
-    <button id="personal" class="quiet" hidden>
-      <svg viewBox="0 0 24 24"><path d="M4 4h16v6H4zM4 14h16v6H4zM7 7h1m-1 10h1"/></svg>
-      Open existing server
-    </button>
-  </div></header>
-  <main>
-    <div class="heading">
-      <h1>Devices</h1>
-      <button id="add" class="primary" hidden><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>New device</button>
+  <div id="menus" role="menubar" aria-label="Vela">
+    <div class="menu">
+      <button role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
+      <div role="menu" aria-label="File" hidden>
+        <button role="menuitem" tabindex="-1" data-for="add">New device…</button>
+        <button role="menuitem" tabindex="-1" data-for="personal">Open existing server</button>
+        <hr>
+        <button role="menuitem" tabindex="-1" data-for="sleep-all">Sleep all…</button>
+        <button role="menuitem" tabindex="-1" data-for="finish">Stop all &amp; close</button>
+      </div>
     </div>
-    <aside id="portable" hidden>
-      <strong>Unencrypted workspace</strong>
-      Anyone with this drive can read your devices. Save your work, stop all devices and eject the drive in Windows.
-    </aside>
-    <p id="message" role="alert" hidden></p>
-    <section id="empty" hidden>
-      <svg class="scene" viewBox="0 0 420 225" aria-hidden="true">
-        <ellipse cx="213" cy="202" rx="191" ry="10" fill="#080e17" opacity=".65"/>
-        <use href="#screen" width="260" height="194" x="48" y="12"/>
-        <g class="aqua">
-          <rect x="213" y="87" width="178" height="115" rx="9" fill="#111a27" stroke="#8a9dbb" stroke-width="2"/>
-          <use href="#land" x="219" y="94" width="166" height="100"/>
-          <path d="M198 197h207q-2 10-13 10H211q-11 0-13-10" fill="#a8b7d2"/>
-          <path d="M281 197h41l-3 4h-35z" fill="#536680"/>
-        </g>
-      </svg>
-      <h2>Create your first device</h2>
-      <p>Each device has its own Vela apps, files and settings on this computer.</p>
-      <div id="first"></div>
-    </section>
-    <div id="list"></div>
-    <p id="note" hidden>Local devices share this computer’s operating system. Sleep stops a device and keeps its data.</p>
-    <div id="status" role="status">Loading devices…</div>
-    <button id="retry" hidden>Try again</button>
+    <div class="menu">
+      <button role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="-1">View</button>
+      <div role="menu" aria-label="View" hidden>
+        <button role="menuitem" tabindex="-1" data-for="go-start">Get started</button>
+        <button role="menuitem" tabindex="-1" data-for="go-devices">Devices</button>
+        <button role="menuitem" tabindex="-1" data-for="go-resources">Resources</button>
+      </div>
+    </div>
+    <div class="menu">
+      <button role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="-1">Help</button>
+      <div role="menu" aria-label="Help" hidden>
+        <button role="menuitem" tabindex="-1" data-for="show-backup">Back up your devices…</button>
+      </div>
+    </div>
+    <div class="brand"><img src="vela-mark.svg" alt="" width="22" height="22">Vela</div>
+  </div>
+  <nav class="rail" aria-label="Sections">
+    <button id="go-start" title="Get started"><svg class="icon" aria-hidden="true"><use href="#i-start"/></svg><span>Get started</span></button>
+    <button id="go-devices" title="Devices"><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg><span>Devices</span></button>
+    <button id="go-resources" title="Resources"><svg class="icon" aria-hidden="true"><use href="#i-resources"/></svg><span>Resources</span></button>
+  </nav>
+  <main>
+    <div class="toolbar" role="toolbar" aria-label="Library">
+      <button id="add"><svg class="icon" aria-hidden="true"><use href="#i-new"/></svg>New device</button>
+      <button id="personal" aria-label="Open existing server" hidden><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>Existing server</button>
+      <button id="sleep-all" hidden><svg class="icon" aria-hidden="true"><use href="#i-sleep"/></svg>Sleep all</button>
+      <button id="finish" hidden><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span>Stop all &amp; close</span></button>
+      <button id="remeasure" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Measure again</button>
+    </div>
+    <div class="page">
+      <aside id="portable" hidden>
+        <strong>Unencrypted workspace</strong>
+        Anyone with this drive can read your devices. Save your work, stop all devices and eject the drive in Windows.
+      </aside>
+      <div class="alert">
+        <p id="message" role="alert" hidden></p>
+        <button id="retry" hidden>Try again</button>
+      </div>
+      <section id="start" aria-labelledby="start-title" hidden>
+        <div class="intro">
+          <h1 id="start-title">Get started with Vela</h1>
+          <p id="about">Each device has its own Vela apps, files and settings on this computer.</p>
+          <div id="first"></div>
+          <ul id="links">
+            <li><button class="link" data-for="add">Create a new device</button></li>
+            <li><button class="link" data-for="go-devices">Open one of your devices</button></li>
+            <li><button class="link" data-for="personal">Connect to the Vela Server on this computer</button></li>
+            <li><button class="link" data-for="go-resources">See what this computer has left to use</button></li>
+            <li><button class="link" id="show-backup">Back up your devices</button></li>
+          </ul>
+        </div>
+        <svg class="art" viewBox="0 0 300 300" aria-hidden="true">
+          <defs>
+            <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#4a3aa8"/><stop offset=".62" stop-color="#ffb8aa"/></linearGradient>
+            <clipPath id="porthole"><path d="M150 14C228 10 284 66 286 148C288 232 236 286 152 286C66 286 14 236 14 150C14 66 68 18 150 14Z"/></clipPath>
+          </defs>
+          <path d="M150 4C234 0 294 60 296 148C298 238 242 296 152 296C60 296 4 242 4 150C4 60 62 8 150 4Z" fill="#2c2a5e"/>
+          <g clip-path="url(#porthole)">
+            <path d="M0 0h300v300H0z" fill="url(#dusk)"/>
+            <circle cx="214" cy="104" r="34" fill="#fff3db"/>
+            <path d="M0 158 44 140 92 170 140 154 190 172 246 138 300 156V300H0z" fill="#8864bd"/>
+            <path d="M0 186 60 176 130 192 210 178 300 190V300H0z" fill="#5a4ba7"/>
+            <path d="M0 206H300V300H0z" fill="#1c3f78"/>
+            <path d="M24 226h54m30 8h70m34-10h58M52 252h84m40 8h76M96 274h70" stroke="#8ff9e7" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+            <image href="vela-mark.svg" x="58" y="62" width="176" height="176"/>
+          </g>
+        </svg>
+      </section>
+      <section id="devices" aria-labelledby="devices-title" hidden>
+        <h1 id="devices-title">Devices</h1>
+        <div id="list"></div>
+        <p id="note">Local devices share this computer’s operating system. Sleep stops a device and keeps its data.</p>
+      </section>
+      <section id="resources" aria-labelledby="resources-title" hidden>
+        <h1 id="resources-title">Resources</h1>
+        <div id="gauges"></div>
+        <h2>Storage by device</h2>
+        <table>
+          <thead><tr><th scope="col">Device</th><th scope="col">State</th><th scope="col">Device folder</th><th scope="col">Dashboard profile</th></tr></thead>
+          <tbody id="usage"></tbody>
+        </table>
+        <p>Sizes are estimates. Measuring a device does not wake it.</p>
+      </section>
+    </div>
   </main>
+  <footer><span id="status" role="status">Loading devices…</span><span id="count"></span></footer>
   <dialog aria-labelledby="title">
     <h2 id="title">New device</h2>
     <div id="modal"></div>
@@ -81,6 +148,15 @@
     <div class="actions">
       <button id="keep-running" class="quiet" autofocus>Keep running</button>
       <button id="confirm-restart" class="primary">Restart device</button>
+    </div>
+  </dialog>
+  <dialog id="sleep-group" aria-labelledby="sleep-title" aria-describedby="sleep-note">
+    <h2 id="sleep-title">Sleep all devices?</h2>
+    <p id="sleep-note">Save your work first. These devices will close. The library will stay open and your separate Vela Server will keep running.</p>
+    <ul id="sleep-names"></ul>
+    <div class="actions">
+      <button id="cancel-sleep" class="quiet" autofocus>Keep running</button>
+      <button id="confirm-sleep" class="primary">Sleep devices</button>
     </div>
   </dialog>
   <dialog id="storage" aria-labelledby="storage-title">
@@ -102,6 +178,21 @@
       <button id="storage-done" class="primary" autofocus>Done</button>
     </div>
   </dialog>
+  <dialog id="backup" aria-labelledby="backup-title">
+    <h2 id="backup-title">Back up your devices</h2>
+    <p id="backup-steps"></p>
+    <div class="actions"><button id="backup-done" class="primary" autofocus>Close</button></div>
+  </dialog>
+  <template id="gauge">
+    <figure>
+      <figcaption><strong></strong><span></span><span></span></figcaption>
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="46" pathLength="100"/>
+        <circle class="used" cx="60" cy="60" r="46" pathLength="100" stroke-dasharray="0 100"/>
+        <text x="60" y="60">—</text>
+      </svg>
+    </figure>
+  </template>
   <template id="editor">
     <form>
       <label for="name">Device name</label>
@@ -116,12 +207,10 @@
   <template id="card">
     <article>
       <svg class="screen" aria-hidden="true" viewBox="0 0 260 194"><use href="#screen"/></svg>
-      <div class="details">
-        <h2></h2>
-        <div class="device-info"><span></span><button class="storage quiet">Storage</button></div>
-      </div>
+      <div class="details"><h2></h2><span></span></div>
       <div class="controls">
-        <button class="restart quiet">Restart</button>
+        <button class="storage quiet" title="Storage"><svg class="icon" aria-hidden="true"><use href="#i-storage"/></svg></button>
+        <button class="restart quiet" title="Restart"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
         <button class="sleep">Sleep</button>
         <button class="open">Open</button>
       </div>

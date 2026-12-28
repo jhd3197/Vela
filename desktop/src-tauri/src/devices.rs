@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::{Child, Command, Stdio},
     sync::{mpsc, Mutex},
@@ -21,7 +21,7 @@ use uuid::Uuid;
 type Result<T> = std::result::Result<T, String>;
 const STORAGE: &str = "Could not access the local device library.";
 const START: &str =
-    "The device could not start. Check the Vela runtime and dashboard build, then try again.";
+    "The device could not start. Check that its drive is available and has free space, then try again.";
 
 fn library_url(url: &Url) -> bool {
     matches!(
@@ -92,7 +92,6 @@ fn test_pipe() -> bool {
 
 #[cfg(feature = "smoke-test")]
 fn test_step(snapshot: &str) -> Result<Value> {
-    use std::io::Write;
     const CLOSED: &str = "Library test pipe closed.";
     writeln!(std::io::stdout(), "VELA_TEST {snapshot}").map_err(|_| CLOSED)?;
     std::io::stdout().flush().map_err(|_| CLOSED)?;
@@ -132,6 +131,10 @@ impl Runtime {
     // storage can be reopened. Retain ownership if the child is still busy.
     fn sleep(&mut self, timeout: Duration) -> Result<()> {
         drop(self.child.stdin.take());
+        self.wait_for_sleep(timeout)
+    }
+
+    fn wait_for_sleep(&mut self, timeout: Duration) -> Result<()> {
         let deadline = Instant::now() + timeout;
         while self
             .child
@@ -150,7 +153,15 @@ impl Runtime {
     fn command() -> Result<Command> {
         let executable = std::env::current_exe().map_err(|_| START)?;
         let directory = executable.parent().ok_or(START)?.join("VelaDevice");
-        let mut command = Command::new(directory.join("VelaDevice.exe"));
+        let server = directory.join("VelaDevice.exe");
+        if !server.is_file() {
+            return Err(if cfg!(feature = "portable") {
+                "Vela can’t find its device server. Restore the VelaDevice folder beside the launcher, then try again. Keep your workspace intact."
+            } else {
+                "Vela can’t find its device server. Restore the VelaDevice folder beside Vela Desktop or reinstall Desktop, then reopen your saved device."
+            }.into());
+        }
+        let mut command = Command::new(server);
         command.current_dir(directory);
         Ok(command)
     }
@@ -254,6 +265,21 @@ impl Drop for Runtime {
 #[derive(Default)]
 pub struct Library(Mutex<HashMap<String, Runtime>>);
 
+// Signal every child before waiting. A busy device cannot delay its peers'
+// shutdown, and the whole operation has one deadline. Keep ownership on
+// timeout so a second runtime cannot open storage that is still in use.
+fn sleep_all(active: &mut HashMap<String, Runtime>, timeout: Duration) -> Result<()> {
+    for runtime in active.values_mut() {
+        drop(runtime.child.stdin.take());
+    }
+    let start = Instant::now();
+    for runtime in active.values_mut() {
+        runtime.wait_for_sleep(timeout.saturating_sub(start.elapsed()))?;
+    }
+    active.clear();
+    Ok(())
+}
+
 struct Device {
     id: String,
     name: Option<String>,
@@ -302,6 +328,32 @@ fn records(root: &Path) -> Result<Vec<Device>> {
     Ok(entries)
 }
 
+// Only a complete device is visible to records(). An interrupted write must
+// never reserve the name or leave an unreadable card in the library.
+fn save_new_device(root: &Path, id: &str, name: &str) -> std::io::Result<()> {
+    let temp = tempfile::Builder::new()
+        .prefix(".creating-")
+        .tempdir_in(root)?;
+    let stage = temp.path().join("device");
+    fs::create_dir(&stage)?;
+    fs::create_dir(stage.join("data"))?;
+    let settings = json!({"identity": {"serverName": name}}).to_string();
+    for (file, contents) in [
+        ("name", name),
+        ("data/settings.json", settings.as_str()),
+        ("initialized", ""),
+    ] {
+        let mut output = fs::File::create_new(stage.join(file))?;
+        output.write_all(contents.as_bytes())?;
+        output.sync_all()?;
+    }
+    let target = root.join(id);
+    if target.try_exists()? {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(stage, target)
+}
+
 fn create(root: &Path, raw: &str) -> Result<Device> {
     let name = validated(raw)?;
     let folded = name.to_lowercase();
@@ -313,10 +365,9 @@ fn create(root: &Path, raw: &str) -> Result<Device> {
         return Err("A device already has this name.".into());
     }
     let id = Uuid::new_v4().simple().to_string();
-    let dir = root.join(&id);
-    fs::create_dir(&dir).map_err(|_| STORAGE)?;
-    fs::write(dir.join("name.tmp"), &name).map_err(|_| STORAGE)?;
-    fs::rename(dir.join("name.tmp"), dir.join("name")).map_err(|_| STORAGE)?;
+    save_new_device(root, &id, &name).map_err(|_| {
+        "Could not save the new device. Check the drive is writable and has free space, then try again."
+    })?;
     Ok(Device {
         id,
         name: Some(name),
@@ -352,11 +403,16 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
                 "Cannot read this device’s storage. Check the drive and refresh.".into()
             });
         }
+        // Polled while the Resources page is in front, so it must never wait
+        // for a device that is starting or stopping.
+        if action == "activity" {
+            return Ok(crate::activity::summary(&root));
+        }
         let library = app.state::<Library>();
         let mut active = library.0.lock().map_err(|_| STORAGE)?;
         active.retain(|_, runtime| runtime.running());
-        #[cfg(feature = "portable")]
-        if action == "finish" {
+        let finish = cfg!(feature = "portable") && action == "finish";
+        if finish || (!cfg!(feature = "portable") && action == "sleep-all") {
             // Close dashboard views first. On timeout leave the library up
             // and let the user retry instead of killing a busy server.
             for (label, view) in app.webview_windows() {
@@ -365,27 +421,17 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
                         .map_err(|_| "Close the dashboard before trying again.")?;
                 }
             }
-            for runtime in active.values_mut() {
-                drop(runtime.child.stdin.take());
-            }
-            let deadline = Instant::now() + Duration::from_secs(20);
-            while !active.is_empty() {
-                for runtime in active.values_mut() {
-                    runtime
-                        .child
-                        .try_wait()
-                        .map_err(|_| "Could not verify shutdown. Keep the drive connected.")?;
+            if sleep_all(&mut active, Duration::from_secs(20)).is_err() {
+                return Err(if finish {
+                    "Could not confirm shutdown. Keep the drive connected and try again."
+                } else {
+                    "Some devices may still be stopping. Keep Desktop open and check again."
                 }
-                active.retain(|_, runtime| runtime.running());
-                if Instant::now() >= deadline {
-                    return Err(
-                        "A device is still stopping. Keep the drive connected and try again."
-                            .into(),
-                    );
-                }
-                thread::sleep(Duration::from_millis(60));
+                .into());
             }
-            app.exit(0);
+            if finish {
+                app.exit(0);
+            }
             return Ok(Value::Null);
         }
         #[cfg(all(windows, feature = "portable"))]
@@ -464,6 +510,38 @@ pub async fn devices(window: WebviewWindow, action: String, value: String) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn delayed_runtime(marker: &Path) -> Runtime {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "devices::tests::a_slow_sleep_keeps_ownership_until_exit",
+            ])
+            .env("VELA_DELAYED_TEST_CHILD", marker)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        Runtime { child, port: 0 }
+    }
+
+    #[test]
+    fn sleep_all_signals_both_devices_and_retains_them_on_timeout() {
+        let marker = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&marker).unwrap();
+        let mut active = HashMap::from([
+            ("Studio".into(), delayed_runtime(&marker)),
+            ("Travel".into(), delayed_runtime(&marker)),
+        ]);
+        let result = sleep_all(&mut active, Duration::ZERO);
+        let retained =
+            active.len() == 2 && active.values_mut().all(|r| r.stopping() && r.running());
+        fs::remove_dir(&marker).unwrap();
+        assert!(result.is_err() && retained);
+        sleep_all(&mut active, Duration::from_secs(10)).unwrap();
+        assert!(active.is_empty());
+    }
+
     #[test]
     fn a_slow_sleep_keeps_ownership_until_exit() {
         // Use this test executable as a disposable delayed child, without
@@ -478,17 +556,7 @@ mod tests {
         }
         let marker = std::env::temp_dir().join(Uuid::new_v4().to_string());
         fs::create_dir(&marker).unwrap();
-        let child = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "devices::tests::a_slow_sleep_keeps_ownership_until_exit",
-            ])
-            .env("VELA_DELAYED_TEST_CHILD", &marker)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        let mut runtime = Runtime { child, port: 0 };
+        let mut runtime = delayed_runtime(&marker);
         assert!(!runtime.stopping());
         let timeout = runtime.sleep(Duration::ZERO);
         let still_stopping = runtime.stopping() && runtime.running();
@@ -511,6 +579,42 @@ mod tests {
             assert!(!library_url(&Url::parse(raw).unwrap()));
         }
     }
+    #[test]
+    fn incomplete_creation_cannot_appear_or_replace_an_existing_device() {
+        let root = tempfile::tempdir().unwrap();
+        let pending = root.path().join(".creating-interrupted");
+        fs::create_dir(&pending).unwrap();
+        fs::write(pending.join("name"), "Studio").unwrap();
+        assert!(records(root.path()).unwrap().is_empty());
+
+        let device = create(root.path(), "Studio").unwrap();
+        let dir = root.path().join(&device.id);
+        let original = fs::read(dir.join("data/settings.json")).unwrap();
+        assert!(save_new_device(root.path(), &device.id, "Other").is_err());
+        assert_eq!(fs::read(dir.join("data/settings.json")).unwrap(), original);
+        assert_eq!(read_name(&dir).as_deref(), Some("Studio"));
+        assert_eq!(records(root.path()).unwrap().len(), 1);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_new_device_has_its_identity_before_the_server_can_start() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let name = r#"Juan's "Studio" 🧭"#;
+        let device = create(&root, name).unwrap();
+        let directory = root.join(device.id);
+        let settings = fs::read(directory.join("data/settings.json"));
+        let initialized = directory.join("initialized").is_file();
+        let saved_name = read_name(&directory);
+        fs::remove_dir_all(root).unwrap();
+        assert_eq!(saved_name.as_deref(), Some(name));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&settings.unwrap()).unwrap(),
+            json!({"identity": {"serverName": name}})
+        );
+        assert!(initialized);
+    }
+
     #[test]
     fn persistent_devices_have_generated_ids_and_unique_names() {
         let root = std::env::temp_dir().join(Uuid::new_v4().to_string());

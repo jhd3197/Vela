@@ -1,22 +1,18 @@
 /* ---------- App icon tiles ---------- */
 
-/* The tile carries the app's colour and the mark inside carries its shape, so
-   a row of apps is told apart by silhouette first and hue second. The ground
-   is a wash rather than a saturated gradient: it keeps the rail calm at small
-   sizes and leaves strong colour to mean "selected" rather than "an app".
-
-   Tones arrive as custom properties from `appTint.js`, already normalised for
-   lightness and mapped into sRGB, with the plain treatment as the fallback
-   for an app whose colour could not be read. */
-
+/* The app's own colour, solid, with its mark in white: the one place a colour
+   is a ground rather than a line, because it is how an app is found in a row
+   of them. The colour and the ink that reads on it arrive as custom properties
+   from `appTint.js`, with the plain treatment as the fallback for an app whose
+   colour could not be read. */
 .appicon {
+  position: relative;
   display: grid;
   place-items: center;
   flex-shrink: 0;
   user-select: none;
-  color: var(--tile-mark, var(--text-dim));
-  background: var(--tile-wash, var(--bg-inset));
-  box-shadow: inset 0 0 0 1px var(--tile-line, var(--border));
+  color: var(--tile-ink, var(--text-dim));
+  background: var(--tile, var(--bg-inset));
 }
 
 .appicon svg {
@@ -28,10 +24,16 @@
   font-family: var(--font);
 }
 
-[data-theme='dark'] .appicon {
-  color: var(--tile-mark-dark, var(--text-dim));
-  background: var(--tile-wash-dark, var(--bg-inset));
-  box-shadow: inset 0 0 0 1px var(--tile-line-dark, var(--border));
+/* On a dark ground a dark tile would have no edge, so there every tile has a
+   hairline. It lies over the artwork, because an app's own image covers the
+   tile it stands on. */
+[data-theme='dark'] .appicon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(var(--on-wall-rgb), 0.1);
+  pointer-events: none;
 }
 
 /* An app with no colour of its own, and any caller that asks for the neutral
@@ -48,11 +50,6 @@
    carries its own colour rather than the app's so a badge means the same thing
    on every tile. White on either violet clears 4.5:1; the ring keeps it legible
    where it overlaps the tile. */
-.appicon {
-  position: relative;
-  overflow: visible;
-}
-
 .appicon-badge {
   position: absolute;
   top: -5%;
@@ -78,12 +75,10 @@
   box-shadow: 0 0 0 2px var(--bg-card);
 }
 
-/* A companion app's own icon. The image fills the tile's shape; the tile's
-   wash and ring are dropped because the artwork brings its own. */
-.appicon-image,
-[data-theme='dark'] .appicon-image {
+/* An app's own icon. The image fills the tile's shape and brings its own
+   ground, so the tile's is dropped. */
+.appicon-image {
   background: none;
-  box-shadow: none;
 }
 
 .appicon-image img {
